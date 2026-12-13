@@ -13,6 +13,17 @@
   let saved = null; try { saved = localStorage.getItem("kb-lang"); } catch {}
   const start = saved || ((navigator.language || "").toLowerCase().startsWith("de") ? "de" : "en");
   const L = () => document.documentElement.lang;
+  function initPage() {
+    // ---------- reveal for the small bar chart, once ----------
+    const bars = document.querySelector(".mini-bars");
+    if (bars) new IntersectionObserver((es, o) => es.forEach((e) => { if (e.isIntersecting) { bars.classList.add("in"); o.disconnect(); } }), { threshold: 0.5 }).observe(bars);
+
+    // ---------- docs table of contents ----------
+    const links = [...document.querySelectorAll(".toc a")];
+    const secs = links.map((a) => document.querySelector(a.getAttribute("href")));
+    const tocIO = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-30% 0px -60% 0px" });
+    secs.forEach((s) => s && tocIO.observe(s));
+  }
 
   // ---------- demo: a short sample game ----------
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -35,7 +46,7 @@
   const ACC = [["100", "–"], ["100", "100"], ["97.1", "100"], ["97.1", "100"], ["98.4", "100"], ["98.4", "18.2"], ["98.9", "18.2"]];
 
   const board = document.getElementById("board");
-  if (!board) return setLang(start);
+  if (!board) { setLang(start); initPage(); return; }
   const $ = (id) => document.getElementById(id);
   const sqName = (f, r) => "abcdefgh"[f] + (r + 1);
   const pos = (sq) => [sq.charCodeAt(0) - 97, +sq[1] - 1];
@@ -143,7 +154,7 @@
   $("play").onclick = () => { if (playing) stopAuto(); else { if (ply >= MOVES.length) show(0); startAuto(); } };
   $("restart").onclick = () => { show(0); startAuto(); };
 
-  setLang(start);
+  setLang(start); initPage();
   if (REDUCED) { show(MOVES.length); stopAuto(); }
   else {
     show(0);
@@ -151,13 +162,6 @@
     io.observe($("demo"));
   }
 
-  // ---------- reveal for the small bar chart, once ----------
-  const bars = document.querySelector(".mini-bars");
-  if (bars) new IntersectionObserver((es, o) => es.forEach((e) => { if (e.isIntersecting) { bars.classList.add("in"); o.disconnect(); } }), { threshold: 0.5 }).observe(bars);
-
-  // ---------- docs table of contents ----------
-  const links = [...document.querySelectorAll(".toc a")];
-  const secs = links.map((a) => document.querySelector(a.getAttribute("href")));
-  const tocIO = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-30% 0px -60% 0px" });
-  secs.forEach((s) => s && tocIO.observe(s));
+  // Deep links: scroll once translations and layout have settled
+  if (location.hash.length > 1) addEventListener("load", () => { try { const t = document.querySelector(location.hash); if (t) t.scrollIntoView({ behavior: "instant" }); } catch {} });
 })();

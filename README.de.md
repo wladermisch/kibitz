@@ -32,9 +32,9 @@ Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetz
 
 Es gibt noch keinen Store-Eintrag, die Erweiterung wird entpackt geladen.
 
-1. Repository herunterladen oder klonen.
+1. [`kibitz-extension.zip`](https://github.com/wladermisch/kibitz/releases/latest/download/kibitz-extension.zip) aus dem [neuesten Release](https://github.com/wladermisch/kibitz/releases/latest) herunterladen und in einen eigenen Ordner entpacken.
 2. `chrome://extensions` (oder `edge://extensions`) öffnen und den **Entwicklermodus** einschalten.
-3. **Entpackte Erweiterung laden** wählen und den Ordner `extension` auswählen.
+3. **Entpackte Erweiterung laden** wählen und den entpackten Ordner auswählen (darin liegt `manifest.json`).
 4. chess.com öffnen und anmelden. Kibitz erkennt deinen Benutzernamen automatisch.
 
 Nach Änderungen an den Dateien auf der Erweiterungskarte auf „Neu laden“ klicken.

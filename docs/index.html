@@ -22,7 +22,7 @@
     <a href="#features" data-de="Funktionen">Features</a>
     <a href="#categories" data-de="Kategorien">Categories</a>
     <a href="#install" data-de="Installation">Install</a>
-    <a href="#docs" data-de="Dokumentation">Docs</a>
+    <a href="documentation/" data-de="Dokumentation">Docs</a>
   </nav>
   <div class="top-end">
     <div class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="de" aria-pressed="false">DE</button></div>
@@ -39,7 +39,7 @@
     <p class="lede" data-de="Kostenlose Partieanalyse für chess.com. Stockfish läuft in deinem Browser, direkt auf der Seite, die du kennst. Nichts wird hochgeladen.">Free game review for chess.com. Stockfish runs in your browser, right on the page you already know. Nothing is uploaded.</p>
     <div class="cta">
       <a class="btn primary" href="#install" data-de="Installieren">Install</a>
-      <a class="btn" href="#docs" data-de="Wie es funktioniert">How it works</a>
+      <a class="btn" href="documentation/#how" data-de="Wie es funktioniert">How it works</a>
     </div>
     <p class="meaning"><b>kib·itz·er</b> <span data-de="Wer dir bei einer Partie über die Schulter schaut und kommentiert, ob du fragst oder nicht.">One who watches a game over your shoulder and comments, whether you asked or not.</span></p>
   </div>
@@ -132,10 +132,10 @@
     <p data-de="Kibitz ist noch nicht im Chrome Web Store, du lädst es als entpackte Erweiterung. Das funktioniert in Chrome, Edge, Brave und anderen Chromium-Browsern.">Kibitz is not in the Chrome Web Store yet, so you load it as an unpacked extension. It works in Chrome, Edge, Brave and other Chromium browsers.</p>
   </div>
   <ol class="steps">
-    <li><div><b data-de="Herunterladen">Download</b><p data-de="Lade das Repository als ZIP herunter und entpacke es, oder klone es mit Git.">Download the repository as a ZIP and unpack it, or clone it with Git.</p>
-      <a class="btn small" href="https://github.com/wladermisch/kibitz/archive/refs/heads/main.zip" data-de="ZIP herunterladen">Download ZIP</a></div></li>
+    <li><div><b data-de="Herunterladen">Download</b><p data-de="Lade die neueste Version als ZIP herunter und entpacke sie in einen eigenen Ordner.">Download the latest release as a ZIP and unpack it into a folder of its own.</p>
+      <a class="btn small" href="https://github.com/wladermisch/kibitz/releases/latest/download/kibitz-extension.zip" data-de="Neueste Version herunterladen">Download latest release</a> <a class="alt" href="https://github.com/wladermisch/kibitz/releases" data-de="Alle Versionen">All releases</a></div></li>
     <li><div><b data-de="Erweiterungen öffnen">Open extensions</b><p data-de="Öffne <code>chrome://extensions</code> oder <code>edge://extensions</code> und schalte den Entwicklermodus ein.">Open <code>chrome://extensions</code> or <code>edge://extensions</code> and turn on Developer mode.</p></div></li>
-    <li><div><b data-de="Ordner laden">Load the folder</b><p data-de="Klicke auf „Entpackte Erweiterung laden“ und wähle den Ordner <code>extension</code> aus dem Download.">Click Load unpacked and choose the <code>extension</code> folder from the download.</p></div></li>
+    <li><div><b data-de="Ordner laden">Load the folder</b><p data-de="Klicke auf „Entpackte Erweiterung laden“ und wähle den entpackten Ordner (darin liegt <code>manifest.json</code>).">Click Load unpacked and choose the unpacked folder (the one that contains <code>manifest.json</code>).</p></div></li>
     <li><div><b data-de="Partie analysieren">Review a game</b><p data-de="Öffne eine beendete Partie auf chess.com und klicke auf „Partieanalyse“. Dein Benutzername wird automatisch erkannt.">Open a finished game on chess.com and click Game Review. Your username is detected automatically.</p></div></li>
   </ol>
 
@@ -146,74 +146,18 @@
   </aside>
 </section>
 
-<!-- DOCS -->
-<section class="docs" id="docs">
-  <h2 data-de="Dokumentation">Documentation</h2>
-  <div class="docs-grid">
-    <nav class="toc" aria-label="Documentation"><a href="#how" data-de="So funktioniert es">How it works</a><a href="#accuracy" data-de="Genauigkeit und Grenzen">Accuracy and limits</a><a href="#settings" data-de="Einstellungen">Settings</a><a href="#fair" data-de="Fair Play">Fair play</a><a href="#privacy" data-de="Datenschutz">Privacy</a><a href="#translate" data-de="Übersetzen und mitmachen">Translate and contribute</a><a href="#faq" data-de="Häufige Fragen">FAQ</a></nav>
-    <div class="docs-body">
-
-      <section id="how">
-        <h3 data-de="So funktioniert es">How it works</h3>
-        <ol class="plain">
-          <li data-de="Bei einer beendeten Partie holt Kibitz das PGN aus dem öffentlichen chess.com-Archiv.">On a finished game, Kibitz fetches the PGN from the public chess.com game archive.</li>
-          <li data-de="Ein Hintergrunddokument betreibt mehrere Stockfish-Worker und bewertet jede Stellung mit zwei Varianten.">A background document runs a pool of Stockfish workers and evaluates every position with two lines.</li>
-          <li data-de="Züge werden anhand der Änderung der Gewinnwahrscheinlichkeit eingeordnet.">Moves are classified by the change in win probability.</li>
-          <li data-de="Das Ergebnis wird in die Seite gezeichnet und lokal für das Dashboard gespeichert.">The result is drawn into the page and stored locally for the dashboard.</li>
-        </ol>
-        <p data-de="Das Dashboard öffnest du über das Symbol in der Browser-Leiste oder den Eintrag „Kibitz“ in der linken Navigation von chess.com.">Open the dashboard from the toolbar icon or from the Kibitz entry in chess.com's left navigation.</p>
-      </section>
-
-      <section id="accuracy">
-        <h3 data-de="Genauigkeit und Grenzen">Accuracy and limits</h3>
-        <p data-de="Chess.com rechnet serverseitig mit einem größeren Netz und einer eigenen Genauigkeitsmetrik. Die Formel in Kibitz wurde an 29 echten chess.com-Auswertungen kalibriert, die mittlere Abweichung liegt bei etwa 5 Punkten. Brillant und Großartig sind die unsichersten Kategorien. Wo chess.com einen Genauigkeitswert veröffentlicht hat, bevorzugt das Dashboard diesen.">chess.com calculates on its servers with a larger network and its own accuracy metric. Kibitz's formula was calibrated against 29 real chess.com reviews and is off by about 5 points on average. Brilliant and Great are the least reliable categories. Where chess.com has published an accuracy value, the dashboard prefers it.</p>
-        <p data-de="Nur beendete Partien lassen sich analysieren.">Only finished games can be analysed.</p>
-      </section>
-
-      <section id="settings">
-        <h3 data-de="Einstellungen">Settings</h3>
-        <dl>
-          <dt data-de="Analysetiefe">Analysis depth</dt><dd data-de="Wie viele Halbzüge die Engine vorausrechnet. 12 bis 14 ist ein guter Standard, ab etwa 20 wird der Gewinn klein.">How many half-moves the engine looks ahead. 12 to 14 is a good default; beyond about 20 the gain gets small.</dd>
-          <dt data-de="Leistung">Performance</dt><dd data-de="Sparsam nutzt 2 Engines, Ausgewogen die Hälfte deiner Kerne, Maximal alle bis auf einen. Die Gesamtarbeit ist ähnlich, mehr Engines sind nur schneller.">Eco uses 2 engines, Balanced half of your cores, Maximum all but one. The total work is similar; more engines are just faster.</dd>
-          <dt data-de="Vorab-Durchgang">Fast first pass</dt><dd data-de="Jede Stellung wird zuerst flach geprüft. Ist sie schon klar entschieden, wird nicht tiefer gerechnet.">Every position is checked shallowly first. If it is already clearly decided, it is not searched deeper.</dd>
-          <dt data-de="Partien analysieren">Analyse games</dt><dd data-de="Analysiert deine letzten 3 bis 100 Partien oder alle auf einmal, im Hintergrund und mit Abbrechen-Knopf. Fertige Partien bleiben erhalten.">Analyses your latest 3 to 100 games, or all of them, in the background with a cancel button. Finished games are kept.</dd>
-          <dt data-de="Darstellung">Appearance</dt><dd data-de="Der Support-Button im Dashboard und der Kibitz-Eintrag in der chess.com-Seitenleiste lassen sich ausschalten.">The Support button in the dashboard and the Kibitz entry in the chess.com sidebar can be turned off.</dd>
-          <dt data-de="Sprache">Language</dt><dd data-de="Englisch oder Deutsch.">English or German.</dd>
-        </dl>
-      </section>
-
-      <section id="fair">
-        <h3 data-de="Fair Play">Fair play</h3>
-        <p data-de="Bewertungen oder Zugvorschläge während einer laufenden Partie sind auf chess.com verboten. Kibitz arbeitet deshalb nur bei beendeten Partien und prüft das mehrfach. Es zeigt nie etwas in einer laufenden Partie an.">Showing evaluations or move suggestions during a live game is against chess.com's rules. Kibitz therefore only works on finished games and checks this more than once. It never shows anything during a live game.</p>
-      </section>
-
-      <section id="privacy">
-        <h3 data-de="Datenschutz">Privacy</h3>
-        <ul class="plain">
-          <li data-de="Einstellungen, Partiestatistiken, Analysen und der Engine-Cache liegen in <code>chrome.storage.local</code> auf deinem Rechner.">Settings, game statistics, analyses and the engine cache live in <code>chrome.storage.local</code> on your machine.</li>
-          <li data-de="Die Erweiterung spricht nur mit <code>chess.com</code> und <code>api.chess.com</code>.">The extension only talks to <code>chess.com</code> and <code>api.chess.com</code>.</li>
-          <li data-de="Keine Analytik, keine Konten, kein eigener Server.">No analytics, no accounts, no server of its own.</li>
-          <li data-de="Dein Benutzername wird von der chess.com-Seite gelesen, auf der du angemeldet bist. Passwörter und private Daten liest Kibitz nicht.">Your username is read from the chess.com page you are signed in to. Kibitz does not read passwords or private data.</li>
-        </ul>
-      </section>
-
-      <section id="translate">
-        <h3 data-de="Übersetzen und mitmachen">Translate and contribute</h3>
-        <p data-de="Die Oberfläche gibt es auf Englisch und Deutsch. Weitere Sprachen sind als Pull Request willkommen: Eine Datei kopieren, die Werte übersetzen, zwei Zeilen eintragen. Die Schritte stehen in der <a href='https://github.com/wladermisch/kibitz/blob/main/CONTRIBUTING.md#translations'>Anleitung</a>.">The interface is available in English and German. More languages are welcome as pull requests: copy one file, translate the values, register two lines. The steps are in the <a href="https://github.com/wladermisch/kibitz/blob/main/CONTRIBUTING.md#translations">contributing guide</a>.</p>
-        <p data-de="Fehler und Wünsche gehören in die <a href='https://github.com/wladermisch/kibitz/issues/new/choose'>Issues</a>. Es gibt eine eigene Vorlage für „Analyse weicht von chess.com ab“.">Bugs and ideas go to <a href="https://github.com/wladermisch/kibitz/issues/new/choose">Issues</a>. There is a dedicated template for “analysis differs from chess.com”.</p>
-      </section>
-
-      <section id="faq">
-        <h3 data-de="Häufige Fragen">FAQ</h3>
-        <details><summary data-de="Kostet Kibitz etwas?">Does Kibitz cost anything?</summary><p data-de="Nein. Es ist kostenlos und Open Source (GPL-3.0). Spenden helfen nur, die Gebühr für den Chrome Web Store zu decken.">No. It is free and open source (GPL-3.0). Donations only help cover the Chrome Web Store fee.</p></details>
-        <details><summary data-de="Werden meine Partien hochgeladen?">Are my games uploaded anywhere?</summary><p data-de="Nein. Die Analyse läuft in deinem Browser. Es gibt nur Abfragen an chess.com, um die Partie und deine öffentlichen Statistiken zu laden.">No. The analysis runs in your browser. The only requests go to chess.com, to load the game and your public statistics.</p></details>
-        <details><summary data-de="Warum weichen die Zahlen von chess.com ab?">Why do the numbers differ from chess.com's?</summary><p data-de="Chess.com nutzt eine andere Engine-Konfiguration und eigene Schwellen. Kibitz nähert sie an, kann sie aber nicht exakt reproduzieren.">chess.com uses a different engine setup and its own thresholds. Kibitz approximates them but cannot reproduce them exactly.</p></details>
-        <details><summary data-de="Funktioniert es mit Lichess?">Does it work with Lichess?</summary><p data-de="Nein, Kibitz ist für chess.com gebaut.">No. Kibitz is built for chess.com.</p></details>
-        <details><summary data-de="Ist es mit chess.com verbunden?">Is it affiliated with chess.com?</summary><p data-de="Nein. Kibitz ist ein unabhängiges Hobbyprojekt. „Chess.com“ ist eine Marke des jeweiligen Inhabers.">No. Kibitz is an independent hobby project. “Chess.com” is a trademark of its owner.</p></details>
-      </section>
-
-    </div>
-  </div>
+<!-- DOCS TEASER -->
+<section class="docs-teaser" id="docs">
+  <h2 data-de="Alles, was du wissen willst.">Everything you might want to know.</h2>
+  <ul class="topics">
+    <li><a href="documentation/#how"><b data-de="So funktioniert es">How it works</b><span data-de="Von der Partie zum Ergebnis in vier Schritten.">From game to result in four steps.</span></a></li>
+    <li><a href="documentation/#accuracy"><b data-de="Genauigkeit und Grenzen">Accuracy and limits</b><span data-de="Wie nah Kibitz an chess.com liegt und wo nicht.">How close Kibitz is to chess.com, and where it is not.</span></a></li>
+    <li><a href="documentation/#settings"><b data-de="Einstellungen">Settings</b><span data-de="Tiefe, Leistung, Partien analysieren, Darstellung.">Depth, performance, analysing games, appearance.</span></a></li>
+    <li><a href="documentation/#privacy"><b data-de="Datenschutz">Privacy</b><span data-de="Was gespeichert wird und wohin Daten gehen.">What is stored and where data goes.</span></a></li>
+    <li><a href="documentation/#translate"><b data-de="Übersetzen und mitmachen">Translate and contribute</b><span data-de="Eine Sprache als Pull Request hinzufügen.">Add a language as a pull request.</span></a></li>
+    <li><a href="documentation/#faq"><b data-de="Häufige Fragen">FAQ</b><span data-de="Kosten, Datenschutz, Abweichungen, Lichess.">Cost, privacy, differences, Lichess.</span></a></li>
+  </ul>
+  <a class="btn" href="documentation/" data-de="Dokumentation lesen">Read the documentation</a>
 </section>
 
 </main>
@@ -221,7 +165,7 @@
 <footer class="foot">
   <div class="foot-brand"><img src="logo.svg" alt="" width="28" height="28"><b>Kibitz</b></div>
   <p data-de="Kibitz ist unter der GNU GPL v3 lizenziert, weil es Stockfish enthält. Nicht mit chess.com verbunden.">Kibitz is licensed under the GNU GPL v3 because it bundles Stockfish. Not affiliated with chess.com.</p>
-  <p class="foot-links"><a href="https://github.com/wladermisch/kibitz" rel="noopener">GitHub</a><a href="https://github.com/wladermisch/kibitz/issues/new/choose" rel="noopener" data-de="Problem melden">Report an issue</a><a href="https://github.com/wladermisch/kibitz/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener" data-de="Drittanbieter">Third-party notices</a><a href="https://ko-fi.com/wladermisch" rel="noopener">Ko-fi</a></p>
+  <p class="foot-links"><a href="https://github.com/wladermisch/kibitz" rel="noopener">GitHub</a><a href="https://github.com/wladermisch/kibitz/issues/new/choose" rel="noopener" data-de="Problem melden">Report an issue</a><a href="https://github.com/wladermisch/kibitz/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener" data-de="Drittanbieter">Third-party notices</a><a href="documentation/" data-de="Dokumentation">Documentation</a><a href="https://ko-fi.com/wladermisch" rel="noopener">Ko-fi</a></p>
 </footer>
 
 <script src="site.js"></script>

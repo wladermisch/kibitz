@@ -31,9 +31,9 @@ Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *G
 
 There is no store listing yet, so you load it as an unpacked extension.
 
-1. Download or clone this repository.
+1. Download [`kibitz-extension.zip`](https://github.com/wladermisch/kibitz/releases/latest/download/kibitz-extension.zip) from the [latest release](https://github.com/wladermisch/kibitz/releases/latest) and unpack it into a folder of its own.
 2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the `extension` folder.
+3. Click **Load unpacked** and choose the unpacked folder (the one that contains `manifest.json`).
 4. Open chess.com and sign in. Kibitz picks up your username automatically.
 
 After updating the files, click the reload icon on the extension card.
