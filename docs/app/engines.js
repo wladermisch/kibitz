@@ -61,7 +61,9 @@
     if (!urls[id + k]) {
       const r = await (await open()).match(key(id, k));
       if (!r) return null;
-      urls[id + k] = URL.createObjectURL(await r.blob());
+      // wasm must be served as application/wasm, otherwise streaming compilation fails (and logs errors)
+      const type = k === "wasm" || k === "ort" ? "application/wasm" : "application/octet-stream";
+      urls[id + k] = URL.createObjectURL(new Blob([await r.blob()], { type }));
     }
     return urls[id + k];
   }

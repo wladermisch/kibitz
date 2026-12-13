@@ -25,7 +25,8 @@
   let timer = null;
 
   // ---------- Hilfen ----------
-  const bg = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
+  const alive = () => { try { return !!(chrome.runtime && chrome.runtime.id); } catch { return false; } }; // false after the extension was reloaded
+  const bg = (msg) => new Promise((res) => { try { chrome.runtime.sendMessage(msg, res); } catch { res(undefined); } });
   async function jget(url) {
     const r = await bg({ type: "fetch-json", url });
     if (!r || !r.ok) throw new Error((r && r.error) || t("Network error"));
@@ -535,6 +536,7 @@
   }
   function tick() {
     if (!S.active) return;
+    if (!alive()) { S.active = false; clearInterval(timer); timer = null; unmount(); return; } // orphaned copy after an extension reload
     if (pageIsOtherGame()) { stop(); return; }
     if (!ui || !ui.host.isConnected) { unmount(); if (!mount()) return; render(); }
     if (!S.moves.length) return; // Partie noch nicht geladen

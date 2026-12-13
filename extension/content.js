@@ -1,6 +1,9 @@
 // Ersetzt den "Game Review"/"Spielanalyse"-Button durch einen eigenen,
 // der die lokale Analyse (Kibitz) öffnet.
 KB_I18N.ready.then(() => {
+  // After the extension was reloaded or updated, tabs that are still open keep an orphaned copy of this script:
+  // every chrome.* call there throws "Extension context invalidated". Notice that and stop quietly.
+  const alive = () => { try { return !!(chrome.runtime && chrome.runtime.id); } catch { return false; } };
   const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="20" height="20" class="kb-logo" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#6c7bff"/><path d="M22 49V25h17" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 15.5 49 25 37 34.5z" fill="#fff"/><circle cx="22" cy="49" r="4.2" fill="#fff"/></svg>`;
   const TEXT_RE = /game review|review game|spielanalyse|partie analysieren|partieanalyse|analyse(r)? (la )?partie|revisión|revisar partida|analizza|review/i;
   const SELECTORS = [
@@ -86,7 +89,7 @@ KB_I18N.ready.then(() => {
   chrome.storage.onChanged.addListener((ch) => { if (ch.settings) { showNav = !(ch.settings.newValue && ch.settings.newValue.showNav === false); showNav ? addNavLink() : removeNav(); } });
   const removeNav = () => document.querySelectorAll("[data-kibitz-nav]").forEach((n) => n.remove());
   function addNavLink() {
-    if (!showNav || document.querySelector("[data-kibitz-nav]")) return;
+    if (!alive() || !showNav || document.querySelector("[data-kibitz-nav]")) return;
     const host = document.querySelector("#favorited-tabs");
     const model = host && (host.querySelector("[data-pin]") || host.firstElementChild);
     if (!model) return;
@@ -106,7 +109,7 @@ KB_I18N.ready.then(() => {
       if (!n.nodeValue.trim()) continue;
       if (!done) { n.nodeValue = "Kibitz"; done = true; } else n.nodeValue = "";
     }
-    a.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); chrome.runtime.sendMessage({ type: "open-dashboard" }); }, true);
+    a.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); if (!alive()) { location.reload(); return; } try { chrome.runtime.sendMessage({ type: "open-dashboard" }); } catch { location.reload(); } }, true);
     host.appendChild(li);
   }
 
@@ -122,6 +125,7 @@ KB_I18N.ready.then(() => {
 
   let floating = null;
   function scan() {
+    if (!alive()) { try { watcher.disconnect(); } catch {} if (floating) floating.remove(); return; }
     const seen = new Set();
     let found = false;
     for (const sel of SELECTORS) {
@@ -160,6 +164,7 @@ KB_I18N.ready.then(() => {
   // Eingeloggten Account erkennen (Benutzername kommt aus dem Hauptkontext, siehe detect-main.js)
   let lastUser = null;
   function reportAccount() {
+    if (!alive()) return;
     const u = document.documentElement.dataset.fgrUser;
     if (u && u !== lastUser) {
       lastUser = u;
@@ -169,10 +174,11 @@ KB_I18N.ready.then(() => {
   [500, 1500, 4000].forEach((ms) => setTimeout(reportAccount, ms));
 
   let scanTimer = null;
-  new MutationObserver(() => {
+  const watcher = new MutationObserver(() => {
     clearTimeout(scanTimer);
     scanTimer = setTimeout(scan, 250);
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  watcher.observe(document.documentElement, { childList: true, subtree: true });
   scan();
 
   // Von einer anderen Seite (z.B. Profil) hierher umgeleitet: Analyse automatisch starten

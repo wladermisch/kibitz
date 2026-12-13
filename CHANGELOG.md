@@ -1,6 +1,11 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.6.5
+- Fix: "Extension context invalidated" errors on chess.com tabs that were open while the extension was reloaded or updated; the orphaned script now stops quietly (and a click on the Kibitz entry reloads the tab).
+- Fix: console warnings "wasm streaming compile failed / Incorrect response MIME type" when starting Maia or Stockfish Full (downloaded wasm files are now served as `application/wasm`).
+- Clearer wording for the Maia setting ("Show Maia move estimates").
 - chess.com's light board veil is kept while you play your own moves (it marks a hypothetical position) and is removed again on the real game. Turning Maia off stops its calculations and frees its worker right away.
 
 ## 0.6.4
