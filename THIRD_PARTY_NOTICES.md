@@ -13,5 +13,10 @@ Kibitz bundles the following components.
 The Stockfish source code is available from the Stockfish project and from the npm package above.
 
 The project website in `docs/` reuses the same two fonts (Bricolage Grotesque and Geist, SIL OFL 1.1; licenses in `docs/fonts/`).
+
+Optional downloads and the runtime they use:
+
+| Component | Files | License |
+|---|---|---|
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (`ort.wasm.min.js`, `ort-wasm-simd-threaded.mjs` bundled; the `.wasm` is downloaded on request from jsDelivr) | `extension/lib/ort/*` | MIT |
 | [Maia 3](https://github.com/CSSLab/maia3) 23M network, ONNX export by bqrio (downloaded by the user on request from Hugging Face, not bundled); tokenization and move vocabulary re-implemented from the upstream description in `extension/maia.js` | – | AGPL-3.0 |
