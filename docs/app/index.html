@@ -134,6 +134,7 @@
 
         <aside class="info-col">
           <div class="coach"><div class="avatar" aria-hidden="true">♞︎</div><div class="bubble" id="bubble" aria-live="polite"></div></div>
+          <div class="maia" id="maiaBox" hidden></div>
           <div class="ctrls">
             <button id="cFirst" aria-label="Start" data-i18n-label="Start"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M6 5h2.5v14H6zM19 5v14l-9-7z"/></svg></button>
             <button id="cPrev" aria-label="Previous move" data-i18n-label="Previous move"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M16 5v14L6 12z"/></svg></button>
@@ -200,6 +201,11 @@
     <div class="card form">
       <b data-i18n="Data on this device">Data on this device</b>
       <p class="hint" id="dataInfo"></p>
+    </div>
+    <div class="card form">
+      <b>Maia 3 · <span data-i18n="human-like moves">human-like moves</span></b>
+      <p class="hint" data-i18n="Maia predicts which move players of your rating would choose. In the review it shows next to each move how likely a human would have played it. Optional download, runs fully in your browser.">Maia predicts which move players of your rating would choose. In the review it shows next to each move how likely a human would have played it. Optional download, runs fully in your browser.</p>
+      <div class="engbox" id="sMaia"></div>
       <button class="btn danger" id="clearBtn" data-i18n="Delete saved analyses">Delete saved analyses</button>
       <p class="hint" id="deskRow" hidden><a href="?view=desktop" data-i18n="Switch to the desktop layout">Switch to the desktop layout</a></p>
     </div>
@@ -225,6 +231,7 @@
 <script src="lib/chess.global.js"></script>
 <script src="core.js"></script>
 <script src="engines.js"></script>
+<script src="maia.js"></script>
 <script src="web-engine.js"></script>
 <script src="app.js"></script>
 </body>

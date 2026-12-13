@@ -1,5 +1,6 @@
 // German strings that are only used by the web app (the shared ones live in locales/de.js).
 Object.assign((window.KB_LOCALES = window.KB_LOCALES || {
+  "Played: {move} – {p} of players at this rating": "Gespielt: {move} – {p} der Spieler dieser Wertung",
   "Play": "Abspielen",
   "Keys: ← → move, Space play, F flip": "Tasten: ← → Zug, Leertaste abspielen, F drehen",
   "Switch to the desktop layout": "Zur Desktop-Ansicht wechseln",

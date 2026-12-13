@@ -359,3 +359,14 @@ body.reviewing .info-col { background: var(--grad); }
   .dbtn.kofi:hover { background: #ff7a77; border-color: #ff7a77; }
   body.deskmode.reviewing main { padding: 20px 32px 0; }
 }
+
+/* Maia 3 box */
+.maia { background: rgba(122,136,255,.08); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 8px 0 0; font-size: 13px; }
+.maia.busy { opacity: .6; }
+.maia .mh { color: var(--mute); font-size: 12px; margin-bottom: 4px; }
+.maia .mrow { display: flex; gap: 6px; flex-wrap: wrap; }
+.maia .mm { background: var(--surface); border-radius: 8px; padding: 2px 8px; } .maia .mm.me { outline: 1px solid var(--indigo); }
+.maia .msub { color: var(--mute); margin-top: 4px; }
+.engbox { margin: 10px 0 6px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .engprog { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--mute); } .engprog progress { width: 200px; accent-color: var(--indigo); }
+.btn { display: inline-flex; align-items: center; background: transparent; border: 1px solid var(--line); color: var(--ivory); padding: 8px 14px; border-radius: 10px; cursor: pointer; } .btn.primary { background: var(--indigo); color: #0d1020; border-color: var(--indigo); font-weight: 650; } .btn.sm { padding: 4px 10px; font-size: 13px; } .btn:disabled { opacity: .5; }
+@media (min-width: 900px) { body.deskmode.reviewing .info-col .maia { order: 0; } }

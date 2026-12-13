@@ -472,6 +472,26 @@
     const b = $("#cPlay"); b.querySelector(".i-play").hidden = true; b.querySelector(".i-pause").hidden = false;
     playTimer = setInterval(() => { if (!V || V.ply >= V.rec.moves.length) { stopPlay(); return; } go(V.ply + 1); }, 1000);
   }
+  // Maia 3: how likely would a human of this rating have played each move (only if downloaded)
+  let maiaSeq = 0;
+  async function maiaUpdate() {
+    const box = $("#maiaBox"), { rec, ply } = V, mySeq = ++maiaSeq;
+    if (ply === 0 || !(await KBEngines.installed("maia"))) { box.hidden = true; return; }
+    const fen = rec.fens[ply - 1], white = fen.split(" ")[1] === "w", H = rec.headers || {};
+    const rate = (k) => +H[k] || 1500;
+    const mv = rec.moves[ply - 1], played = mv.from + mv.to + (mv.promotion || "");
+    const self = white ? rate("WhiteElo") : rate("BlackElo"), opp = white ? rate("BlackElo") : rate("WhiteElo");
+    box.hidden = false; box.classList.add("busy");
+    try {
+      const r = await KBMaia.predict(fen, self, opp);
+      if (mySeq !== maiaSeq) return;
+      const pc = (p) => (p < 0.01 ? "<1" : Math.round(p * 100)) + " %";
+      const mine = r.moves.find((m) => m.uci === played);
+      box.innerHTML = `<div class="mh">Maia · Elo ${self}</div><div class="mrow">${r.moves.slice(0, 3).map((m) => `<span class="mm${m.uci === played ? " me" : ""}"><b>${esc(m.san)}</b> ${pc(m.p)}</span>`).join("")}</div>`
+        + (mine && !r.moves.slice(0, 3).includes(mine) ? `<div class="msub">${t("Played: {move} – {p} of players at this rating", { move: `<b>${esc(mine.san)}</b>`, p: pc(mine.p) })}</div>` : "");
+    } catch { if (mySeq === maiaSeq) box.hidden = true; }
+    box.classList.remove("busy");
+  }
   function go(p) {
     if (!V) return;
     const from = V.ply;
@@ -575,6 +595,7 @@
       if (ply === rec.moves.length && (rec.headers || {}).Result) html += `<div class="sub muted">${esc(rec.headers.Result)}</div>`;
     }
     $("#bubble").innerHTML = html;
+    maiaUpdate();
     // graph cursor, active move
     const n = rec.graph.length, x = n > 1 ? (ply / (n - 1)) * 400 : 0;
     $("#gCur").setAttribute("x1", x); $("#gCur").setAttribute("x2", x);
@@ -606,6 +627,7 @@
     $("#deskRow").hidden = !isDesktop();
     $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto; $("#sSound").checked = SET.sound !== false;
     const n = (await dbAll()).length;
+    KBEngines.box("maia", $("#sMaia"), { t, toast: (m) => toast(m) });
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
   }
 

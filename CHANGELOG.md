@@ -3,6 +3,8 @@
 ## Unreleased
 - New: engine models on demand. Settings > Engine can download Stockfish 19 Full (~95 MB, from the npm package via unpkg, SHA-256 checked, kept in the browser, removable). Lite stays bundled and is the fallback. Works in the extension and the web app on computers (`extension/engines.js`).
 
+- New (web app): Maia 3 (human-like move predictions) as an optional download (~60 MB: the 23M network plus the ONNX Runtime wasm). The review shows the three most likely human moves at the player's rating and how likely the played move was. Runs locally in a worker (`extension/maia.js`). Not in the extension's in-page panel yet.
+
 ## 0.6.2
 - Dashboard: "Your latest game" card with a button to analyse it (or view the analysis).
 - New blue look: shared palette with the web app, slowly drifting gradient background, gradient cards for profile and latest game.
