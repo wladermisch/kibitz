@@ -59,7 +59,8 @@ Details and limits:
 
 - Settings, game statistics, analyses and an engine cache are stored in `chrome.storage.local` on your machine.
 - The extension talks only to `chess.com` and `api.chess.com`.
-- No analytics, no accounts, no server of its own.
+- The extension: no analytics, no accounts, no server of its own.
+- The web app counts users anonymously: once a day it sends a SHA-256 hash of your chess.com name with a timestamp to a small Cloudflare Worker (source in `worker/`). No clear-text names, IP addresses or games are stored.
 - Your username is read from the chess.com page you are signed in to. You can also enter it by hand in the settings.
 
 ## Support the project

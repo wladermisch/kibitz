@@ -19,7 +19,7 @@ Object.assign((window.KB_LOCALES = window.KB_LOCALES || {
   "Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.": "Stockfish läuft auf deinem Gerät. Deine Partien kommen aus den öffentlichen Daten von chess.com, nichts wird hochgeladen.",
   "e.g. hikaru": "z. B. hikaru",
   "Load games": "Partien laden",
-  "Only public data is loaded. No password needed.": "Es werden nur öffentliche Daten geladen. Kein Passwort nötig.",
+  "Only public data is loaded. No password needed. Kibitz counts users anonymously (hashed name).": "Es werden nur öffentliche Daten geladen. Kein Passwort nötig. Kibitz zählt Nutzer anonym (Hash des Namens).",
   "Install Kibitz": "Kibitz installieren",
   "Install": "Installieren",
   "Add it to your home screen to open it like an app, also offline.": "Füge es zum Startbildschirm hinzu, um es wie eine App zu öffnen – auch offline.",

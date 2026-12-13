@@ -60,7 +60,8 @@ Grenzen:
 
 - Einstellungen, Partiestatistiken, Analysen und ein Engine-Cache liegen in `chrome.storage.local` auf deinem Rechner.
 - Die Erweiterung spricht nur mit `chess.com` und `api.chess.com`.
-- Keine Analytik, keine Konten, kein eigener Server.
+- Die Erweiterung: keine Analytik, keine Konten, kein eigener Server.
+- Die Web-App zählt Nutzer anonym: Einmal am Tag wird ein SHA-256-Hash deines chess.com-Namens mit Zeitstempel an einen kleinen Cloudflare-Worker gesendet (Quelltext in `worker/`). Keine Klartext-Namen, IP-Adressen oder Partien werden gespeichert.
 - Dein Benutzername wird von der chess.com-Seite gelesen, auf der du angemeldet bist. Du kannst ihn auch in den Einstellungen eintragen.
 
 ## Das Projekt unterstützen

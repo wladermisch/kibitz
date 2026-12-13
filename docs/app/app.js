@@ -151,6 +151,7 @@
       LS.set("kb-profile", PROFILE);
       await loadGames(true);
       lastRefresh = Date.now();
+      countMe();
       if (manual) toast(t("Up to date"));
     } catch (e) {
       refreshErr = e instanceof TypeError ? t("Could not load games. Check your connection.") : e.message;
@@ -162,6 +163,13 @@
     if (current === "games") renderGamesView();
     // optional: analyse the newest game on its own
     if (SET.auto && !refreshErr && LIST[0] && !run && current !== "view" && !(await savedIds()).has(LIST[0].id)) startGame(LIST[0]);
+  }
+  // Anonymous user counter: once a day, a one-way hash of the name is stored (see Privacy in the docs)
+  function countMe() {
+    const day = new Date().toISOString().slice(0, 10), key = "kb-count";
+    if (LS.get(key, "") === USER.toLowerCase() + "|" + day || location.hostname !== "wladermisch.github.io") return;
+    fetch("https://kibitz-users.ermisch-wlad.workers.dev/hello", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ u: USER.toLowerCase() }) })
+      .then((r) => r.ok && LS.set(key, USER.toLowerCase() + "|" + day)).catch(() => {});
   }
   function renderChip() {
     const c = $("#chip"); c.hidden = !USER;
