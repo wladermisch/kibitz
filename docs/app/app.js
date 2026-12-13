@@ -203,8 +203,7 @@
     if (!g) { box.innerHTML = refreshing ? `<p class="muted">${t("Loading your games …")}</p>` : ""; }
     else {
       const done = saved.has(g.id);
-      box.innerHTML = `<div class="latest-card${done ? " done" : ""}"><span class="dot-new" ${done ? "hidden" : ""}></span>
-        <small>${t("Your latest game")}</small>
+      box.innerHTML = `<div class="latest-card${done ? " done" : ""}"><small>${t("Your latest game")}</small>
         <div class="l-main"><span class="res ${g.res}">${RES()[g.res]}</span><div><b>${t("vs {opp}", { opp: esc(g.opp) })}</b> <small>(${g.oR || "?"})</small><small class="sub">${esc(g.tc)} · ${ago(g.ts)}</small></div></div>
         <button class="btn primary big" data-latest>${done ? t("View analysis") : t("Analyse now")}</button></div>`;
       box.querySelector("[data-latest]").onclick = () => startGame(g);

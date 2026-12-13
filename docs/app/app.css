@@ -179,7 +179,6 @@ body.onboarding .bar-end, body.onboarding .tabs { display: none; }
 .l-main { display: flex; align-items: center; gap: 12px; }
 .l-main b { font-family: var(--display); font-size: 20px; }
 .l-main .sub { display: block; color: var(--mute); font-size: 13px; }
-.dot-new { position: absolute; top: 16px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px rgba(111,220,140,.2); }
 .h-page { font-size: 30px; margin-bottom: 14px; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 10px 0 14px; font-weight: 400 !important; }
 .switch-row input { width: 22px; height: 22px; accent-color: var(--indigo); }
