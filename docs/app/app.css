@@ -7,11 +7,13 @@
   --sq-l: #d9d3c4; --sq-d: #5b6590; --good: #6fdc8c; --bad: #fa412d;
   --display: "Kb Display", "Segoe UI", system-ui, sans-serif;
   --body: "Kb Body", "Segoe UI", system-ui, sans-serif;
+  --grad: linear-gradient(160deg, #232a5c, #181d3c 70%);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--ink); color: var(--ivory); font: 16px/1.5 var(--body); min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+html { background: var(--ink); }
+body { margin: 0; color: var(--ivory); font: 16px/1.5 var(--body); min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
 a { color: inherit; }
 h1, h2, h3 { font-family: var(--display); letter-spacing: -.01em; margin: 0; }
 h1 { font-size: clamp(30px, 7vw, 46px); line-height: 1.05; font-weight: 700; max-width: 16ch; }
@@ -31,7 +33,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
 .lede { color: var(--mute); max-width: 52ch; margin: 12px 0 24px; }
 
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 14px; }
+.card { background: var(--grad); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 14px; }
 .row { display: flex; gap: 10px; }
 .row.wrap { flex-wrap: wrap; align-items: center; }
 .user-form label, .form label { display: block; font-weight: 600; margin-bottom: 8px; }
@@ -170,7 +172,7 @@ body.onboarding .bar-end, body.onboarding .tabs { display: none; }
 .profile p { margin: 2px 0 0; font-size: 14px; }
 .title-badge { background: #b33; color: #fff; font-size: 13px; padding: 1px 7px; border-radius: 6px; vertical-align: 3px; }
 .ratings { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 16px; }
-.rate { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; }
+.rate { background: var(--grad); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; }
 .rate small { color: var(--mute); }
 .rate b { font-family: var(--display); font-size: 26px; }
 .latest-card { position: relative; display: grid; gap: 12px; padding: 18px; border-radius: 18px; background: linear-gradient(160deg, #232a5c, #181d3c 70%); border: 1px solid var(--indigo); margin-bottom: 8px; }
@@ -260,7 +262,7 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 @media (max-width: 759px) { .actbar .key { align-content: center; } }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 8px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; gap: 2px; }
+.stat { background: var(--grad); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; gap: 2px; }
 .stat small { color: var(--mute); }
 .stat b { font-family: var(--display); font-size: 24px; }
 .stat .g { color: #81b64c; } .stat .r { color: #fa412d; }
@@ -299,3 +301,25 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 @supports (font-size: 1cqw) { @media (min-width: 900px) { body.deskmode.reviewing .pc { font-size: 11.4cqw; } body.deskmode.reviewing .badge { font-size: 4.2cqw; } } }
 .ctrls .i-pause[hidden] { display: none; }
 body.deskmode.reviewing .info-col .ctrls .tog { white-space: nowrap; font-size: 13px; padding: 0 8px; }
+
+/* Drifting blue light behind everything (same as the dashboard) */
+body::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background: radial-gradient(40% 40% at 18% 12%, rgba(122,136,255,.24), transparent 70%), radial-gradient(34% 34% at 88% 8%, rgba(38,194,163,.10), transparent 70%), radial-gradient(46% 46% at 72% 92%, rgba(87,102,240,.22), transparent 70%);
+  animation: kbdrift 38s ease-in-out infinite alternate; }
+@keyframes kbdrift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.12) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+body { position: relative; }
+.latest-card { background: var(--grad); }
+body.reviewing .info-col { background: var(--grad); }
+
+/* On computers the header looks like the dashboard's */
+.deskbar-nav { display: none; }
+@media (min-width: 900px) {
+  body.deskmode .bar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 28px; padding: 12px 32px; background: rgba(13,16,32,.72); backdrop-filter: blur(14px); }
+  body.deskmode .bar .brand { font-size: 21px; gap: 10px; } body.deskmode .bar .brand img { width: 34px; height: 34px; border-radius: 9px; }
+  body.deskmode .bar-end { justify-self: end; }
+  body.deskmode #refreshBtn { display: none; }
+  body.deskmode:not(.onboarding) .deskbar-nav { display: flex; gap: 2px; }
+  .deskbar-nav a { padding: 8px 12px; color: var(--mute); font-weight: 560; border-radius: 8px; text-decoration: none; }
+  .deskbar-nav a:hover { color: var(--ivory); background: var(--surface); }
+}
