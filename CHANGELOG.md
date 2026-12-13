@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1
+- Fix: dashboard no longer triggers a Content Security Policy error (inline image error handler removed).
+
 ## 0.5.0
 - Settings: turn off the Support button in the dashboard header and the Kibitz entry in the chess.com sidebar.
 - Batch analysis moved to Settings and the Performance tab. New option to analyse all games, with cancel. The page no longer re-renders after every game, only the progress panel updates.
