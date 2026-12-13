@@ -172,7 +172,7 @@ body.onboarding .bar-end, body.onboarding .tabs { display: none; }
 .profile p { margin: 2px 0 0; font-size: 14px; }
 .title-badge { background: #b33; color: #fff; font-size: 13px; padding: 1px 7px; border-radius: 6px; vertical-align: 3px; }
 .ratings { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 16px; }
-.rate { background: var(--grad); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; }
+.rate { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; }
 .rate small { color: var(--mute); }
 .rate b { font-family: var(--display); font-size: 26px; }
 .latest-card { position: relative; display: grid; gap: 12px; padding: 18px; border-radius: 18px; background: linear-gradient(160deg, #232a5c, #181d3c 70%); border: 1px solid var(--indigo); margin-bottom: 8px; }
@@ -262,7 +262,7 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 @media (max-width: 759px) { .actbar .key { align-content: center; } }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 8px; }
-.stat { background: var(--grad); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; gap: 2px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; gap: 2px; }
 .stat small { color: var(--mute); }
 .stat b { font-family: var(--display); font-size: 24px; }
 .stat .g { color: #81b64c; } .stat .r { color: #fa412d; }
@@ -322,4 +322,18 @@ body.reviewing .info-col { background: var(--grad); }
   body.deskmode:not(.onboarding) .deskbar-nav { display: flex; gap: 2px; }
   .deskbar-nav a { padding: 8px 12px; color: var(--mute); font-weight: 560; border-radius: 8px; text-decoration: none; }
   .deskbar-nav a:hover { color: var(--ivory); background: var(--surface); }
+}
+
+/* Header on computers = dashboard header (Support, Refresh, account chip) */
+.kofibtn, .refreshtxt { display: none; }
+@media (min-width: 900px) {
+  body.deskmode:not(.onboarding) .bar-end { gap: 12px; }
+  body.deskmode:not(.onboarding) .kofibtn { display: inline-flex; align-items: center; gap: 6px; background: #ff5e5b; border: 1px solid #ff5e5b; color: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 580; text-decoration: none; font-size: 14px; }
+  body.deskmode:not(.onboarding) .kofibtn:hover { background: #ff7a77; border-color: #ff7a77; }
+  body.deskmode:not(.onboarding) .refreshtxt { display: inline-flex; align-items: center; background: transparent; border: 1px solid #343c6b; color: var(--ivory); padding: 8px 14px; border-radius: 8px; font-weight: 580; font-size: 14px; cursor: pointer; }
+  body.deskmode:not(.onboarding) .refreshtxt:hover { background: var(--surface); }
+  body.deskmode .chip { background: transparent; padding: 4px 12px 4px 4px; }
+  body.deskmode.reviewing .view-head { gap: 16px; margin: 6px 0 10px; }
+  body.deskmode.reviewing .view-head .back { border-radius: 8px; min-height: 40px; font-weight: 580; background: transparent; border: 1px solid #343c6b; }
+  body.deskmode.reviewing .view-head .title b { font-size: 26px; letter-spacing: -.02em; }
 }

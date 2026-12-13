@@ -703,6 +703,7 @@
       btn.disabled = false;
     });
     $("#refreshBtn").onclick = () => refresh(true);
+    $("#refreshTxt").onclick = () => refresh(true);
     $("#signOut").onclick = () => {
       if (!confirm(t("Switch account? Saved analyses stay on this device."))) return;
       USER = ""; PROFILE = null; LIST = []; ARCH = [];
