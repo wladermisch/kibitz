@@ -259,3 +259,10 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 }
 @media (min-width: 760px) { .pbar { padding: 8px 2px; } }
 @media (max-width: 759px) { .actbar .key { align-content: center; } }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; gap: 2px; }
+.stat small { color: var(--mute); }
+.stat b { font-family: var(--display); font-size: 24px; }
+.stat .g { color: #81b64c; } .stat .r { color: #fa412d; }
+.badge svg { width: 66%; height: 66%; display: block; } .badge { letter-spacing: -.04em; }

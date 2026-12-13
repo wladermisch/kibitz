@@ -1,5 +1,19 @@
 // German strings that are only used by the web app (the shared ones live in locales/de.js).
-Object.assign((window.KB_LOCALES = window.KB_LOCALES || {}).de = window.KB_LOCALES.de || {}, {
+Object.assign((window.KB_LOCALES = window.KB_LOCALES || {
+  "Your statistics": "Deine Statistiken",
+  "Last {n} games": "Letzte {n} Partien",
+  "Wins / draws / losses": "Siege / Remis / Niederlagen",
+  "chess.com accuracy": "chess.com-Genauigkeit",
+  "Average of {n} games": "Durchschnitt aus {n} Partien",
+  "Kibitz accuracy": "Kibitz-Genauigkeit",
+  "Average of {n} analysed games": "Durchschnitt aus {n} analysierten Partien",
+  "Blunders per game": "Patzer pro Partie",
+  "Mistakes and misses: {m}": "Fehler und Verpasste: {m}",
+  "Inaccuracies per game": "Ungenauigkeiten pro Partie",
+  "Best moves": "Beste Züge",
+  "Share of your moves": "Anteil deiner Züge",
+  "Analyse some of your games to see mistakes and accuracy here.": "Analysiere einige deiner Partien, um hier Fehler und Genauigkeit zu sehen.",
+}).de = window.KB_LOCALES.de || {}, {
   "Review your games, privately.": "Analysiere deine Partien – privat.",
   "Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.": "Stockfish läuft auf deinem Gerät. Deine Partien kommen aus den öffentlichen Daten von chess.com, nichts wird hochgeladen.",
   "e.g. hikaru": "z. B. hikaru",

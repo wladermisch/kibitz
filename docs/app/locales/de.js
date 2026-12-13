@@ -1,6 +1,8 @@
 (window.KB_LOCALES = window.KB_LOCALES || {}).de = {
   "_name": "Deutsch",
   "_locale": "de-DE",
+  "Kibitz {v} is available (you have {c}).": "Kibitz {v} ist verfügbar (du hast {c}).",
+  "Download update": "Update herunterladen",
   "Brilliant": "Brillant",
   "Great": "Großartig",
   "Best": "Am besten",

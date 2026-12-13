@@ -733,6 +733,25 @@
     </div>`;
   }
 
+  // ---------- Update notice (looks at the latest GitHub release, at most every 12 h) ----------
+  async function checkUpdate() {
+    const cur = chrome.runtime.getManifest().version, num = (v) => String(v).replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const newer = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+    const { upd } = await chrome.storage.local.get("upd");
+    let info = upd;
+    if (!info || Date.now() - info.at > 12 * 3600e3) {
+      try {
+        const r = await fetch("https://api.github.com/repos/wladermisch/kibitz/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
+        if (r.ok) { const d = await r.json(); info = { at: Date.now(), tag: d.tag_name, url: d.html_url, dismissed: upd && upd.tag === d.tag_name ? upd.dismissed : false }; await chrome.storage.local.set({ upd: info }); }
+      } catch { /* offline: no notice */ }
+    }
+    if (!info || info.dismissed || !newer(info.tag, cur)) return;
+    $("#updText").textContent = t("Kibitz {v} is available (you have {c}).", { v: info.tag.replace(/^v/, ""), c: cur });
+    const a = $("#updLink"); a.href = /^https:\/\/github\.com\//.test(info.url) ? info.url : "https://github.com/wladermisch/kibitz/releases/latest"; a.textContent = t("Download update");
+    $("#updClose").onclick = async () => { $("#updBar").hidden = true; await chrome.storage.local.set({ upd: { ...info, dismissed: true } }); };
+    $("#updBar").hidden = false;
+  }
+
   // ---------- Router ----------
   function render(view) {
     const v = TITLES[view] ? view : "overview";
@@ -771,7 +790,7 @@
   KB_I18N.onChange(() => { SET.lang = KB_I18N.current(); applyLang(); route(); });
   Promise.all([load(), KB_I18N.ready]).then(() => {
     KB_I18N.setLang(SET.lang); applyLang();
-    route();
+    route(); checkUpdate();
     // Beim Öffnen automatisch abgleichen, wenn Daten älter als 15 Minuten sind
     if (user() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || SYNC.user !== user())) sync(SYNC.user !== user());
   });

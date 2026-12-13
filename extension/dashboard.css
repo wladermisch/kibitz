@@ -186,3 +186,5 @@ nav a.active::after { animation: grow-x .25s ease-out; }
 .batch-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .batch-text { margin: 8px 0 0; font-size: 13px; }
 .batch-panel .btn.danger { margin-top: 8px; }
+.updbar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; background: #232a5c; border-bottom: 1px solid var(--indigo, #7a88ff); font-size: 14px; }
+.updbar[hidden] { display: none; }

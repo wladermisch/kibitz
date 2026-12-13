@@ -9,10 +9,10 @@
   const cls = (name, sym, col) => ({ get name() { return t(name); }, sym, col });
   const CLS = {
     brilliant: cls("Brilliant", "!!", "#26c2a3"), great: cls("Great", "!", "#749bbf"),
-    best: cls("Best", "★", "#81b64c"), excellent: cls("Excellent", "↑", "#a3c96b"),
-    good: cls("Good", "✓", "#95b776"), book: cls("Theory", "B", "#a88865"),
+    best: cls("Best", `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.400 6.300 20.500l1.200-6.400L2.800 9.600l6.400-.9z"/></svg>`, "#81b64c"), excellent: cls("Excellent", `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M2.500 10.200h4V21h-4zM8 10.200l3.700-6.600c1.600-.2 2.700 1.100 2.400 2.600l-.7 3.200h5.800a2 2 0 011.900 2.600l-2 6.800A2 2 0 0117.200 20.200H8z"/></svg>`, "#a3c96b"),
+    good: cls("Good", `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#fff" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round" d="M5 12.500l4.700 4.700L19 7.300"/></svg>`, "#95b776"), book: cls("Theory", `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M2.800 5.200C6 4 9.300 4.400 12 6.400c2.700-2 6-2.400 9.200-1.200V19c-3.200-1.200-6.500-.8-9.200 1.200C9.300 18.200 6 17.800 2.800 19z"/><path stroke="#a88865" stroke-width="1.600" d="M12 7v12.500"/></svg>`, "#a88865"),
     inaccuracy: cls("Inaccuracy", "?!", "#f7c631"), mistake: cls("Mistake", "?", "#ffa459"),
-    miss: cls("Miss", "✕", "#ff7769"), blunder: cls("Blunder", "??", "#fa412d"),
+    miss: cls("Miss", `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#fff" stroke-width="3.400" stroke-linecap="round" d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg>`, "#ff7769"), blunder: cls("Blunder", "??", "#fa412d"),
   };
   const ORDER = Object.keys(CLS);
   const BADGE = ["brilliant", "great", "inaccuracy", "mistake", "miss", "blunder"];
@@ -209,9 +209,35 @@
         <button class="btn primary big" data-latest>${done ? t("View analysis") : t("Analyse now")}</button></div>`;
       box.querySelector("[data-latest]").onclick = () => startGame(g);
     }
-    $("#recent").innerHTML = LIST.slice(1, 6).map((x, i) => itemHtml(x, i + 1, saved)).join("");
-    bindItems($("#recent"));
-    $("#recentWrap").hidden = LIST.length < 2;
+    renderStats();
+  }
+
+  async function renderStats() {
+    const me = USER.toLowerCase(), games = LIST.slice(0, 30);
+    const rows = (await dbAll()).filter((r) => r.cnt && r.headers && [r.headers.White, r.headers.Black].some((n) => (n || "").toLowerCase() === me));
+    const out = [];
+    if (games.length) {
+      const w = games.filter((g) => g.res === "w").length, d = games.filter((g) => g.res === "d").length, l = games.length - w - d;
+      out.push([t("Last {n} games", { n: games.length }), `<span class="g">${w}</span> / <span>${d}</span> / <span class="r">${l}</span>`, t("Wins / draws / losses")]);
+      const acc = games.filter((g) => g.acc != null);
+      if (acc.length) out.push([t("chess.com accuracy"), f1(acc.reduce((s, g) => s + g.acc, 0) / acc.length), t("Average of {n} games", { n: acc.length })]);
+    }
+    if (rows.length) {
+      let acc = 0, bl = 0, mi = 0, ina = 0, best = 0, mv = 0;
+      rows.forEach((r) => {
+        const side = (r.headers.White || "").toLowerCase() === me ? "w" : "b", c = (r.cnt && r.cnt[side]) || {};
+        acc += r.acc[side]; bl += c.blunder || 0; mi += (c.mistake || 0) + (c.miss || 0); ina += c.inaccuracy || 0; best += (c.best || 0) + (c.brilliant || 0) + (c.great || 0);
+        mv += Object.values(c).reduce((s, n) => s + n, 0);
+      });
+      const n = rows.length, per = (x) => f1(x / n);
+      out.push([t("Kibitz accuracy"), f1(acc / n), t("Average of {n} analysed games", { n })]);
+      out.push([t("Blunders per game"), per(bl), t("Mistakes and misses: {m}", { m: per(mi) })]);
+      out.push([t("Inaccuracies per game"), per(ina), ""]);
+      out.push([t("Best moves"), mv ? Math.round((100 * best) / mv) + " %" : "–", t("Share of your moves")]);
+    }
+    $("#statsWrap").hidden = !out.length;
+    $("#stats").innerHTML = out.map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${v}</b><small>${s}</small></div>`).join("");
+    $("#statsNote").textContent = rows.length ? "" : t("Analyse some of your games to see mistakes and accuracy here.");
   }
 
   // ---------- Games tab ----------
