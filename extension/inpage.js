@@ -102,6 +102,43 @@
   }
   const saveSettings = () => chrome.storage.local.set({ settings: SET });
 
+  // Maia 3 (optional download, runs in the offscreen document): how likely would a human of this rating play each move
+  const MAIA = { port: null, pending: new Map(), n: 0, ok: null, cache: new Map(), seq: 0 };
+  async function maiaCall(msg) {
+    if (!MAIA.port) {
+      await bg({ type: "ensure-offscreen" });
+      const port = chrome.runtime.connect({ name: "maia" });
+      port.onMessage.addListener((m) => { const r = MAIA.pending.get(m.id); if (r) { MAIA.pending.delete(m.id); m.error ? r.rej(new Error(m.error)) : r.res(m); } });
+      port.onDisconnect.addListener(() => { MAIA.port = null; MAIA.pending.forEach((r) => r.rej(new Error("closed"))); MAIA.pending.clear(); });
+      MAIA.port = port;
+    }
+    return new Promise((res, rej) => { const id = ++MAIA.n; MAIA.pending.set(id, { res, rej }); MAIA.port.postMessage({ ...msg, id }); });
+  }
+  function maiaHtml(r, played, elo) {
+    const pc = (p) => (p < 0.01 ? "<1" : Math.round(p * 100)) + " %";
+    const top = r.moves.slice(0, 3), mine = r.moves.find((x) => x.uci === played);
+    return `<div class="mh">Maia · Elo ${elo}</div><div class="mrow">${top.map((x) => `<span class="mm${x.uci === played ? " me" : ""}"><b>${esc(x.san)}</b> ${pc(x.p)}</span>`).join("")}</div>`
+      + (mine && !top.includes(mine) ? `<div class="msub">${t("Played: {move} – {p} of players at this rating", { move: `<b>${esc(mine.san)}</b>`, p: pc(mine.p) })}</div>` : "");
+  }
+  async function maiaUpdate() {
+    const box = ui && ui.$("#maia");
+    if (!box) return;
+    const ply = S.cur, m = S.moves[ply - 1];
+    if (!S.cls.length || ply <= 0 || !m || ply === OFF || MAIA.ok === false) { box.hidden = true; return; }
+    const fen = S.fens[ply - 1], white = stm(fen) === "w", H = S.headers, rate = (v) => +v || 1500;
+    const eloSelf = white ? rate(H.WhiteElo) : rate(H.BlackElo), eloOppo = white ? rate(H.BlackElo) : rate(H.WhiteElo);
+    const played = m.from + m.to + (m.promotion || ""), key = fen + eloSelf + eloOppo, my = ++MAIA.seq;
+    if (MAIA.cache.has(key)) { box.hidden = false; box.innerHTML = maiaHtml(MAIA.cache.get(key), played, eloSelf); return; }
+    try {
+      if (MAIA.ok === null) MAIA.ok = (await maiaCall({ t: "status" })).installed;
+      if (!MAIA.ok) { box.hidden = true; return; }
+      const r = await maiaCall({ t: "predict", fen, eloSelf, eloOppo });
+      MAIA.cache.set(key, r);
+      if (my !== MAIA.seq || !ui) return;
+      box.hidden = false; box.innerHTML = maiaHtml(r, played, eloSelf);
+    } catch { if (my === MAIA.seq) box.hidden = true; }
+  }
+
   async function openEngine() {
     await bg({ type: "ensure-offscreen" });
     const port = chrome.runtime.connect({ name: "engine" });
@@ -256,6 +293,8 @@
   .pill { background:#262421; color:#fff; padding:2px 8px; border-radius:6px; font-weight:700; font-size:13px; } .pill.pos { background:#fff; color:#262421; border:1px solid #bbb; }
   .dot { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; font-size:10px; line-height:1; font-weight:800; color:#fff; flex:none; }
   .prog { height:6px; background:#3c3a37; border-radius:4px; overflow:hidden; } .prog div { height:100%; background:#6c7bff; transition:width .2s; }
+  .maia { background:#2f2d2a; border:1px solid #3f3c38; border-radius:8px; padding:6px 10px; font-size:13px; } .maia .mh { color:#9a9895; font-size:11px; margin-bottom:3px; }
+  .maia .mrow { display:flex; gap:6px; flex-wrap:wrap; } .maia .mm { background:#3c3a37; border-radius:6px; padding:1px 7px; } .maia .mm.me { outline:1px solid #6c7bff; } .maia .msub { color:#9a9895; font-size:12px; margin-top:3px; }
   .sub2 { color:#9a9895; font-size:12px; margin-top:3px; } .err { color:#fa412d; }
   .sum { display:grid; grid-template-columns: 1fr auto; gap:10px 14px; align-items:center; }
   .acc { display:flex; gap:8px; } .acc div { text-align:center; min-width:74px; padding:4px 8px; border-radius:7px; } .acc small { display:block; font-size:10px; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:84px; }
@@ -361,9 +400,10 @@
     const body = ui.$("#body");
     const prog = S.error || !S.status ? "" : `<div><div class="prog"><div style="width:${((S.progress || 0) * 100).toFixed(1)}%"></div></div><div class="sub2">${esc(S.status)}</div></div>`;
     body.innerHTML = `<div class="head"><b>${LOGO_SVG}Kibitz</b><span class="tip"><button class="tog ${S.showBest !== false ? "on" : ""}" id="bestBtn" aria-label="${t("Show best move as arrow")}">★ ${t("Best move")}</button><span class="tt">${t("Shows the engine's choice in this position as a green arrow on the board – only if your move differs.")}</span></span><button class="ib" id="dash" title="${t("Open dashboard")}">⚙</button><button class="ib" id="close" title="${t("Hide Kibitz")}">×</button></div>
-      <div class="coach"><div class="avatar">♞</div><div class="bubble">${bubbleHtml()}</div></div>${prog}${summaryHtml()}
+      <div class="coach"><div class="avatar">♞</div><div class="bubble">${bubbleHtml()}</div></div><div class="maia" id="maia" hidden></div>${prog}${summaryHtml()}
       <details><summary>${t("Analysis settings")}</summary><div class="set"><span>${t("Engine")}: <b style="color:#fff">${SET.model === "full" ? "Stockfish 19 Full" : "Stockfish 19 Lite"}</b> (${t("local")})</span><label>${t("Depth")} <select id="depth">${[8, 10, 12, 14, 16, 18, 20, 22, 24].map((d) => `<option value="${d}">${d}</option>`).join("")}</select></label><label>${t("Performance")} <select id="preset"><option value="eco">${t("Eco")}</option><option value="balanced">${t("Balanced")}</option><option value="max">${t("Maximum")}</option></select></label><button id="rerun">${t("Re-analyse")}</button></div></details>`;
     const $ = ui.$;
+    maiaUpdate();
     $("#depth").value = String(S.depth);
     $("#preset").value = getPreset();
     $("#preset").onchange = () => { SET.preset = $("#preset").value; saveSettings(); };
@@ -484,6 +524,8 @@
     S.active = false; S.token++;
     clearInterval(timer); timer = null;
     if (engine) engine.close(); engine = null;
+    if (MAIA.port) { try { MAIA.port.disconnect(); } catch {} MAIA.port = null; }
+    MAIA.ok = null; MAIA.cache.clear();
     unmount();
   }
 

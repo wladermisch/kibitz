@@ -1,9 +1,10 @@
-# Changelog
+﻿# Changelog
 
 ## Unreleased
-- New: engine models on demand. Settings > Engine can download Stockfish 19 Full (~95 MB, from the npm package via unpkg, SHA-256 checked, kept in the browser, removable). Lite stays bundled and is the fallback. Works in the extension and the web app on computers (`extension/engines.js`).
 
-- New (web app): Maia 3 (human-like move predictions) as an optional download (~60 MB: the 23M network plus the ONNX Runtime wasm). The review shows the three most likely human moves at the player's rating and how likely the played move was. Runs locally in a worker (`extension/maia.js`). Not in the extension's in-page panel yet.
+## 0.6.3
+- New: engine models on demand. Settings > Engine can download Stockfish 19 Full (~95 MB, from the npm package via unpkg, SHA-256 checked, kept in the browser, removable). Lite stays bundled and is the fallback. Works in the extension and the web app on computers (`extension/engines.js`).
+- New (web app): Maia 3 (human-like move predictions) as an optional download (~60 MB: the 23M network plus the ONNX Runtime wasm). The review shows the three most likely human moves at the player's rating and how likely the played move was. Runs locally in a worker (`extension/maia.js`). In the extension, the chess.com review panel shows the same box (runs in the offscreen document).
 
 ## 0.6.2
 - Dashboard: "Your latest game" card with a button to analyse it (or view the analysis).
@@ -39,7 +40,7 @@
 - Store description is in English.
 
 ## 0.4.2
-- Category names and wording match chess.com (Theory, Best, Excellent, Inaccuracy …).
+- Category names and wording match chess.com (Theory, Best, Excellent, Inaccuracy â€¦).
 - Only notable moves get a badge in the native move list.
 - Own evaluation bar is hidden when chess.com's bar is visible.
 - Clicking *Game Review* while the analysis is open flashes the card.

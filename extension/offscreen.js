@@ -98,3 +98,15 @@ chrome.runtime.onConnect.addListener((port) => {
   });
   port.onDisconnect.addListener(() => { pool.forEach((e) => e.stop()); pool = []; queue.length = 0; });
 });
+
+// Maia 3 (human-like move predictions) for the review panel on chess.com; only used if the user downloaded it.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "maia") return;
+  port.onMessage.addListener(async (m) => {
+    try {
+      if (m.t === "status") port.postMessage({ id: m.id, installed: await KBEngines.installed("maia") });
+      else if (m.t === "predict") port.postMessage({ id: m.id, ...(await KBMaia.predict(m.fen, m.eloSelf, m.eloOppo)) });
+    } catch (e) { try { port.postMessage({ id: m.id, error: String((e && e.message) || e) }); } catch {} }
+  });
+  port.onDisconnect.addListener(() => KBMaia.close());
+});
