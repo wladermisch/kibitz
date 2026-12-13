@@ -110,6 +110,16 @@ KB_I18N.ready.then(() => {
     host.appendChild(li);
   }
 
+  // Chess.com can render two review buttons in the game-over window; keep one Kibitz button per window
+  function dedupeButtons() {
+    const groups = new Map();
+    document.querySelectorAll("[data-fgr]").forEach((b) => {
+      if (b.classList.contains("fgr-floating")) return;
+      const box = b.closest(".board-modal-container-container, .board-modal-component, [class*='game-over']") || b.parentElement;
+      if (groups.has(box)) b.style.display = "none"; else groups.set(box, b);
+    });
+  }
+
   let floating = null;
   function scan() {
     const seen = new Set();
@@ -128,6 +138,7 @@ KB_I18N.ready.then(() => {
         }
       });
     }
+    dedupeButtons();
     addNavLink();
     const onGamePage = !!parseGame(location.pathname + location.hash);
     // Nur nach Spielende anbieten: das Spiel-vorbei-Fenster, der Analyse-Link oder eine Analyse-Seite muss da sein.

@@ -456,8 +456,19 @@
     }
   }
 
+  // Fair play: the analysis must never stay on a page that is not the analysed game (for example after a
+  // rematch or a new game started from the game-over window, where chess.com changes the page without reloading).
+  function pageIsOtherGame() {
+    const m = /\d{6,}/.exec(location.pathname);
+    if (!m || m[0] !== String(S.gameId)) return true;
+    // a live game is in progress: its move list stays shorter than the analysed game (debounced, the list re-renders)
+    if (S.moves.length > 0 && moveNodes().length < S.moves.length) return ++S.shortTicks > 8;
+    S.shortTicks = 0;
+    return false;
+  }
   function tick() {
     if (!S.active) return;
+    if (pageIsOtherGame()) { stop(); return; }
     if (!ui || !ui.host.isConnected) { unmount(); if (!mount()) return; render(); }
     if (!S.moves.length) return; // Partie noch nicht geladen
     const ply = readPly();
@@ -497,7 +508,7 @@
     }
     if (S.active) stop();
     await loadSettings();
-    S.active = true; S.gameId = id; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = t("Loading game …");
+    S.active = true; S.shortTicks = 0; S.gameId = id; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = t("Loading game …");
     S.headers = {}; S.moves = []; S.fens = []; S.pos = []; S.cls = []; S.acc = {};
     if (!mount()) {
       // Keine Brett-Ansicht (z.B. Profil/Partieliste): zur Partieseite wechseln und dort automatisch starten
