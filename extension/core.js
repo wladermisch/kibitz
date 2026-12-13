@@ -132,7 +132,7 @@
     c.loadPgn(pgn);
     const headers = c.getHeaders();
     const moves = c.history({ verbose: true });
-    if (!moves.length) throw new Error("Keine Züge");
+    if (!moves.length) throw new Error(typeof t === "function" ? t("No moves") : "No moves");
     const fens = [moves[0].before, ...moves.map((m) => m.after)];
     const pos = fens.map((fen) => {
       const g = new Chess(fen);

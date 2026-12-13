@@ -29,9 +29,19 @@ Also describe in the pull request how you tested it (browser, game type, what yo
 ## Code style
 
 - Plain JavaScript, no framework, no build tooling.
-- UI text is German for now. If you add strings, keep them in the same place as the existing ones so a translation is easy later.
+- UI text is English. Every user-visible string goes through `t("English text")` (the English text is the key). Add the German translation to `extension/locales/de.js`.
 - Keep the page unobtrusive: the extension adds to chess.com, it should not break it.
 
 ## Reporting bugs
 
 Use the issue templates. Include the browser version, the extension version, and a game ID if the problem is game specific.
+
+## Translations
+
+The interface is English by default and can be switched in the Kibitz settings. German is included. Other languages are welcome as pull requests.
+
+1. Copy `extension/locales/de.js` to `extension/locales/<code>.js` (for example `fr.js`).
+2. In the new file change `.de` to `.<code>` on the first line, set `_name` (the language's own name, e.g. "Français") and `_locale` (e.g. "fr-FR", used for dates), and translate the values. Keep the keys (the English text) and placeholders such as `{n}` or `{name}` unchanged. Tags like `{b}` and `{/b}` stand for bold markup.
+3. Add the file to the `js` list of the first content script in `extension/manifest.json` (after `locales/de.js`) and to `extension/dashboard.html` (after `<script src="locales/de.js">`).
+4. Load the extension unpacked, pick your language in the settings and click through the dashboard, the Performance tab and a finished game.
+5. Open a pull request. Missing keys fall back to English, so a partial translation is fine.

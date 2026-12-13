@@ -5,7 +5,7 @@ async function ensureOffscreen() {
   await chrome.offscreen.createDocument({
     url: "offscreen.html",
     reasons: ["WORKERS"],
-    justification: "Stockfish-Engine (WebAssembly Worker) für die lokale Partieanalyse",
+    justification: "Stockfish engine (WebAssembly workers) for local game analysis",
   });
 }
 

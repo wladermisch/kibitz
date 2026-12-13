@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,23 +10,24 @@
 <body>
 <header class="topbar">
   <a class="brand" href="#overview"><img src="icons/logo.svg" alt="" width="34" height="34"><b>Kibitz</b></a>
-  <nav id="nav" aria-label="Hauptnavigation">
-    <a href="#overview" data-view="overview">Übersicht</a>
-    <a href="#performance" data-view="performance">Leistung</a>
-    <a href="#games" data-view="games">Partien</a>
-    <a href="#settings" data-view="settings">Einstellungen</a>
-    <a href="#help" data-view="help">Erklärungen</a>
+  <nav id="nav" aria-label="Main navigation" data-i18n-label="Main navigation">
+    <a href="#overview" data-view="overview" data-i18n="Overview">Overview</a>
+    <a href="#performance" data-view="performance" data-i18n="Performance">Performance</a>
+    <a href="#games" data-view="games" data-i18n="Games">Games</a>
+    <a href="#settings" data-view="settings" data-i18n="Settings">Settings</a>
+    <a href="#help" data-view="help" data-i18n="Explanations">Explanations</a>
   </nav>
   <div class="topbar-end">
     <span class="muted" id="syncStatus"></span>
-    <div id="accWrap" class="accwrap"><button class="chip" id="accChip" aria-haspopup="true" aria-expanded="false"><span class="av" id="accAv"></span><span id="accText">Nicht verbunden</span><span class="caret" aria-hidden="true">▾</span></button><div id="accMenu" class="menu" hidden></div></div>
-    <button class="btn" id="syncBtn">Aktualisieren</button>
+    <div id="accWrap" class="accwrap"><button class="chip" id="accChip" aria-haspopup="true" aria-expanded="false"><span class="av" id="accAv"></span><span id="accText">Not connected</span><span class="caret" aria-hidden="true">▾</span></button><div id="accMenu" class="menu" hidden></div></div>
+    <a class="btn kofi" id="kofiBtn" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> <span data-i18n="Support">Support</span></a>
+    <button class="btn" id="syncBtn" data-i18n="Refresh">Refresh</button>
   </div>
 </header>
 
 <main>
   <div class="top">
-    <h1 id="pageTitle">Übersicht</h1><p id="pageSub"></p>
+    <h1 id="pageTitle">Overview</h1><p id="pageSub"></p>
   </div>
 
   <section id="view-overview" class="view"></section>
@@ -35,8 +36,11 @@
   <section id="view-settings" class="view" hidden></section>
   <section id="view-help" class="view" hidden></section>
 </main>
-<footer class="foot">Kibitz rechnet lokal mit Stockfish 19 Lite in deinem Browser. Nichts verlässt deinen Rechner außer Abfragen an chess.com.</footer>
+<footer class="foot"><span data-i18n="Kibitz analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.">Kibitz analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.</span>
+  <span class="foot-links"><a href="https://github.com/wladermisch/kibitz" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/wladermisch/kibitz/issues/new/choose" target="_blank" rel="noopener" data-i18n="Report an issue">Report an issue</a> · <a href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener">Ko-fi</a></span></footer>
 <div id="toast" class="toast" hidden></div>
+<script src="i18n.js"></script>
+<script src="locales/de.js"></script>
 <script src="lib/chess.global.js"></script>
 <script src="core.js"></script>
 <script src="dashboard.js"></script>

@@ -1,26 +1,28 @@
 (() => {
+  const cls = (name, sym, col) => ({ get name() { return t(name); }, sym, col });
   const CLS = {
-    brilliant: { name: "Brillant", sym: "!!", col: "#26c2a3" }, great: { name: "Großartig", sym: "!", col: "#749bbf" },
-    best: { name: "Am besten", sym: "★", col: "#81b64c" }, excellent: { name: "Exzellent", sym: "👍", col: "#a3c96b" },
-    good: { name: "Gut", sym: "✓", col: "#95b776" }, book: { name: "Theorie", sym: "📖", col: "#a88865" },
-    inaccuracy: { name: "Ungenau", sym: "?!", col: "#f7c631" }, mistake: { name: "Fehler", sym: "?", col: "#ffa459" },
-    miss: { name: "Verpasst", sym: "✕", col: "#ff7769" }, blunder: { name: "Patzer", sym: "??", col: "#fa412d" },
+    brilliant: cls("Brilliant", "!!", "#26c2a3"), great: cls("Great", "!", "#749bbf"),
+    best: cls("Best", "★", "#81b64c"), excellent: cls("Excellent", "👍", "#a3c96b"),
+    good: cls("Good", "✓", "#95b776"), book: cls("Theory", "📖", "#a88865"),
+    inaccuracy: cls("Inaccuracy", "?!", "#f7c631"), mistake: cls("Mistake", "?", "#ffa459"),
+    miss: cls("Miss", "✕", "#ff7769"), blunder: cls("Blunder", "??", "#fa412d"),
   };
   const ORDER = Object.keys(CLS);
   const CORES = navigator.hardwareConcurrency || 4;
+  const preset = (name, icon, workers, desc) => ({ get name() { return t(name); }, icon, workers, get desc() { return t(desc); } });
   const PRESETS = {
-    eco: { name: "Sparsam", icon: "🌱", workers: 2, desc: "Nutzt nur 2 Engines gleichzeitig. Etwas langsamer, belastet den Prozessor aber am wenigsten – ideal für Laptops." },
-    balanced: { name: "Ausgewogen", icon: "⚖️", workers: Math.max(2, Math.ceil(CORES / 2)), desc: "Die Hälfte der Prozessorkerne. Guter Kompromiss aus Tempo und Auslastung." },
-    max: { name: "Maximal", icon: "🚀", workers: Math.max(2, CORES - 1), desc: "Alle Kerne bis auf einen. Am schnellsten, dafür kurzzeitig volle Auslastung." },
+    eco: preset("Eco", "🌱", 2, "Uses only 2 engines at once. A bit slower, but the lightest load on your processor – ideal for laptops."),
+    balanced: preset("Balanced", "⚖️", Math.max(2, Math.ceil(CORES / 2)), "Half of the processor cores. A good compromise between speed and load."),
+    max: preset("Maximum", "🚀", Math.max(2, CORES - 1), "All cores but one. Fastest, with a short burst of full load."),
   };
-  const MODES = { rapid: "Rapid", blitz: "Blitz", bullet: "Bullet", daily: "Täglich" };
-  const HOW = {
-    checkmated: "Matt", resigned: "Aufgabe", timeout: "Zeit", abandoned: "Verlassen", agreed: "Remis vereinbart",
-    repetition: "Stellungswiederholung", stalemate: "Patt", insufficient: "Zu wenig Material", "50move": "50-Züge-Regel",
-    timevsinsufficient: "Zeit vs. Material", win: "Sieg", aborted: "Abgebrochen",
-  };
+  const MODES = tmap({ rapid: "Rapid", blitz: "Blitz", bullet: "Bullet", daily: "Daily" });
+  const HOW = tmap({
+    checkmated: "Checkmate", resigned: "Resignation", timeout: "Timeout", abandoned: "Abandoned", agreed: "Draw agreed",
+    repetition: "Repetition", stalemate: "Stalemate", insufficient: "Insufficient material", "50move": "50-move rule",
+    timevsinsufficient: "Timeout vs. insufficient material", win: "Win", aborted: "Aborted",
+  });
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
-  const DEFAULTS = { depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
+  const DEFAULTS = { lang: "en", depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
 
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -31,13 +33,14 @@
   let SET = { ...DEFAULTS }, GAMES = {}, HIST = {}, PROFILE = null, SYNC = { months: {} }, ACCOUNT = null, CACHE_N = 0;
   let filt = { period: "90", mode: "all" }, syncing = false, batch = null;
 
-  const titles = {
-    overview: ["Übersicht", "Dein Konto auf einen Blick"],
-    performance: ["Leistung", "Deine Patzer, Brillanten und Spielphasen"],
-    games: ["Partien", "Alle Partien deines Kontos"],
-    settings: ["Einstellungen", "Konto, Engine, Tiefe und Leistung"],
-    help: ["Erklärungen", "Wie Kibitz funktioniert"],
+  const TITLES = {
+    overview: ["Overview", "Your account at a glance"],
+    performance: ["Performance", "Your blunders, brilliant moves and game phases"],
+    games: ["Games", "All games of your account"],
+    settings: ["Settings", "Account, engine, depth and performance"],
+    help: ["Explanations", "How Kibitz works"],
   };
+  const titleOf = (v) => TITLES[v].map((s) => t(s));
 
   // ---------- Daten ----------
   async function load() {
@@ -104,10 +107,10 @@
   async function sync(force) {
     const u = user();
     if (!u || syncing) return;
-    syncing = true; setSync("Lade Profil …");
+    syncing = true; setSync(t("Loading profile …"));
     try {
       const [player, stats] = await Promise.all([api(`/player/${u}`), api(`/player/${u}/stats`)]);
-      if (!player) throw new Error(`Konto „${u}“ nicht gefunden`);
+      if (!player) throw new Error(t("Account “{u}” not found", { u }));
       PROFILE = { username: player.username || u, player, stats, fetchedAt: Date.now() };
       const arc = await api(`/player/${u}/games/archives`);
       let urls = (arc && arc.archives) || [];
@@ -119,7 +122,7 @@
         const key = u.toLowerCase() + ":" + url.split("/").slice(-2).join("/");
         const recent = i <= 2; // aktueller und letzter Monat ändern sich noch
         if (months[key] && !recent && !force) continue;
-        setSync(`Lade Partien ${key.split(":")[1]} (${i}/${urls.length}) …`);
+        setSync(t("Loading games {month} ({i}/{n}) …", { month: key.split(":")[1], i, n: urls.length }));
         const data = await (await fetch(url)).json();
         (data.games || []).forEach((g) => { if (g.white && g.black) { const c = compact(g, u); if (c) HIST[c.id] = c; } });
         months[key] = Date.now();
@@ -127,9 +130,9 @@
       }
       SYNC = { months, last: Date.now(), user: u };
       await chrome.storage.local.set({ hist: HIST, sync: SYNC, profile: PROFILE });
-      setSync("Aktualisiert " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }));
+      setSync(t("Updated {time}", { time: new Date().toLocaleTimeString(KB_I18N.locale(), { hour: "2-digit", minute: "2-digit" }) }));
     } catch (e) {
-      setSync("Fehler: " + e.message);
+      setSync(t("Error: {msg}", { msg: e.message }));
     }
     syncing = false;
     if (location.hash !== "#settings") route(); else updateChip();
@@ -140,12 +143,12 @@
     const m = $("#accMenu"); if (!m) return;
     const u = user(), p = PROFILE && lc(PROFILE.username) === lc(u) ? PROFILE.player || {} : {};
     const others = accountList().filter((n) => lc(n) !== lc(u));
-    m.innerHTML = `<div class="acc-cur">${p.avatar || (ACCOUNT && lc(ACCOUNT.username) === lc(u) && ACCOUNT.avatar) ? `<img src="${esc(p.avatar || ACCOUNT.avatar)}" alt="">` : `<span class="av">${esc((u || "?")[0].toUpperCase())}</span>`}<div><b>${esc(u || "Nicht verbunden")}</b><small>${u ? (ACCOUNT && lc(ACCOUNT.username) === lc(u) ? "Auf chess.com angemeldet" : "Manuell hinzugefügt") : ""}</small></div></div>
-      ${u ? `<a class="mi" target="_blank" rel="noopener" href="https://www.chess.com/member/${esc(u)}">Profil auf chess.com</a><a class="mi" target="_blank" rel="noopener" href="https://www.chess.com/settings">Profil-Einstellungen auf chess.com</a>` : ""}
-      <a class="mi" href="#settings">Kibitz-Einstellungen</a>
-      <div class="mh">Konto wechseln</div>
-      ${others.map((n) => `<div class="mi row"><button data-switch="${esc(n)}">${esc(n)}</button>${(SET.accounts || []).some((a) => lc(a) === lc(n)) ? `<button class="x" data-remove="${esc(n)}" aria-label="Entfernen">×</button>` : ""}</div>`).join("") || `<div class="mi muted">Keine weiteren Konten</div>`}
-      <form class="add" id="accAdd"><input type="text" id="accNew" placeholder="chess.com-Name hinzufügen" autocomplete="off"><button class="btn sm primary">Hinzufügen</button></form>`;
+    m.innerHTML = `<div class="acc-cur">${p.avatar || (ACCOUNT && lc(ACCOUNT.username) === lc(u) && ACCOUNT.avatar) ? `<img src="${esc(p.avatar || ACCOUNT.avatar)}" alt="">` : `<span class="av">${esc((u || "?")[0].toUpperCase())}</span>`}<div><b>${esc(u || t("Not connected"))}</b><small>${u ? (ACCOUNT && lc(ACCOUNT.username) === lc(u) ? t("Signed in on chess.com") : t("Added manually")) : ""}</small></div></div>
+      ${u ? `<a class="mi" target="_blank" rel="noopener" href="https://www.chess.com/member/${esc(u)}">${t("Profile on chess.com")}</a><a class="mi" target="_blank" rel="noopener" href="https://www.chess.com/settings">${t("Profile settings on chess.com")}</a>` : ""}
+      <a class="mi" href="#settings">${t("Kibitz settings")}</a>
+      <div class="mh">${t("Switch account")}</div>
+      ${others.map((n) => `<div class="mi row"><button data-switch="${esc(n)}">${esc(n)}</button>${(SET.accounts || []).some((a) => lc(a) === lc(n)) ? `<button class="x" data-remove="${esc(n)}" aria-label="${t("Remove")}">×</button>` : ""}</div>`).join("") || `<div class="mi muted">${t("No other accounts")}</div>`}
+      <form class="add" id="accAdd"><input type="text" id="accNew" placeholder="${t("Add chess.com username")}" autocomplete="off"><button class="btn sm primary">${t("Add")}</button></form>`;
     m.querySelectorAll("[data-switch]").forEach((b) => (b.onclick = () => { closeMenu(); switchAccount(b.dataset.switch); }));
     m.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = async () => { SET.accounts = (SET.accounts || []).filter((a) => lc(a) !== lc(b.dataset.remove)); await saveSet(); renderAccountMenu(); }));
     m.querySelectorAll("a.mi").forEach((a) => (a.onclick = closeMenu));
@@ -154,11 +157,11 @@
   const closeMenu = () => { const m = $("#accMenu"); if (m) m.hidden = true; $("#accChip").setAttribute("aria-expanded", "false"); };
   function updateChip() {
     const u = user();
-    $("#accText").textContent = u ? u : "Nicht verbunden";
+    $("#accText").textContent = u ? u : t("Not connected");
     const av = (PROFILE && lc(PROFILE.username) === lc(u) && PROFILE.player && PROFILE.player.avatar) || (ACCOUNT && lc(ACCOUNT.username) === lc(u) && ACCOUNT.avatar) || "";
     $("#accAv").innerHTML = av ? `<img src="${esc(av)}" alt="" onerror="this.remove()">` : esc((u || "?")[0].toUpperCase());
     renderAccountMenu();
-    $("#accChip").title = u ? (ACCOUNT && ACCOUNT.username === u ? "Automatisch von chess.com erkannt" : "Manuell eingetragen") : "Melde dich auf chess.com an oder trage deinen Namen in den Einstellungen ein";
+    $("#accChip").title = u ? (ACCOUNT && ACCOUNT.username === u ? t("Detected automatically from chess.com") : t("Entered manually")) : t("Sign in on chess.com or enter your username in the settings");
   }
 
   // ---------- Auswertung ----------
@@ -178,7 +181,7 @@
 
   // ---------- Charts (reines SVG) ----------
   function lineChart(values, { w = 640, h = 190, fmt = (v) => Math.round(v), step = 10, color = "#8f9bff", avgLine = false } = {}) {
-    if (values.length < 2) return `<p class="muted">Zu wenige Daten für einen Verlauf.</p>`;
+    if (values.length < 2) return `<p class="muted">${t("Not enough data for a trend.")}</p>`;
     if (values.length > 160) { const k = Math.ceil(values.length / 160); values = values.filter((_, i) => i % k === 0 || i === values.length - 1); }
     const pad = { l: 38, r: 10, t: 10, b: 14 };
     const lo = Math.min(...values), hi = Math.max(...values);
@@ -223,9 +226,9 @@
       if (day > today) continue;
       const n = byDay[day.toDateString()] || 0;
       const a = n ? 0.25 + 0.75 * (n / max) : 0;
-      s += `<rect x="${w * (cell + gap) + 24}" y="${d * (cell + gap)}" width="${cell}" height="${cell}" rx="3" fill="${n ? `rgba(108,123,255,${a})` : "#1d222c"}"><title>${day.toLocaleDateString("de-DE")}: ${n} Partie${n === 1 ? "" : "n"}</title></rect>`;
+      s += `<rect x="${w * (cell + gap) + 24}" y="${d * (cell + gap)}" width="${cell}" height="${cell}" rx="3" fill="${n ? `rgba(108,123,255,${a})` : "#1d222c"}"><title>${day.toLocaleDateString(KB_I18N.locale())}: ${t(n === 1 ? "{n} game" : "{n} games", { n })}</title></rect>`;
     }
-    const lbl = ["Mo", "Mi", "Fr"].map((t, i) => `<text x="0" y="${i * 2 * (cell + gap) + 11}">${t}</text>`).join("");
+    const lbl = [t("Mon"), t("Wed"), t("Fri")].map((lb, i) => `<text x="0" y="${i * 2 * (cell + gap) + 11}">${lb}</text>`).join("");
     return `<svg viewBox="0 0 ${weeks * (cell + gap) + 24} ${7 * (cell + gap)}" width="100%">${lbl}${s}</svg>`;
   }
   function bars(items, { color = "#8f9bff", max = 100, suffix = "%" } = {}) {
@@ -237,32 +240,32 @@
     const u = user();
     if (!u) return noAccount();
     if (!PROFILE && !Object.keys(HIST).length) {
-      return `<div class="card empty"><div class="big">⟳</div><h2>Lade Daten von ${esc(u)} …</h2><p>Die Statistiken werden von chess.com geholt. Das dauert beim ersten Mal einen Moment.</p></div>`;
+      return `<div class="card empty"><div class="big">⟳</div><h2>${t("Loading data for {u} …", { u: esc(u) })}</h2><p>${t("The statistics are fetched from chess.com. The first time this takes a moment.")}</p></div>`;
     }
     const W = { profile: { html: profileCard(), full: 1 }, rating: { html: ratingCards(), full: 1 }, ...statsBlock(), ...analysisBlock() };
     const order = widgetOrder();
     const body = order.filter((w) => w.on && W[w.id] && W[w.id].html).map((w) => `<section class="w${W[w.id].full ? " full" : ""}">${W[w.id].html}</section>`).join("");
-    return `${filterBar()}${customizer(order)}<div class="wgrid">${body || `<div class="card empty full"><p>Alle Bereiche sind ausgeblendet. Über „Anpassen“ kannst du sie wieder einschalten.</p></div>`}</div>`;
+    return `${filterBar()}${customizer(order)}<div class="wgrid">${body || `<div class="card empty full"><p>${t("All sections are hidden. Use “Customise” to turn them back on.")}</p></div>`}</div>`;
   }
   function noAccount() {
-    return `<div class="card empty"><div class="big">♟️</div><h2>Konto verbinden</h2>
-      <p>Öffne chess.com und melde dich an – Kibitz erkennt deinen Benutzernamen automatisch. Alternativ trägst du ihn hier ein:</p>
-      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><input type="text" id="manualUser" placeholder="chess.com-Benutzername"><button class="btn primary" id="manualBtn">Verbinden</button></div></div>`;
+    return `<div class="card empty"><div class="big">♟️</div><h2>${t("Connect your account")}</h2>
+      <p>${t("Open chess.com and sign in – Kibitz detects your username automatically. Or enter it here:")}</p>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><input type="text" id="manualUser" placeholder="${t("chess.com username")}"><button class="btn primary" id="manualBtn">${t("Connect")}</button></div></div>`;
   }
   function profileCard() {
     if (!PROFILE) return "";
     const p = PROFILE.player || {};
-    const joined = p.joined ? new Date(p.joined * 1000).toLocaleDateString("de-DE", { month: "long", year: "numeric" }) : "";
+    const joined = p.joined ? new Date(p.joined * 1000).toLocaleDateString(KB_I18N.locale(), { month: "long", year: "numeric" }) : "";
     return `<div class="card profile"><img src="${esc(p.avatar || (ACCOUNT && ACCOUNT.avatar) || "")}" alt="">
       <div><h2 style="margin:0;font-size:20px">${p.title ? `<span class="title-badge">${esc(p.title)}</span> ` : ""}${esc(PROFILE.username)}</h2>
-      <div class="muted">${p.name ? esc(p.name) + " · " : ""}${joined ? "Mitglied seit " + joined : ""}${p.followers != null ? " · " + p.followers + " Follower" : ""}</div></div>
-      <a class="btn sm" style="margin-left:auto" target="_blank" rel="noopener" href="https://www.chess.com/member/${esc(PROFILE.username)}">Profil ↗</a></div>`;
+      <div class="muted">${p.name ? esc(p.name) + " · " : ""}${joined ? t("Member since {date}", { date: joined }) : ""}${p.followers != null ? " · " + t("{n} followers", { n: p.followers }) : ""}</div></div>
+      <a class="btn sm" style="margin-left:auto" target="_blank" rel="noopener" href="https://www.chess.com/member/${esc(PROFILE.username)}">${t("Profile")} ↗</a></div>`;
   }
   function filterBar() {
     const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}</select>`;
-    return `<div class="filters"><span class="muted">Zeitraum</span>${sel("fPeriod", [["30", "30 Tage"], ["90", "90 Tage"], ["365", "12 Monate"], ["all", "Gesamt"]], filt.period)}
-      <span class="muted">Modus</span>${sel("fMode", [["all", "Alle"], ...Object.entries(MODES)], filt.mode)}
-      <span class="muted" style="margin-left:auto">${Object.keys(HIST).length} Partien im Verlauf</span><button class="btn sm" id="custBtn">Anpassen</button></div>`;
+    return `<div class="filters"><span class="muted">${t("Period")}</span>${sel("fPeriod", [["30", t("30 days")], ["90", t("90 days")], ["365", t("12 months")], ["all", t("All time")]], filt.period)}
+      <span class="muted">${t("Mode")}</span>${sel("fMode", [["all", t("All")], ...Object.entries(MODES)], filt.mode)}
+      <span class="muted" style="margin-left:auto">${t("{n} games in history", { n: Object.keys(HIST).length })}</span><button class="btn sm" id="custBtn">${t("Customise")}</button></div>`;
   }
   function ratingCards() {
     const st = (PROFILE && PROFILE.stats) || {};
@@ -275,17 +278,17 @@
       const inP = series.filter((g) => g.t >= cutoff);
       const delta = inP.length > 1 ? inP[inP.length - 1].me - inP[0].me : null;
       return `<div class="card rate"><div class="lbl">${name}</div><div class="val">${s.last.rating}</div>
-        <div class="sub ${delta > 0 ? "up" : delta < 0 ? "down" : ""}">${delta == null ? "&nbsp;" : (delta > 0 ? "▲ +" : delta < 0 ? "▼ " : "") + delta + " im Zeitraum"}</div>
-        <div class="sub">Bestwert ${s.best ? s.best.rating : "–"} · ${tot} Partien</div>
+        <div class="sub ${delta > 0 ? "up" : delta < 0 ? "down" : ""}">${delta == null ? "&nbsp;" : (delta > 0 ? "▲ +" : delta < 0 ? "▼ " : "") + delta + " " + t("in this period")}</div>
+        <div class="sub">${t("Best {r} · {n} games", { r: s.best ? s.best.rating : "–", n: tot })}</div>
         <div class="stack" style="margin-top:8px;height:8px"><div style="width:${pct(rec.win, tot)}%;background:#5fd39a"></div><div style="width:${pct(rec.draw, tot)}%;background:#8d96a8"></div><div style="width:${pct(rec.loss, tot)}%;background:#ff6b6b"></div></div></div>`;
     }).join("");
-    const t = st.tactics && st.tactics.highest, pr = st.puzzle_rush && st.puzzle_rush.best;
-    const extra = (t || pr) ? `<div class="card rate"><div class="lbl">Aufgaben</div><div class="val">${t ? t.rating : "–"}</div><div class="sub">Taktik-Bestwert</div><div class="sub">${pr ? "Puzzle Rush Bestwert: " + pr.score : "&nbsp;"}</div></div>` : "";
+    const tac = st.tactics && st.tactics.highest, pr = st.puzzle_rush && st.puzzle_rush.best;
+    const extra = (tac || pr) ? `<div class="card rate"><div class="lbl">${t("Puzzles")}</div><div class="val">${tac ? tac.rating : "–"}</div><div class="sub">${t("Best tactics rating")}</div><div class="sub">${pr ? t("Puzzle Rush best: {n}", { n: pr.score }) : "&nbsp;"}</div></div>` : "";
     return cards || extra ? `<div class="grid kpis">${cards}${extra}</div>` : "";
   }
   function statsBlock() {
     const list = filtered();
-    if (!list.length) return { kpis: { full: 1, html: `<div class="card empty"><p>Keine Partien in diesem Zeitraum${filt.mode === "all" ? "" : " / Modus"}.</p></div>` } };
+    if (!list.length) return { kpis: { full: 1, html: `<div class="card empty"><p>${filt.mode === "all" ? t("No games in this period.") : t("No games in this period / mode.")}</p></div>` } };
     const W = list.filter((g) => g.res === "w").length, D = list.filter((g) => g.res === "d").length, L = list.filter((g) => g.res === "l").length;
     const asW = list.filter((g) => g.c === "w"), asB = list.filter((g) => g.c === "b");
     const accs = list.map(accOf).filter((v) => v != null);
@@ -295,7 +298,7 @@
     // Wochentage
     const wd = Array.from({ length: 7 }, () => ({ n: 0, w: 0 }));
     list.forEach((g) => { const d = (new Date(g.t * 1000).getDay() + 6) % 7; wd[d].n++; if (g.res === "w") wd[d].w++; });
-    const wdItems = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((l, i) => ({ l, v: wd[i].n ? pct(wd[i].w, wd[i].n) : null, title: wd[i].n + " Partien" }));
+    const wdItems = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")].map((l, i) => ({ l, v: wd[i].n ? pct(wd[i].w, wd[i].n) : null, title: t("{n} games", { n: wd[i].n }) }));
     // Abschlüsse
     const wins = {}, losses = {};
     list.forEach((g) => { if (g.res === "w") wins[g.how] = (wins[g.how] || 0) + 1; else if (g.res === "l") losses[g.how] = (losses[g.how] || 0) + 1; });
@@ -308,24 +311,24 @@
     const longGames = avg(list.map((g) => g.mv).filter(Boolean));
     return {
       kpis: { full: 1, html: `<div class="grid kpis" style="margin:0">
-      <div class="card kpi"><div class="lbl">Partien</div><div class="val">${list.length}</div><div class="sub">${W} Siege · ${D} Remis · ${L} Niederlagen</div></div>
-      <div class="card kpi"><div class="lbl">Siegquote</div><div class="val">${pct(W, list.length)}%</div><div class="sub">Weiß ${pct(asW.filter((g) => g.res === "w").length, asW.length)}% · Schwarz ${pct(asB.filter((g) => g.res === "w").length, asB.length)}%</div></div>
-      <div class="card kpi"><div class="lbl">Ø Genauigkeit</div><div class="val">${f1(avg(accs))}</div><div class="sub">aus ${accs.length} Partien mit Auswertung</div></div>
-      <div class="card kpi"><div class="lbl">Ø Partielänge</div><div class="val">${longGames ? Math.round(longGames) : "–"}</div><div class="sub">Züge pro Partie</div></div></div>` },
-      trend: { html: `<div class="card"><h2>Wertung · ${MODES[main] || main}</h2>${lineChart(series, { step: 25, color: "#8f9bff", fmt: (v) => Math.round(v) })}</div>` },
-      results: { html: `<div class="card"><h2>Ergebnisse</h2><div class="donutwrap">${donut([{ v: W, c: "#5fd39a" }, { v: D, c: "#8d96a8" }, { v: L, c: "#ff6b6b" }])}
-        <div class="legend" style="flex-direction:column;margin:0"><span><i style="background:#5fd39a"></i>Siege ${W}</span><span><i style="background:#8d96a8"></i>Remis ${D}</span><span><i style="background:#ff6b6b"></i>Niederlagen ${L}</span></div></div></div>` },
-      heat: { html: `<div class="card"><h2>Aktivität der letzten 26 Wochen</h2>${heatmap(hist().filter((g) => g.r === "chess"))}</div>` },
-      weekday: { html: `<div class="card"><h2>Siegquote nach Wochentag</h2>${bars(wdItems, { color: "#8f9bff" })}</div>` },
-      openings: { html: `<div class="card"><h2>Häufigste Eröffnungen</h2><table><thead><tr><th>Eröffnung</th><th class="n">Partien</th><th></th><th class="n">Siege</th></tr></thead><tbody>${opRows}</tbody></table></div>` },
-      endings: { html: `<div class="card"><h2>Wie Partien enden</h2><div class="two"><div><h3 class="up">Siege durch</h3><ul class="plain">${termList(wins, W)}</ul></div><div><h3 class="down">Niederlagen durch</h3><ul class="plain">${termList(losses, L)}</ul></div></div></div>` },
+      <div class="card kpi"><div class="lbl">${t("Games")}</div><div class="val">${list.length}</div><div class="sub">${t("{w} wins · {d} draws · {l} losses", { w: W, d: D, l: L })}</div></div>
+      <div class="card kpi"><div class="lbl">${t("Win rate")}</div><div class="val">${pct(W, list.length)}%</div><div class="sub">${t("White {w}% · Black {b}%", { w: pct(asW.filter((g) => g.res === "w").length, asW.length), b: pct(asB.filter((g) => g.res === "w").length, asB.length) })}</div></div>
+      <div class="card kpi"><div class="lbl">${t("Avg. accuracy")}</div><div class="val">${f1(avg(accs))}</div><div class="sub">${t("from {n} reviewed games", { n: accs.length })}</div></div>
+      <div class="card kpi"><div class="lbl">${t("Avg. game length")}</div><div class="val">${longGames ? Math.round(longGames) : "–"}</div><div class="sub">${t("moves per game")}</div></div></div>` },
+      trend: { html: `<div class="card"><h2>${t("Rating · {mode}", { mode: MODES[main] || main })}</h2>${lineChart(series, { step: 25, color: "#8f9bff", fmt: (v) => Math.round(v) })}</div>` },
+      results: { html: `<div class="card"><h2>${t("Results")}</h2><div class="donutwrap">${donut([{ v: W, c: "#5fd39a" }, { v: D, c: "#8d96a8" }, { v: L, c: "#ff6b6b" }])}
+        <div class="legend" style="flex-direction:column;margin:0"><span><i style="background:#5fd39a"></i>${t("Wins {n}", { n: W })}</span><span><i style="background:#8d96a8"></i>${t("Draws {n}", { n: D })}</span><span><i style="background:#ff6b6b"></i>${t("Losses {n}", { n: L })}</span></div></div></div>` },
+      heat: { html: `<div class="card"><h2>${t("Activity over the last 26 weeks")}</h2>${heatmap(hist().filter((g) => g.r === "chess"))}</div>` },
+      weekday: { html: `<div class="card"><h2>${t("Win rate by weekday")}</h2>${bars(wdItems, { color: "#8f9bff" })}</div>` },
+      openings: { html: `<div class="card"><h2>${t("Most played openings")}</h2><table><thead><tr><th>${t("Opening")}</th><th class="n">${t("Games")}</th><th></th><th class="n">${t("Wins")}</th></tr></thead><tbody>${opRows}</tbody></table></div>` },
+      endings: { html: `<div class="card"><h2>${t("How games end")}</h2><div class="two"><div><h3 class="up">${t("Wins by")}</h3><ul class="plain">${termList(wins, W)}</ul></div><div><h3 class="down">${t("Losses by")}</h3><ul class="plain">${termList(losses, L)}</ul></div></div></div>` },
     };
   }
 
   // ---------- Anpassbare Übersicht ----------
   const WIDGETS = [
-    ["profile", "Profil", 1], ["rating", "Wertungen", 1], ["kpis", "Kennzahlen", 1], ["trend", "Wertungsverlauf"], ["results", "Ergebnisse"],
-    ["heat", "Aktivität"], ["weekday", "Wochentage"], ["openings", "Eröffnungen"], ["endings", "Spielende"], ["quality", "Zugqualität"], ["batch", "Partien analysieren"],
+    ["profile", "Profile", 1], ["rating", "Ratings", 1], ["kpis", "Key figures", 1], ["trend", "Rating history"], ["results", "Results"],
+    ["heat", "Activity"], ["weekday", "Weekdays"], ["openings", "Openings"], ["endings", "How games end"], ["quality", "Move quality"], ["batch", "Analyse games"],
   ];
   let customizing = false;
   function widgetOrder() {
@@ -336,12 +339,12 @@
     return out;
   }
   function customizer(order) {
-    const name = Object.fromEntries(WIDGETS.map((w) => [w[0], w[1]]));
-    const list = customizing ? `<div class="card custom"><div class="custom-head"><h2>Übersicht anpassen</h2><button class="btn sm" id="custDone">Fertig</button></div>
-      <p>Bereiche ein- oder ausschalten und mit den Pfeilen verschieben.</p>
+    const name = Object.fromEntries(WIDGETS.map((w) => [w[0], t(w[1])]));
+    const list = customizing ? `<div class="card custom"><div class="custom-head"><h2>${t("Customise overview")}</h2><button class="btn sm" id="custDone">${t("Done")}</button></div>
+      <p>${t("Turn sections on or off and move them with the arrows.")}</p>
       <ul class="custom-list">${order.map((w, i) => `<li><label class="chk"><input type="checkbox" data-wtoggle="${w.id}" ${w.on ? "checked" : ""}><span>${name[w.id]}</span></label>
-        <span class="mv"><button class="icon" data-wmove="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="Nach oben">↑</button><button class="icon" data-wmove="${i}:1" ${i === order.length - 1 ? "disabled" : ""} aria-label="Nach unten">↓</button></span></li>`).join("")}</ul>
-      <button class="btn sm danger" id="custReset">Zurücksetzen</button></div>` : "";
+        <span class="mv"><button class="icon" data-wmove="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="${t("Move up")}">↑</button><button class="icon" data-wmove="${i}:1" ${i === order.length - 1 ? "disabled" : ""} aria-label="${t("Move down")}">↓</button></span></li>`).join("")}</ul>
+      <button class="btn sm danger" id="custReset">${t("Reset")}</button></div>` : "";
     return list;
   }
   // ---------- Bewegung (nur Einstieg, respektiert „weniger Bewegung“) ----------
@@ -387,13 +390,13 @@
     const todo = hist().filter((h) => h.r === "chess" && !GAMES[h.id]);
     const running = batch && batch.running;
     return {
-      batch: { html: `<div class="card"><h2>Partien automatisch analysieren</h2>
-        <p>Für Zugqualität und Fehlerstatistiken müssen Partien analysiert werden. Wähle, wie viele der letzten Partien Kibitz im Hintergrund prüfen soll (${todo.length} noch nicht analysiert). Ältere Partien behalten ihr Ergebnis und die wichtigsten Kennzahlen.</p>
-        ${running ? `<div class="prog"><div style="width:${(batch.progress * 100).toFixed(1)}%"></div></div><p class="muted" style="margin-top:8px">${esc(batch.text)}</p><button class="btn danger" id="batchCancel">Abbrechen</button>`
-          : `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="batchN"><option>3</option><option selected>5</option><option>10</option><option>20</option></select><button class="btn primary" id="batchGo" ${todo.length ? "" : "disabled"}>Letzte Partien analysieren</button></div>${batch && batch.done ? `<p class="up" style="margin-top:10px">${esc(batch.text)}</p>` : ""}`}</div>` },
-      quality: { html: `<div class="card"><h2>Zugqualität${mine.length ? ` · ${mine.length} Partien` : ""} ${mine.length ? `<a href="#performance" class="more">Patzer ansehen</a>` : ""}</h2>${mine.length ? `<div class="stack">${ORDER.filter((k) => tot[k]).map((k) => `<div style="width:${(tot[k] / moves) * 100}%;background:${CLS[k].col}" title="${CLS[k].name}: ${tot[k]}"></div>`).join("")}</div>
+      batch: { html: `<div class="card"><h2>${t("Analyse games automatically")}</h2>
+        <p>${t("Move quality and mistake statistics need analysed games. Choose how many of your latest games Kibitz should check in the background ({n} not analysed yet). Older games keep their result and key figures.", { n: todo.length })}</p>
+        ${running ? `<div class="prog"><div style="width:${(batch.progress * 100).toFixed(1)}%"></div></div><p class="muted" style="margin-top:8px">${esc(batch.text)}</p><button class="btn danger" id="batchCancel">${t("Cancel")}</button>`
+          : `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="batchN"><option>3</option><option selected>5</option><option>10</option><option>20</option></select><button class="btn primary" id="batchGo" ${todo.length ? "" : "disabled"}>${t("Analyse latest games")}</button></div>${batch && batch.done ? `<p class="up" style="margin-top:10px">${esc(batch.text)}</p>` : ""}`}</div>` },
+      quality: { html: `<div class="card"><h2>${t("Move quality")}${mine.length ? ` · ${t("{n} games", { n: mine.length })}` : ""} ${mine.length ? `<a href="#performance" class="more">${t("View blunders")}</a>` : ""}</h2>${mine.length ? `<div class="stack">${ORDER.filter((k) => tot[k]).map((k) => `<div style="width:${(tot[k] / moves) * 100}%;background:${CLS[k].col}" title="${CLS[k].name}: ${tot[k]}"></div>`).join("")}</div>
         <div class="legend">${ORDER.filter((k) => tot[k]).map((k) => `<span><i style="background:${CLS[k].col}"></i>${CLS[k].name} ${tot[k]} (${pct(tot[k], moves)}%)</span>`).join("")}</div>
-        <p style="margin-top:12px">Ø lokale Genauigkeit: <b style="color:var(--text)">${f1(avg(accs))}</b></p>` : `<p class="muted">Noch keine Partie analysiert.</p>`}</div>` },
+        <p style="margin-top:12px">${t("Avg. local accuracy")}: <b style="color:var(--text)">${f1(avg(accs))}</b></p>` : `<p class="muted">${t("No game analysed yet.")}</p>`}</div>` },
     };
   }
   async function monthArchive(u, t, cache) {
@@ -404,7 +407,7 @@
   }
   async function runBatch(ids) {
     const u = user();
-    batch = { running: true, progress: 0, text: "Starte Engine …", cancel: false };
+    batch = { running: true, progress: 0, text: t("Starting engine …"), cancel: false };
     refreshAnalysis();
     const cfg = { workers: PRESETS[SET.preset].workers, model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive };
     const engine = await FGRCore.openEngine(cfg);
@@ -416,7 +419,7 @@
       for (let i = 0; i < ids.length; i++) {
         if (batch.cancel) break;
         const h = HIST[ids[i]];
-        batch.text = `Partie ${i + 1} von ${ids.length}: gegen ${h.opp} …`;
+        batch.text = t("Game {i} of {n}: vs {opp} …", { i: i + 1, n: ids.length, opp: h.opp });
         refreshAnalysis();
         const games = await monthArchive(u, h.t, monthCache);
         const g = games.find((x) => String(x.url).endsWith("/" + h.id));
@@ -439,7 +442,7 @@
       if (keys.length > 4000) keys.slice(0, keys.length - 4000).forEach((k) => delete cache[k]);
       await chrome.storage.local.set({ "fgr-poscache": cache });
     }
-    batch = { running: false, done: true, text: batch.cancel ? `Abgebrochen – ${ok} Partien gespeichert.` : `Fertig: ${ok} Partien analysiert.` };
+    batch = { running: false, done: true, text: batch.cancel ? t("Cancelled – {n} games saved.", { n: ok }) : t("Done: {n} games analysed.", { n: ok }) };
     refreshAnalysis();
   }
   function updateBatchBar() { const b = $(".prog > div"); if (b && batch) b.style.width = (batch.progress * 100).toFixed(1) + "%"; }
@@ -485,25 +488,25 @@
     if (!user()) return noAccount();
     const { moments, phases } = myMoments();
     const n = Object.values(GAMES).filter((g) => g.cnt).length;
-    if (!n) return `<div class="card empty"><div class="big">◎</div><h2>Noch keine analysierten Partien</h2><p>Hier erscheinen deine Patzer, Fehler und brillanten Züge mit Brettansicht – sobald Partien analysiert sind.</p>
-      <a class="btn primary" href="#overview" style="margin-top:8px">Zur Übersicht & Analyse starten</a></div>`;
+    if (!n) return `<div class="card empty"><div class="big">◎</div><h2>${t("No analysed games yet")}</h2><p>${t("Your blunders, mistakes and brilliant moves appear here with a board view once games are analysed.")}</p>
+      <a class="btn primary" href="#overview" style="margin-top:8px">${t("Go to overview & start analysis")}</a></div>`;
     const stale = Object.values(GAMES).filter((g) => g.cnt && !g.moments && HIST[g.id]).map((g) => g.id);
     const cnt = (...k) => moments.filter((m) => k.includes(m.cls)).length;
     const bad = cnt("blunder", "mistake", "miss"), good = cnt("brilliant", "great");
-    const phaseItems = [["Eröffnung", phases.o], ["Mittelspiel", phases.m], ["Endspiel", phases.e]].map(([l, v]) => ({ l, v: v == null ? null : Math.round(v), c: v == null ? "#444" : v >= 75 ? "#81b64c" : v >= 55 ? "#f7c631" : "#fa412d" }));
+    const phaseItems = [[t("Opening"), phases.o], [t("Middlegame"), phases.m], [t("Endgame"), phases.e]].map(([l, v]) => ({ l, v: v == null ? null : Math.round(v), c: v == null ? "#444" : v >= 75 ? "#81b64c" : v >= 55 ? "#f7c631" : "#fa412d" }));
     const weakest = phaseItems.filter((p) => p.v != null).sort((a, b) => a.v - b.v)[0];
-    const tabs = [["bad", "Patzer & Fehler", bad], ["good", "Brillant & Großartig", good], ["all", "Alle", moments.length]];
-    const staleBox = stale.length ? `<div class="card custom" style="margin-bottom:16px"><div class="custom-head"><div><h2 style="margin:0">${stale.length} Partie${stale.length === 1 ? "" : "n"} ohne Schlüsselmomente</h2><p style="margin:4px 0 0">Diese Analysen sind älter als die Momente-Ansicht. Brillante Züge und Patzer daraus erscheinen erst nach einer neuen Analyse.</p></div><button class="btn primary" id="reStale">Jetzt neu analysieren</button></div></div>` : "";
+    const tabs = [["bad", t("Blunders & mistakes"), bad], ["good", t("Brilliant & great"), good], ["all", t("All"), moments.length]];
+    const staleBox = stale.length ? `<div class="card custom" style="margin-bottom:16px"><div class="custom-head"><div><h2 style="margin:0">${t(stale.length === 1 ? "{n} game without key moments" : "{n} games without key moments", { n: stale.length })}</h2><p style="margin:4px 0 0">${t("These analyses predate the key-moments view. Brilliant moves and blunders from them only appear after a new analysis.")}</p></div><button class="btn primary" id="reStale">${t("Re-analyse now")}</button></div></div>` : "";
     return `${staleBox}<div class="grid kpis">
-      <div class="card kpi"><div class="lbl">Analysierte Partien</div><div class="val">${n}</div><div class="sub">Basis dieser Auswertung</div></div>
-      <div class="card kpi"><div class="lbl">Patzer & Fehler</div><div class="val down">${bad}</div><div class="sub">${f1(bad / n)} pro Partie</div></div>
-      <div class="card kpi"><div class="lbl">Brillant & Großartig</div><div class="val up">${good}</div><div class="sub">${f1(good / n)} pro Partie</div></div>
-      <div class="card kpi"><div class="lbl">Schwächste Phase</div><div class="val" style="font-size:24px">${weakest ? weakest.l : "–"}</div><div class="sub">${weakest ? "Ø Genauigkeit " + weakest.v : "zu wenige Daten"}</div></div>
+      <div class="card kpi"><div class="lbl">${t("Analysed games")}</div><div class="val">${n}</div><div class="sub">${t("Basis of this evaluation")}</div></div>
+      <div class="card kpi"><div class="lbl">${t("Blunders & mistakes")}</div><div class="val down">${bad}</div><div class="sub">${t("{n} per game", { n: f1(bad / n) })}</div></div>
+      <div class="card kpi"><div class="lbl">${t("Brilliant & great")}</div><div class="val up">${good}</div><div class="sub">${t("{n} per game", { n: f1(good / n) })}</div></div>
+      <div class="card kpi"><div class="lbl">${t("Weakest phase")}</div><div class="val" style="font-size:24px">${weakest ? weakest.l : "–"}</div><div class="sub">${weakest ? t("Avg. accuracy {n}", { n: weakest.v }) : t("not enough data")}</div></div>
     </div>
-    <div class="card" style="margin-bottom:16px"><h2>Genauigkeit nach Spielphase</h2>${bars(phaseItems, { suffix: "" })}
-      <p class="muted" style="margin:10px 0 0">Eröffnung = erste 10 Züge, Endspiel = wenig Material auf dem Brett. Grün ab 75, gelb ab 55.</p></div>
+    <div class="card" style="margin-bottom:16px"><h2>${t("Accuracy by game phase")}</h2>${bars(phaseItems, { suffix: "" })}
+      <p class="muted" style="margin:10px 0 0">${t("Opening = first 10 moves, endgame = little material on the board. Green from 75, yellow from 55.")}</p></div>
     <div class="filters"><div class="seg">${tabs.map(([k, l, c]) => `<button class="${perfTab === k ? "on" : ""}" data-tab="${k}">${l} <span>${c}</span></button>`).join("")}</div>
-      <span class="muted" style="margin-left:auto">Sortierung</span><select id="perfSort"><option value="recent">Neueste</option><option value="loss">Größter Verlust</option></select></div>
+      <span class="muted" style="margin-left:auto">${t("Sort")}</span><select id="perfSort"><option value="recent">${t("Newest")}</option><option value="loss">${t("Biggest loss")}</option></select></div>
     <div id="momentGrid" class="moment-grid"></div>`;
   }
   function renderMoments() {
@@ -511,15 +514,15 @@
     let L = moments.filter((m) => perfTab === "all" || (perfTab === "bad" ? ["blunder", "mistake", "miss"].includes(m.cls) : ["brilliant", "great"].includes(m.cls)));
     L.sort((a, b) => (perfSort === "loss" ? b.loss - a.loss : b.ts - a.ts || a.p - b.p));
     const el = $("#momentGrid");
-    if (!L.length) { el.innerHTML = `<div class="card empty" style="grid-column:1/-1"><p>Keine Einträge in dieser Kategorie.</p></div>`; return; }
+    if (!L.length) { el.innerHTML = `<div class="card empty" style="grid-column:1/-1"><p>${t("No entries in this category.")}</p></div>`; return; }
     el.innerHTML = L.slice(0, 60).map((m) => {
       const key = m.g.id + ":" + m.p, bad = ["blunder", "mistake", "miss"].includes(m.cls), open = !bad || revealed.has(key);
       const info = CLS[m.cls], from = m.uci.slice(0, 2), to = m.uci.slice(2, 4);
-      return `<div class="card moment"><div class="mhead"><span class="badge" style="background:${info.col}">${info.sym}</span><b>${info.name}</b><span class="muted" style="margin-left:auto">Zug ${Math.ceil(m.p / 2)}</span></div>
+      return `<div class="card moment"><div class="mhead"><span class="badge" style="background:${info.col}">${info.sym}</span><b>${info.name}</b><span class="muted" style="margin-left:auto">${t("Move {n}", { n: Math.ceil(m.p / 2) })}</span></div>
         ${boardSvg(m.fen, m.color === "b", bad && !open ? [] : [from, to], open && bad ? m.best : null)}
-        <div class="mtext">${bad ? (open ? `Du: <b>${esc(m.san)}</b> <span class="muted">(−${m.loss}% Gewinnchance)</span><br>Besser: <b class="up">${esc(m.bestSan || "–")}</b>` : `<span class="muted">Finde den besseren Zug zu</span> <b>${esc(m.san)}</b>`) : `<b>${esc(m.san)}</b> <span class="muted">war ${info.name.toLowerCase()}</span>`}</div>
-        <div class="mfoot"><span class="muted">gegen ${esc(m.opp || "?")} · ${new Date(m.ts * 1000).toLocaleDateString("de-DE")}</span>
-          <span class="actions">${bad && !open ? `<button class="btn sm" data-reveal="${key}">Lösung</button>` : ""}<a class="btn sm" target="_blank" rel="noopener" href="https://www.chess.com/game/${m.g.kind || "live"}/${m.g.id}?fgr=auto&move=${m.p}">Öffnen</a></span></div></div>`;
+        <div class="mtext">${bad ? (open ? `${t("You")}: <b>${esc(m.san)}</b> <span class="muted">(${t("−{n}% win chance", { n: m.loss })})</span><br>${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b>` : `<span class="muted">${t("Find the better move to")}</span> <b>${esc(m.san)}</b>`) : `<b>${esc(m.san)}</b> <span class="muted">${t("was {cls}", { cls: info.name.toLowerCase() })}</span>`}</div>
+        <div class="mfoot"><span class="muted">${t("vs {opp}", { opp: esc(m.opp || "?") })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}</span>
+          <span class="actions">${bad && !open ? `<button class="btn sm" data-reveal="${key}">${t("Solution")}</button>` : ""}<a class="btn sm" target="_blank" rel="noopener" href="https://www.chess.com/game/${m.g.kind || "live"}/${m.g.id}?fgr=auto&move=${m.p}">${t("Open")}</a></span></div></div>`;
     }).join("");
     el.querySelectorAll("[data-reveal]").forEach((b) => (b.onclick = () => { revealed.add(b.dataset.reveal); renderMoments(); }));
   }
@@ -529,7 +532,7 @@
     if ($("#momentGrid")) renderMoments();
     const rs = $("#reStale"); if (rs) rs.onclick = async () => {
       const ids = Object.values(GAMES).filter((g) => g.cnt && !g.moments && HIST[g.id]).map((g) => g.id);
-      rs.disabled = true; rs.textContent = "Analysiere …"; toast("Analyse läuft – das dauert einen Moment");
+      rs.disabled = true; rs.textContent = t("Analysing …"); toast(t("Analysis running – this takes a moment"));
       await runBatch(ids); route();
     };
   }
@@ -538,9 +541,9 @@
   let sortKey = "t", query = "", shown = 100;
   function viewGames() {
     return `<div class="card"><div class="table-tools">
-      <input type="text" id="q" placeholder="Suche nach Gegner, Eröffnung …" value="${esc(query)}">
-      <select id="sort"><option value="t">Neueste zuerst</option><option value="acc">Beste Genauigkeit</option><option value="accAsc">Schlechteste Genauigkeit</option><option value="opp">Stärkste Gegner</option></select>
-      <span style="flex:1"></span><button class="btn" id="exportBtn">Exportieren (JSON)</button></div><div id="gamesTable"></div></div>`;
+      <input type="text" id="q" placeholder="${t("Search opponent, opening …")}" value="${esc(query)}">
+      <select id="sort"><option value="t">${t("Newest first")}</option><option value="acc">${t("Best accuracy")}</option><option value="accAsc">${t("Worst accuracy")}</option><option value="opp">${t("Strongest opponents")}</option></select>
+      <span style="flex:1"></span><button class="btn" id="exportBtn">${t("Export (JSON)")}</button></div><div id="gamesTable"></div></div>`;
   }
   function renderGamesTable() {
     let L = hist().filter((g) => g.r === "chess" || true);
@@ -549,20 +552,20 @@
     if (sortKey === "acc") L.sort((a, b) => (accOf(b) ?? -1) - (accOf(a) ?? -1));
     else if (sortKey === "accAsc") L.sort((a, b) => (accOf(a) ?? 101) - (accOf(b) ?? 101));
     else if (sortKey === "opp") L.sort((a, b) => (b.oR || 0) - (a.oR || 0));
-    if (!L.length) { $("#gamesTable").innerHTML = `<p class="muted" style="padding:24px;text-align:center">${Object.keys(HIST).length ? "Keine Treffer." : "Noch keine Partien geladen – klicke oben auf „Aktualisieren“."}</p>`; return; }
+    if (!L.length) { $("#gamesTable").innerHTML = `<p class="muted" style="padding:24px;text-align:center">${Object.keys(HIST).length ? t("No matches.") : t("No games loaded yet – click “Refresh” at the top.")}</p>`; return; }
     const rows = L.slice(0, shown).map((g) => {
       const a = GAMES[g.id], an = a && a.cnt && a.cnt[g.c] || {};
       const cc = g.acc && g.acc[0] != null;
-      return `<tr><td><b>${esc(g.opp)}</b> <span class="muted">(${g.oR || "?"})</span><div class="muted">${new Date(g.t * 1000).toLocaleDateString("de-DE")} · ${MODES[g.tc] || g.tc}${g.r !== "chess" ? " · " + esc(g.r) : ""} · ${g.c === "w" ? "Weiß" : "Schwarz"}</div></td>
-      <td><span class="pill ${g.res}">${{ w: "Sieg", l: "Niederlage", d: "Remis" }[g.res]}</span><div class="muted">${HOW[g.how] || esc(g.how)}</div></td>
+      return `<tr><td><b>${esc(g.opp)}</b> <span class="muted">(${g.oR || "?"})</span><div class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc}${g.r !== "chess" ? " · " + esc(g.r) : ""} · ${g.c === "w" ? t("White") : t("Black")}</div></td>
+      <td><span class="pill ${g.res}">${{ w: t("Win"), l: t("Loss"), d: t("Draw") }[g.res]}</span><div class="muted">${HOW[g.how] || esc(g.how)}</div></td>
       <td>${g.me || "–"}</td>
-      <td><span class="acc-n">${f1(accOf(g))}</span>${cc ? ` <span class="muted">/ ${f1(g.acc[1])}</span>` : ""}<div class="muted">${cc ? "chess.com" : a ? "lokal" : ""}</div></td>
+      <td><span class="acc-n">${f1(accOf(g))}</span>${cc ? ` <span class="muted">/ ${f1(g.acc[1])}</span>` : ""}<div class="muted">${cc ? "chess.com" : a ? t("local") : ""}</div></td>
       <td>${a ? `<span style="color:#fa412d">${an.blunder || 0}</span> · <span style="color:#ffa459">${an.mistake || 0}</span> · <span style="color:#ff7769">${an.miss || 0}</span>` : `<span class="muted">–</span>`}</td>
       <td>${a ? spark(a.graph) : ""}</td>
-      <td class="actions"><a class="btn sm" target="_blank" rel="noopener" href="https://www.chess.com/game/${g.k}/${g.id}?fgr=auto">${a ? "Ansehen" : "Analysieren"}</a></td></tr>`;
+      <td class="actions"><a class="btn sm" target="_blank" rel="noopener" href="https://www.chess.com/game/${g.k}/${g.id}?fgr=auto">${a ? t("View") : t("Analyse")}</a></td></tr>`;
     }).join("");
-    $("#gamesTable").innerHTML = `<table><thead><tr><th>Gegner</th><th>Ergebnis</th><th>Wertung</th><th>Genauigkeit</th><th title="Patzer · Fehler · Verpasst">Fehler</th><th>Verlauf</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-      ${L.length > shown ? `<div style="text-align:center;margin-top:14px"><button class="btn" id="more">Mehr anzeigen (${L.length - shown})</button></div>` : ""}`;
+    $("#gamesTable").innerHTML = `<table><thead><tr><th>${t("Opponent")}</th><th>${t("Result")}</th><th>${t("Rating")}</th><th>${t("Accuracy")}</th><th title="${t("Blunders · Mistakes · Misses")}">${t("Errors")}</th><th>${t("Trend")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      ${L.length > shown ? `<div style="text-align:center;margin-top:14px"><button class="btn" id="more">${t("Show more ({n})", { n: L.length - shown })}</button></div>` : ""}`;
     const m = $("#more"); if (m) m.onclick = () => { shown += 100; renderGamesTable(); };
   }
   function bindGames() {
@@ -570,125 +573,134 @@
     $("#sort").value = sortKey; $("#sort").onchange = (e) => { sortKey = e.target.value; renderGamesTable(); };
     $("#exportBtn").onclick = () => {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ verlauf: hist(), analysen: Object.values(GAMES) }, null, 2)], { type: "application/json" }));
-      a.download = "chess-lens-export.json"; a.click();
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ history: hist(), analyses: Object.values(GAMES) }, null, 2)], { type: "application/json" }));
+      a.download = "kibitz-export.json"; a.click();
     };
     renderGamesTable();
   }
 
   // ---------- Einstellungen ----------
   function depthInfo(d) {
-    if (d <= 10) return "Sehr schnell. Gut für einen groben Überblick, übersieht aber taktische Feinheiten.";
-    if (d <= 14) return "Schnell mit solider Genauigkeit – empfohlen für die meisten Partien.";
-    if (d <= 18) return "Genauer, dauert merklich länger. Gut für wichtige Partien.";
-    return "Sehr gründlich, aber deutlich langsamer und mit mehr Hitze. Der Gewinn an Genauigkeit wird ab Tiefe ~20 klein.";
+    if (d <= 10) return t("Very fast. Good for a rough overview, but misses tactical subtleties.");
+    if (d <= 14) return t("Fast with solid accuracy – recommended for most games.");
+    if (d <= 18) return t("More accurate, noticeably slower. Good for important games.");
+    return t("Very thorough, but much slower and more demanding. The gain in accuracy gets small beyond depth ~20.");
   }
   function viewSettings() {
     const detected = ACCOUNT && ACCOUNT.username;
+    const langs = KB_I18N.languages();
     return `<div class="set-grid">
-    <div class="card"><h2>Konto</h2>
-      <div class="field"><label class="t">Verbundenes Konto</label>
-        <div class="chip" style="font-size:14px"><span class="dot-live" style="background:${user() ? "#81b64c" : "#fa412d"}"></span> ${user() ? esc(user()) : "Nicht verbunden"}</div>
-        <div class="hint">${detected ? `Automatisch von chess.com erkannt: <b>${esc(detected)}</b>.` : "Melde dich auf chess.com an, dann wird dein Name automatisch erkannt."}</div></div>
-      <div class="field"><label class="t" for="username">Anderen Namen verwenden (optional)</label>
-        <input type="text" id="username" placeholder="z. B. ${esc(detected || "dein-name")}" value="${esc(SET.username)}"><div class="hint">Leer lassen, um das erkannte Konto zu nutzen. Es werden nur öffentliche Daten geladen.</div></div>
-      <div class="field"><label class="t" for="months">Verlauf laden für</label>
-        <select id="months">${[[3, "3 Monate"], [6, "6 Monate"], [12, "12 Monate"], [24, "24 Monate"], [0, "Alle Monate"]].map(([v, l]) => `<option value="${v}" ${SET.historyMonths === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <div class="hint">Gespeichert werden nur Kennzahlen je Partie (Ergebnis, Wertung, Gegner, Eröffnung …), keine Zugfolgen.${SYNC.last ? ` Zuletzt: ${new Date(SYNC.last).toLocaleString("de-DE")}.` : ""}</div></div>
-      <div class="row-btns"><button class="btn primary" id="syncNow">⟳ Jetzt synchronisieren</button><button class="btn" id="syncFull">Alles neu laden</button></div>
+    <div class="card"><h2>${t("Language")}</h2>
+      <div class="field"><label class="t" for="lang">${t("Interface language")}</label>
+        <select id="lang">${langs.map((l) => `<option value="${l.code}" ${SET.lang === l.code ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>
+        <div class="hint">${t("Your language is missing? Translations are welcome as a pull request on {link}.", { link: `<a href="https://github.com/wladermisch/kibitz/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener">GitHub</a>` })}</div></div></div>
+    <div class="card support"><h2>${t("Support Kibitz")}</h2>
+      <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
+      <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>
+    <div class="card"><h2>${t("Account")}</h2>
+      <div class="field"><label class="t">${t("Connected account")}</label>
+        <div class="chip" style="font-size:14px"><span class="dot-live" style="background:${user() ? "#81b64c" : "#fa412d"}"></span> ${user() ? esc(user()) : t("Not connected")}</div>
+        <div class="hint">${detected ? t("Detected automatically from chess.com: {name}.", { name: `<b>${esc(detected)}</b>` }) : t("Sign in on chess.com and your name is detected automatically.")}</div></div>
+      <div class="field"><label class="t" for="username">${t("Use a different name (optional)")}</label>
+        <input type="text" id="username" placeholder="${t("e.g. {name}", { name: esc(detected || t("your-name")) })}" value="${esc(SET.username)}"><div class="hint">${t("Leave empty to use the detected account. Only public data is loaded.")}</div></div>
+      <div class="field"><label class="t" for="months">${t("Load history for")}</label>
+        <select id="months">${[[3, t("3 months")], [6, t("6 months")], [12, t("12 months")], [24, t("24 months")], [0, t("All months")]].map(([v, l]) => `<option value="${v}" ${SET.historyMonths === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <div class="hint">${t("Only key figures per game are stored (result, rating, opponent, opening …), no move lists.")}${SYNC.last ? ` ${t("Last sync: {date}.", { date: new Date(SYNC.last).toLocaleString(KB_I18N.locale()) })}` : ""}</div></div>
+      <div class="row-btns"><button class="btn primary" id="syncNow">⟳ ${t("Sync now")}</button><button class="btn" id="syncFull">${t("Reload everything")}</button></div>
     </div>
-    <div class="card"><h2>Engine</h2>
-      <div class="field"><label class="t" for="model">Modell</label>
-        <select id="model"><option value="lite" selected>Stockfish 19 Lite (NNUE, ~2 MB) – empfohlen</option><option disabled>Stockfish 19 Full (~99 MB) – nicht enthalten</option></select>
-        <div class="hint">Lite ist klein, startet sofort und ist auf Browser-Hardware sehr stark. Das Full-Modell wäre minimal genauer, ist aber ~99 MB groß und langsamer.</div></div>
-      <div class="field"><label class="t">Analysetiefe</label>
+    <div class="card"><h2>${t("Engine")}</h2>
+      <div class="field"><label class="t" for="model">${t("Model")}</label>
+        <select id="model"><option value="lite" selected>Stockfish 19 Lite (NNUE, ~2 MB) – ${t("recommended")}</option><option disabled>Stockfish 19 Full (~99 MB) – ${t("not included")}</option></select>
+        <div class="hint">${t("Lite is small, starts instantly and is very strong on browser hardware. The Full model would be marginally more accurate but is ~99 MB and slower.")}</div></div>
+      <div class="field"><label class="t">${t("Analysis depth")}</label>
         <div class="range-row"><input type="range" id="depth" min="8" max="24" step="1" value="${SET.depth}"><div class="range-val" id="depthVal">${SET.depth}</div></div>
         <div class="hint" id="depthInfo">${depthInfo(SET.depth)}</div></div>
     </div>
-    <div class="card" style="grid-column:1/-1"><h2>Leistung</h2>
+    <div class="card" style="grid-column:1/-1"><h2>${t("Performance")}</h2>
       <div class="modes" id="modes">${Object.entries(PRESETS).map(([k, m]) => `<div class="mode ${SET.preset === k ? "sel" : ""}" data-k="${k}"><div>${m.icon} <b>${m.name}</b></div><div class="w">${m.workers}×</div><small>${m.desc}</small></div>`).join("")}</div>
-      <div class="hint">Dein Rechner meldet <b>${CORES}</b> logische Kerne. „×“ ist die Zahl paralleler Engines, die jeweils andere Stellungen analysieren.</div>
+      <div class="hint">${t("Your computer reports {n} logical cores. “×” is the number of parallel engines, each analysing different positions.", { n: `<b>${CORES}</b>` })}</div>
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
-      <div class="field switch"><div><b>Schneller Vorab-Durchgang</b><div class="hint">Jede Stellung wird erst flach geprüft. Ist sie schon klar entschieden, wird nicht tiefer gerechnet – spart viel Zeit.</div></div><input type="checkbox" id="quick" ${SET.quick ? "checked" : ""}></div>
-      <div class="field" style="max-width:520px"><label class="t">Als „entschieden“ gilt ab</label>
+      <div class="field switch"><div><b>${t("Fast first pass")}</b><div class="hint">${t("Every position is checked shallowly first. If it is already clearly decided, it is not analysed deeper – saves a lot of time.")}</div></div><input type="checkbox" id="quick" ${SET.quick ? "checked" : ""}></div>
+      <div class="field" style="max-width:520px"><label class="t">${t("Counts as “decided” from")}</label>
         <div class="range-row"><input type="range" id="decisive" min="300" max="1500" step="50" value="${SET.decisive}"><div class="range-val" id="decVal" style="font-size:16px">±${(SET.decisive / 100).toFixed(1)}</div></div>
-        <div class="hint">Bauerneinheiten Vorsprung. Niedriger = schneller, aber ungenauer bei knappen Gewinnstellungen.</div></div>
+        <div class="hint">${t("Pawn units of advantage. Lower = faster, but less accurate in narrowly winning positions.")}</div></div>
     </div>
-    <div class="card" style="grid-column:1/-1"><h2>Daten</h2>
-      <p>Gespeichert: <b>${Object.keys(HIST).length}</b> Partien im Verlauf · <b>${Object.keys(GAMES).length}</b> Tiefenanalysen · <b>${CACHE_N}</b> zwischengespeicherte Stellungen. Alles liegt lokal in deinem Browser.</p>
-      <div class="row-btns"><button class="btn" id="clrCache">Stellungs-Cache leeren</button><button class="btn danger" id="clrGames">Tiefenanalysen löschen</button><button class="btn danger" id="clrHist">Verlauf löschen</button><button class="btn" id="reset">Einstellungen zurücksetzen</button></div></div>
+    <div class="card" style="grid-column:1/-1"><h2>${t("Data")}</h2>
+      <p>${t("Stored: {hist} games in history · {games} deep analyses · {cache} cached positions. Everything stays local in your browser.", { hist: `<b>${Object.keys(HIST).length}</b>`, games: `<b>${Object.keys(GAMES).length}</b>`, cache: `<b>${CACHE_N}</b>` })}</p>
+      <div class="row-btns"><button class="btn" id="clrCache">${t("Clear position cache")}</button><button class="btn danger" id="clrGames">${t("Delete deep analyses")}</button><button class="btn danger" id="clrHist">${t("Delete history")}</button><button class="btn" id="reset">${t("Reset settings")}</button></div></div>
     </div>`;
   }
   function bindSettings() {
     const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+    on("#lang", "change", async (e) => { SET.lang = e.target.value; KB_I18N.setLang(SET.lang); await saveSet(); applyLang(); route(); });
     on("#depth", "input", (e) => { SET.depth = +e.target.value; $("#depthVal").textContent = SET.depth; $("#depthInfo").textContent = depthInfo(SET.depth); });
-    on("#depth", "change", () => { saveSet(); toast("Tiefe gespeichert"); });
-    on("#model", "change", (e) => { SET.model = e.target.value; saveSet(); toast("Modell gespeichert"); });
+    on("#depth", "change", () => { saveSet(); toast(t("Depth saved")); });
+    on("#model", "change", (e) => { SET.model = e.target.value; saveSet(); toast(t("Model saved")); });
     on("#username", "change", async (e) => {
-      SET.username = e.target.value.trim(); await saveSet(); updateChip(); toast("Konto gespeichert"); sync(true);
+      SET.username = e.target.value.trim(); await saveSet(); updateChip(); toast(t("Account saved")); sync(true);
     });
-    on("#months", "change", (e) => { SET.historyMonths = +e.target.value; saveSet(); toast("Gespeichert – wirkt beim nächsten Abgleich"); });
+    on("#months", "change", (e) => { SET.historyMonths = +e.target.value; saveSet(); toast(t("Saved – takes effect on the next sync")); });
     on("#syncNow", "click", () => sync(false));
     on("#syncFull", "click", () => { SYNC = { months: {} }; sync(true); });
-    on("#quick", "change", (e) => { SET.quick = e.target.checked; saveSet(); toast("Gespeichert"); });
+    on("#quick", "change", (e) => { SET.quick = e.target.checked; saveSet(); toast(t("Saved")); });
     on("#decisive", "input", (e) => { SET.decisive = +e.target.value; $("#decVal").textContent = "±" + (SET.decisive / 100).toFixed(1); });
-    on("#decisive", "change", () => { saveSet(); toast("Gespeichert"); });
+    on("#decisive", "change", () => { saveSet(); toast(t("Saved")); });
     document.querySelectorAll(".mode").forEach((m) => (m.onclick = () => {
       SET.preset = m.dataset.k; saveSet();
-      document.querySelectorAll(".mode").forEach((x) => x.classList.toggle("sel", x === m)); toast("Leistung: " + PRESETS[SET.preset].name);
+      document.querySelectorAll(".mode").forEach((x) => x.classList.toggle("sel", x === m)); toast(t("Performance: {name}", { name: PRESETS[SET.preset].name }));
     }));
-    on("#clrCache", "click", async () => { await chrome.storage.local.remove("fgr-poscache"); CACHE_N = 0; render("settings"); toast("Cache geleert"); });
-    on("#clrGames", "click", async () => { if (confirm("Alle Tiefenanalysen löschen?")) { GAMES = {}; await chrome.storage.local.set({ games: {} }); render("settings"); toast("Gelöscht"); } });
-    on("#clrHist", "click", async () => { if (confirm("Den geladenen Verlauf löschen? Er kann jederzeit neu geladen werden.")) { HIST = {}; SYNC = { months: {} }; PROFILE = null; await chrome.storage.local.remove(["hist", "sync", "profile"]); render("settings"); toast("Gelöscht"); } });
-    on("#reset", "click", async () => { SET = { ...DEFAULTS }; await saveSet(); render("settings"); toast("Zurückgesetzt"); });
+    on("#clrCache", "click", async () => { await chrome.storage.local.remove("fgr-poscache"); CACHE_N = 0; render("settings"); toast(t("Cache cleared")); });
+    on("#clrGames", "click", async () => { if (confirm(t("Delete all deep analyses?"))) { GAMES = {}; await chrome.storage.local.set({ games: {} }); render("settings"); toast(t("Deleted")); } });
+    on("#clrHist", "click", async () => { if (confirm(t("Delete the loaded history? It can be reloaded at any time."))) { HIST = {}; SYNC = { months: {} }; PROFILE = null; await chrome.storage.local.remove(["hist", "sync", "profile"]); render("settings"); toast(t("Deleted")); } });
+    on("#reset", "click", async () => { SET = { ...DEFAULTS }; await saveSet(); render("settings"); toast(t("Reset")); });
   }
 
   // ---------- Erklärungen ----------
-  const RULES = {
-    brilliant: "Starkes Figurenopfer, das trotzdem (fast) der beste Zug ist und die Stellung nicht verschlechtert.",
-    great: "Bester Zug, der klar besser ist als jede Alternative – oft der einzige gute Zug.",
-    best: "Entspricht dem ersten Vorschlag der Engine.", excellent: "Fast so gut wie der beste Zug (Verlust ≤ 2 % Gewinnchance).",
-    good: "Solide, kleiner Verlust (≤ 5 %).", book: "Typischer Eröffnungszug in ausgeglichener Stellung (Heuristik, keine echte Eröffnungsdatenbank).",
-    inaccuracy: "Verliert 5–10 % Gewinnchance.", mistake: "Verliert 10–20 % Gewinnchance.",
-    miss: "Fehler direkt nach einem Fehler des Gegners – die Chance wurde nicht genutzt.", blunder: "Verliert mehr als 20 % Gewinnchance.",
-  };
+  const RULES = tmap({
+    brilliant: "A strong piece sacrifice that is still (almost) the best move and does not worsen the position.",
+    great: "The best move, clearly better than every alternative – often the only good move.",
+    best: "Matches the engine's first choice.", excellent: "Almost as good as the best move (loses ≤ 2% win chance).",
+    good: "Solid, small loss (≤ 5%).", book: "A typical opening move in a balanced position (heuristic, not a real opening database).",
+    inaccuracy: "Loses 5–10% win chance.", mistake: "Loses 10–20% win chance.",
+    miss: "A mistake right after an opponent's mistake – the chance was not used.", blunder: "Loses more than 20% win chance.",
+  });
   function viewHelp() {
     return `<div class="help-grid">
-    <div class="card full"><h2>So funktioniert’s</h2>
-      <p>Kibitz ersetzt den Analyse-Button auf chess.com. Beim Klick lädt die Erweiterung die Partie (PGN) über die öffentliche chess.com-Schnittstelle und lässt <b>Stockfish 19</b> jede Stellung <b>lokal auf deinem Rechner</b> berechnen. Das echte Brett von chess.com bleibt erhalten – Animationen und Sounds sind unverändert. Bewertungsleiste, Zugsymbole, Pfeil und Panel werden darübergelegt.</p>
-      <ul><li><b>Lokal &amp; privat:</b> Es gibt keine eigenen Server und keine Konten. Analysen laufen in deinem Browser.</li><li><b>Parallel:</b> Mehrere Engines analysieren gleichzeitig verschiedene Stellungen der Partie.</li><li><b>Gewinnchance:</b> Bewertungen werden in eine Gewinnwahrscheinlichkeit umgerechnet; Züge werden nach dem Verlust davon eingestuft.</li></ul></div>
+    <div class="card full"><h2>${t("How it works")}</h2>
+      <p>${t("Kibitz replaces the analysis button on chess.com. On click, the extension loads the game (PGN) via the public chess.com interface and lets {sf} calculate every position {local} on your computer. chess.com's real board stays in place – animations and sounds are unchanged. Evaluation bar, move symbols, arrow and panel are laid on top.", { sf: "<b>Stockfish 19</b>", local: `<b>${t("locally")}</b>` })}</p>
+      <ul><li>${t("{b}Local & private:{/b} There are no servers of our own and no accounts. Analyses run in your browser.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Parallel:{/b} Several engines analyse different positions of the game at the same time.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Win chance:{/b} Evaluations are converted into a win probability; moves are classified by how much of it they lose.", { b: "<b>", "/b": "</b>" })}</li></ul></div>
 
-    <div class="card full"><h2>Dein Konto &amp; die Statistiken</h2>
-      <p>Auf chess.com meldet sich die Seite selbst mit deinem Namen an – Kibitz liest nur diesen <b>Benutzernamen</b> aus (keine Passwörter, keine privaten Daten) und holt dann <b>öffentliche</b> Daten über <code>api.chess.com</code>: Profil, Wertungen und deine Partien der letzten Monate.</p>
-      <ul><li><b>Verlauf:</b> Pro Partie werden nur Kennzahlen gespeichert (Ergebnis, Wertung, Gegner, Eröffnung, Länge, ggf. Genauigkeit von chess.com). Das ist klein und hält auch tausende Partien aus.</li><li><b>Tiefenanalysen:</b> Nur für Partien, die du analysierst oder per „Letzte Partien analysieren“ anstößt. Sie liefern Zugqualität und Fehlerstatistiken.</li><li><b>Ältere Partien</b> behalten Ergebnis und Kennzahlen und fließen so weiterhin in Siegquote, Wertungsverlauf und Eröffnungen ein.</li></ul></div>
+    <div class="card full"><h2>${t("Your account & the statistics")}</h2>
+      <p>${t("On chess.com the site signs in with your name itself – Kibitz only reads this {b}username{/b} (no passwords, no private data) and then fetches {b2}public{/b2} data via {api}: profile, ratings and your games of the last months.", { b: "<b>", "/b": "</b>", b2: "<b>", "/b2": "</b>", api: "<code>api.chess.com</code>" })}</p>
+      <ul><li>${t("{b}History:{/b} Only key figures are stored per game (result, rating, opponent, opening, length, accuracy from chess.com if available). That is small and handles thousands of games.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Deep analyses:{/b} Only for games you analyse or start via “Analyse latest games”. They provide move quality and mistake statistics.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Older games{/b} keep their result and key figures and still feed into win rate, rating history and openings.", { b: "<b>", "/b": "</b>" })}</li></ul></div>
 
-    <div class="card"><h2>Leistungsstufen</h2>
+    <div class="card"><h2>${t("Performance levels")}</h2>
       <ul>${Object.values(PRESETS).map((m) => `<li><b>${m.icon} ${m.name} (${m.workers}×):</b> ${m.desc}</li>`).join("")}</ul>
-      <div class="callout">Die Gesamtrechenarbeit ist in allen Stufen ähnlich. Mehr parallele Engines machen sie nur schneller, dafür ist der Prozessor kurzzeitig stärker ausgelastet. Auf Laptops ist Sparsam oder Ausgewogen meist die bessere Wahl.</div></div>
+      <div class="callout">${t("The total amount of computation is similar in all levels. More parallel engines only make it faster, at the cost of briefly higher processor load. On laptops, Eco or Balanced is usually the better choice.")}</div></div>
 
-    <div class="card"><h2>Analysetiefe</h2>
-      <p>Die Tiefe gibt an, wie viele Halbzüge die Engine vorausrechnet. Höher = genauer, aber der Aufwand wächst stark.</p>
-      <ul><li><b>8–10:</b> Überblick, sehr schnell.</li><li><b>12–14:</b> Standard, solide Bewertungen.</li><li><b>16–18:</b> Für wichtige Partien.</li><li><b>20+:</b> Kaum noch Gewinn, viel Hitze.</li></ul></div>
+    <div class="card"><h2>${t("Analysis depth")}</h2>
+      <p>${t("Depth is how many half-moves the engine looks ahead. Higher = more accurate, but the effort grows steeply.")}</p>
+      <ul><li><b>8–10:</b> ${t("Overview, very fast.")}</li><li><b>12–14:</b> ${t("Default, solid evaluations.")}</li><li><b>16–18:</b> ${t("For important games.")}</li><li><b>20+:</b> ${t("Hardly any gain, a lot of load.")}</li></ul></div>
 
-    <div class="card"><h2>Schneller Vorab-Durchgang &amp; Cache</h2>
-      <ul><li><b>Vorab-Durchgang:</b> Eindeutig entschiedene Stellungen (z. B. ±9 Bauern oder Matt in Sicht) werden nicht tiefer gerechnet.</li><li><b>Erzwungene Züge</b> (nur ein legaler Zug) werden nur flach geprüft.</li><li><b>Stellungs-Cache:</b> Bereits berechnete Stellungen werden gespeichert – Eröffnungen wiederholen sich, eine zweite Analyse derselben Partie ist sofort fertig.</li></ul></div>
+    <div class="card"><h2>${t("Fast first pass & cache")}</h2>
+      <ul><li>${t("{b}First pass:{/b} Clearly decided positions (e.g. ±9 pawns or mate in sight) are not analysed deeper.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Forced moves{/b} (only one legal move) are only checked shallowly.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Position cache:{/b} Positions already calculated are stored – openings repeat, so a second analysis of the same game finishes instantly.", { b: "<b>", "/b": "</b>" })}</li></ul></div>
 
-    <div class="card"><h2>Genauigkeit &amp; Abweichung zu chess.com</h2>
-      <p>Chess.com nutzt serverseitig Stockfish 18 mit großem Netz und eine eigene Genauigkeitsmetrik (CAPS2). Die Formel hier wurde an echten chess.com-Werten kalibriert (29 Auswertungen, mittlere Abweichung ≈ <b>5 Punkte</b>). Wo chess.com einen Wert veröffentlicht hat, zeigt das Dashboard bevorzugt diesen.</p>
-      <div class="callout">Die <b>Zugkategorien</b> (Brillant, Großartig, Theorie …) sind eigene Näherungen. Chess.com veröffentlicht sie nicht, daher können sie von dort abweichen.</div></div>
+    <div class="card"><h2>${t("Accuracy & deviation from chess.com")}</h2>
+      <p>${t("chess.com uses Stockfish 18 with a large network on its servers and its own accuracy metric (CAPS2). The formula here was calibrated against real chess.com values (29 reviews, mean deviation ≈ {n} points). Where chess.com has published a value, the dashboard prefers it.", { n: "<b>5</b>" })}</p>
+      <div class="callout">${t("The {b}move categories{/b} (Brilliant, Great, Theory …) are our own approximations. chess.com does not publish them, so they can differ from there.", { b: "<b>", "/b": "</b>" })}</div></div>
 
-    <div class="card full"><h2>Zugkategorien</h2>${ORDER.map((k) => `<div class="cls-row"><div class="badge" style="background:${CLS[k].col}">${CLS[k].sym}</div><b>${CLS[k].name}</b><span class="muted">${RULES[k]}</span></div>`).join("")}</div>
+    <div class="card full"><h2>${t("Move categories")}</h2>${ORDER.map((k) => `<div class="cls-row"><div class="badge" style="background:${CLS[k].col}">${CLS[k].sym}</div><b>${CLS[k].name}</b><span class="muted">${RULES[k]}</span></div>`).join("")}</div>
 
-    <div class="card full"><h2>Datenschutz</h2><p style="margin:0">Gespeichert wird nur lokal (<code>chrome.storage</code>): Einstellungen, Kennzahlen deiner Partien, Tiefenanalysen und der Stellungs-Cache. Netzwerkzugriffe gehen ausschließlich an <code>chess.com</code> und <code>api.chess.com</code>.</p></div>
+    <div class="card full"><h2>${t("Privacy")}</h2><p style="margin:0">${t("Only stored locally ({code}): settings, key figures of your games, deep analyses and the position cache. Network access goes exclusively to {hosts}.", { code: "<code>chrome.storage</code>", hosts: "<code>chess.com</code> / <code>api.chess.com</code>" })}</p></div>
     </div>`;
   }
 
   // ---------- Router ----------
   function render(view) {
-    const v = titles[view] ? view : "overview";
+    const v = TITLES[view] ? view : "overview";
     document.querySelectorAll(".view").forEach((s) => (s.hidden = s.id !== "view-" + v));
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
-    $("#pageTitle").textContent = titles[v][0]; $("#pageSub").textContent = titles[v][1];
+    const [ttl, sub] = titleOf(v); $("#pageTitle").textContent = ttl; $("#pageSub").textContent = sub;
     $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, games: viewGames, settings: viewSettings, help: viewHelp }[v]();
     updateChip();
     if (v === "games") bindGames();
@@ -708,7 +720,7 @@
       const ids = hist().filter((h) => h.r === "chess" && !GAMES[h.id]).slice(0, n).map((h) => h.id);
       runBatch(ids);
     };
-    const c = $("#batchCancel"); if (c) c.onclick = () => { batch.cancel = true; batch.text = "Breche ab …"; };
+    const c = $("#batchCancel"); if (c) c.onclick = () => { batch.cancel = true; batch.text = t("Cancelling …"); };
     const mb = $("#manualBtn");
     if (mb) mb.onclick = async () => {
       const v = $("#manualUser").value.trim(); if (!v) return;
@@ -720,9 +732,12 @@
   document.addEventListener("click", (e) => { if (!e.target.closest("#accWrap")) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
   window.addEventListener("hashchange", route);
-  $("#syncBtn").onclick = () => (user() ? sync(false) : toast("Kein Konto verbunden"));
+  $("#syncBtn").onclick = () => (user() ? sync(false) : toast(t("No account connected")));
 
-  load().then(() => {
+  function applyLang() { KB_I18N.applyDom(); updateChip(); $("#syncBtn").title = ""; }
+  KB_I18N.onChange(() => { SET.lang = KB_I18N.current(); applyLang(); route(); });
+  Promise.all([load(), KB_I18N.ready]).then(() => {
+    KB_I18N.setLang(SET.lang); applyLang();
     route();
     // Beim Öffnen automatisch abgleichen, wenn Daten älter als 15 Minuten sind
     if (user() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || SYNC.user !== user())) sync(SYNC.user !== user());

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Kibitz",
-  "version": "0.4.2",
-  "description": "Partieanalyse mit lokalem Stockfish direkt auf chess.com – dazu ein Dashboard mit Statistiken zu deinem Konto.",
+  "version": "0.5.0",
+  "description": "Free game review with local Stockfish right on chess.com – plus a dashboard with statistics for your account.",
   "permissions": [
     "offscreen",
     "storage",
@@ -31,6 +31,8 @@
         "https://www.chess.com/*"
       ],
       "js": [
+        "i18n.js",
+        "locales/de.js",
         "lib/chess.global.js",
         "core.js",
         "inpage.js",

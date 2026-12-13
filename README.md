@@ -7,6 +7,8 @@ Post-game analysis for chess.com that runs on your own machine, plus a dashboard
 <a href="README.de.md">Deutsche Version</a>
 </p>
 
+<p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a></p>
+
 Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *Game Review* button on chess.com with its own, analyses the game locally with Stockfish and shows the result inside the normal chess.com page: classification badges on the board, best-move arrow, evaluation graph, accuracy and move categories. A separate dashboard shows statistics for your account.
 
 > **Not affiliated with chess.com.** Kibitz is an independent hobby project. "Chess.com" is a trademark of its owner. The extension only uses the public chess.com API and the pages you already have open.
@@ -22,6 +24,7 @@ Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *G
   - **Performance** tab: your blunders, mistakes, misses and brilliant moves as board diagrams, accuracy per game phase, jump straight to the move in the game.
   - Games table, batch analysis of your latest games, settings (engine, depth, presets), explanations.
   - Quick switch between several chess.com accounts.
+- **English and German interface.** English is the default, switch to German in the settings. More languages are welcome as pull requests, see [Translations](CONTRIBUTING.md#translations).
 - **Fair play by design.** Kibitz only works on finished games. It never shows evaluations or suggestions during a live game.
 
 ## Install
@@ -46,7 +49,7 @@ Details and limits:
 
 - Categories and accuracy are **approximations**. In tests against real chess.com reviews the mean accuracy difference was about 5 points. Brilliant and Great moves are the least reliable categories.
 - Only finished games can be analysed.
-- The interface is currently **German only**.
+- The interface is available in English and German.
 
 ## Privacy
 
@@ -54,6 +57,14 @@ Details and limits:
 - The extension talks only to `chess.com` and `api.chess.com`.
 - No analytics, no accounts, no server of its own.
 - Your username is read from the chess.com page you are signed in to. You can also enter it by hand in the settings.
+
+## Support the project
+
+Kibitz is free and open source, and I build it in my spare time. If it helps you, you can support it on Ko-fi:
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/wladermisch)
+
+**Goal: $5.** Publishing in the Chrome Web Store costs a one-time registration fee of $5. As soon as $5 in donations has been collected, I will pay it and publish Kibitz there, so everyone can install it directly from the store instead of loading it unpacked.
 
 ## Development
 
@@ -71,11 +82,13 @@ extension/
   detect-main.js     reads the signed-in username from the page
   lib/               Stockfish 19 Lite, chess.js
   fonts/ icons/
+  i18n.js            tiny translation helper (English strings are the keys)
+  locales/           translations, one file per language (de.js)
 ```
 
 Syntax check: `node --check extension/inpage.js` (repeat for the other files). For manual testing load the folder as an unpacked extension and open a finished game.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to help.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to help, including how to add a language.
 
 ## License and credits
 

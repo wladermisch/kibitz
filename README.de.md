@@ -7,6 +7,8 @@ Partieanalyse für chess.com, die auf deinem eigenen Rechner läuft, plus Dashbo
 <a href="README.md">English version</a>
 </p>
 
+<p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Unterstütze mich auf Ko-fi"></a></p>
+
 Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetzt sie den Button *Partieanalyse* auf chess.com durch einen eigenen, analysiert die Partie lokal mit Stockfish und zeigt das Ergebnis direkt auf der normalen chess.com-Seite: Bewertungssymbole auf dem Brett, Pfeil für den besten Zug, Verlauf, Genauigkeit und Zugkategorien. Ein eigenes Dashboard zeigt Statistiken zu deinem Konto.
 
 > **Nicht mit chess.com verbunden.** Kibitz ist ein unabhängiges Hobbyprojekt. „Chess.com“ ist eine Marke des jeweiligen Inhabers. Die Erweiterung nutzt nur die öffentliche chess.com-API und die Seiten, die du ohnehin geöffnet hast.
@@ -22,6 +24,8 @@ Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetz
   - Tab **Leistung**: deine Patzer, Fehler, verpassten und brillanten Züge als Brettbilder, Genauigkeit je Spielphase, Sprung direkt zum Zug in der Partie.
   - Partientabelle, automatische Analyse der letzten Partien, Einstellungen (Engine, Tiefe, Stufen), Erklärungen.
   - Schneller Wechsel zwischen mehreren chess.com-Konten.
+- **Oberfläche auf Englisch und Deutsch.** Standard ist Englisch, in den Einstellungen wechselst du auf Deutsch. Weitere Sprachen sind als Pull Request willkommen, siehe [Übersetzungen](CONTRIBUTING.md#translations).
+- **Oberfläche auf Englisch und Deutsch.** Standard ist Englisch, in den Einstellungen wechselst du auf Deutsch. Weitere Sprachen sind als Pull Request willkommen, siehe [Übersetzungen](CONTRIBUTING.md#translations) (auf Englisch).
 - **Fair Play von Anfang an.** Kibitz funktioniert nur bei beendeten Partien und zeigt nie Bewertungen oder Vorschläge während einer laufenden Partie.
 
 ## Installation
@@ -46,7 +50,7 @@ Grenzen:
 
 - Kategorien und Genauigkeit sind **Näherungen**. Im Vergleich mit echten chess.com-Analysen lag die mittlere Abweichung der Genauigkeit bei etwa 5 Punkten. Brillant und Großartig sind am unsichersten.
 - Nur beendete Partien lassen sich analysieren.
-- Die Oberfläche ist derzeit **nur auf Deutsch**.
+- Die Oberfläche gibt es auf Englisch und Deutsch.
 
 ## Datenschutz
 
@@ -54,6 +58,14 @@ Grenzen:
 - Die Erweiterung spricht nur mit `chess.com` und `api.chess.com`.
 - Keine Analytik, keine Konten, kein eigener Server.
 - Dein Benutzername wird von der chess.com-Seite gelesen, auf der du angemeldet bist. Du kannst ihn auch in den Einstellungen eintragen.
+
+## Das Projekt unterstützen
+
+Kibitz ist kostenlos und Open Source, ich baue es in meiner Freizeit. Wenn es dir hilft, kannst du es auf Ko-fi unterstützen:
+
+[![Unterstütze mich auf Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/wladermisch)
+
+**Ziel: 5 $.** Die Veröffentlichung im Chrome Web Store kostet einmalig 5 $ Registrierungsgebühr. Sobald 5 $ an Spenden zusammengekommen sind, bezahle ich sie und veröffentliche Kibitz dort, damit jeder es direkt aus dem Store installieren kann, statt es entpackt zu laden.
 
 ## Entwicklung
 

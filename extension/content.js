@@ -1,6 +1,6 @@
 // Ersetzt den "Game Review"/"Spielanalyse"-Button durch einen eigenen,
 // der die lokale Analyse (Kibitz) öffnet.
-(() => {
+KB_I18N.ready.then(() => {
   const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="20" height="20" class="kb-logo" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#6c7bff"/><path d="M22 49V25h17" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 15.5 49 25 37 34.5z" fill="#fff"/><circle cx="22" cy="49" r="4.2" fill="#fff"/></svg>`;
   const TEXT_RE = /game review|review game|spielanalyse|partie analysieren|partieanalyse|analyse(r)? (la )?partie|revisión|revisar partida|analizza|review/i;
   const SELECTORS = [
@@ -34,7 +34,7 @@
   function open(el) {
     const g = currentGame(el);
     if (!g) {
-      alert("Konnte keine Partie-ID in der URL finden.");
+      alert(t("Could not find a game ID in the URL."));
       return;
     }
     // Game-Over-Dialog schließen, falls der Klick von dort kam
@@ -64,7 +64,7 @@
     clone.removeAttribute("disabled");
     clone.classList.remove("disabled");
     if (!clone.querySelector(".kb-logo")) clone.insertAdjacentHTML("afterbegin", LOGO);
-    clone.title = "Kibitz – lokale Analyse (kostenlos)";
+    clone.title = t("Kibitz – local analysis (free)");
     clone.addEventListener(
       "click",
       (e) => {
@@ -88,7 +88,7 @@
     li.querySelectorAll("*").forEach((n) => { if (n.hasAttribute("data-pin")) n.removeAttribute("data-pin"); });
     const a = li.querySelector("a");
     if (!a) return;
-    a.setAttribute("href", "#"); a.removeAttribute("target"); a.title = "Kibitz – Dashboard öffnen";
+    a.setAttribute("href", "#"); a.removeAttribute("target"); a.title = t("Kibitz – open dashboard");
     a.classList.remove("selected", "active");
     const imgs = [...a.querySelectorAll("img")];
     imgs.forEach((im, i) => { if (i === 0) { im.src = chrome.runtime.getURL("icons/icon48.png"); im.alt = "Kibitz"; im.removeAttribute("srcset"); im.style.borderRadius = "6px"; } else im.remove(); });
@@ -129,7 +129,7 @@
       if (!floating) {
         floating = document.createElement("button");
         floating.className = "fgr-floating";
-        floating.innerHTML = LOGO + "<span>Partieanalyse</span>";
+        floating.innerHTML = LOGO + "<span>" + t("Game review") + "</span>";
         floating.addEventListener("click", () => open(null));
         document.body.appendChild(floating);
       }
@@ -150,10 +150,10 @@
   }
   [500, 1500, 4000].forEach((ms) => setTimeout(reportAccount, ms));
 
-  let t = null;
+  let scanTimer = null;
   new MutationObserver(() => {
-    clearTimeout(t);
-    t = setTimeout(scan, 250);
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(scan, 250);
   }).observe(document.documentElement, { childList: true, subtree: true });
   scan();
 
@@ -165,8 +165,8 @@
   }
   const pending = sessionStorage.getItem("fgr-auto");
   if (pending) {
-    const { id, kind, t, move } = JSON.parse(pending);
-    if (Date.now() - t < 60000 && location.href.includes(id)) {
+    const { id, kind, t: at, move } = JSON.parse(pending);
+    if (Date.now() - at < 60000 && location.href.includes(id)) {
       let tries = 0;
       const iv = setInterval(() => {
         if (document.querySelector("#board-layout-sidebar") && document.querySelector(".node.main-line-ply")) {
@@ -177,4 +177,4 @@
       }, 250);
     } else sessionStorage.removeItem("fgr-auto");
   }
-})();
+});

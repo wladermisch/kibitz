@@ -171,3 +171,12 @@ a.more { float: right; font-size: 12px; font-weight: 600; color: var(--accent2);
 .moment:hover { transform: translateY(-2px); }
 nav a.active::after { animation: grow-x .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Support / Ko-fi */
+.btn.kofi { background: #ff5e5b; border-color: #ff5e5b; color: #fff; text-decoration: none; }
+.btn.kofi:hover { background: #ff7a77; border-color: #ff7a77; }
+.card.support p { margin: 0 0 12px; }
+.foot { display: flex; flex-wrap: wrap; gap: 6px 24px; justify-content: space-between; }
+.foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.foot a:hover { color: var(--text); }
+@media (max-width: 1180px) { #kofiBtn span:last-child { display: none; } #syncStatus { display: none; } }

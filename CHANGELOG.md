@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+- Interface is now **English by default**, with a language switch (English / German) in the settings. More languages can be added as pull requests.
+- Ko-fi support links (settings, dashboard, README).
+- Store description is in English.
+
 ## 0.4.2
 - Category names and wording match chess.com (Theory, Best, Excellent, Inaccuracy …).
 - Only notable moves get a badge in the native move list.

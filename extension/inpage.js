@@ -4,17 +4,18 @@
 (() => {
   const Chess = window.__Chess;
   const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const cls = (name, sym, col) => ({ get name() { return t(name); }, sym, col });
   const CLS = {
-    brilliant: { name: "Brillant", sym: "!!", col: "#26c2a3" },
-    great: { name: "Großartig", sym: "!", col: "#749bbf" },
-    best: { name: "Am besten", sym: "★", col: "#81b64c" },
-    excellent: { name: "Exzellent", sym: "👍", col: "#81b64c" },
-    good: { name: "Gut", sym: "✓", col: "#95b776" },
-    book: { name: "Theorie", sym: "📖", col: "#a88865" },
-    inaccuracy: { name: "Ungenau", sym: "?!", col: "#f7c631" },
-    mistake: { name: "Fehler", sym: "?", col: "#ffa459" },
-    miss: { name: "Verpasst", sym: "✕", col: "#ff7769" },
-    blunder: { name: "Patzer", sym: "??", col: "#fa412d" },
+    brilliant: cls("Brilliant", "!!", "#26c2a3"),
+    great: cls("Great", "!", "#749bbf"),
+    best: cls("Best", "★", "#81b64c"),
+    excellent: cls("Excellent", "👍", "#81b64c"),
+    good: cls("Good", "✓", "#95b776"),
+    book: cls("Theory", "📖", "#a88865"),
+    inaccuracy: cls("Inaccuracy", "?!", "#f7c631"),
+    mistake: cls("Mistake", "?", "#ffa459"),
+    miss: cls("Miss", "✕", "#ff7769"),
+    blunder: cls("Blunder", "??", "#fa412d"),
   };
   const ORDER = ["brilliant", "great", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
 
@@ -27,7 +28,7 @@
   const bg = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
   async function jget(url) {
     const r = await bg({ type: "fetch-json", url });
-    if (!r || !r.ok) throw new Error((r && r.error) || "Netzwerkfehler");
+    if (!r || !r.ok) throw new Error((r && r.error) || t("Network error"));
     return r.data;
   }
   const effCp = (l) => (l.mate !== undefined ? (l.mate > 0 ? 10000 - l.mate : -10000 - l.mate) : l.cp);
@@ -48,7 +49,7 @@
     for (const k of kind ? [kind] : ["live", "daily"]) {
       try { info = await jget(`https://www.chess.com/callback/${k}/game/${id}`); break; } catch {}
     }
-    if (!info) throw new Error("Partie nicht gefunden");
+    if (!info) throw new Error(t("Game not found"));
     const h = (info.game && info.game.pgnHeaders) || {};
     const names = [h.White, h.Black].filter(Boolean);
     const [y, m] = String(h.Date || "").split(".");
@@ -66,7 +67,7 @@
         if (g && g.pgn) return g.pgn;
       } catch {}
     }
-    throw new Error("PGN nicht im Archiv gefunden");
+    throw new Error(t("PGN not found in the archive"));
   }
 
   function prepare(pgn) {
@@ -74,7 +75,7 @@
     c.loadPgn(pgn);
     S.headers = c.getHeaders();
     S.moves = c.history({ verbose: true });
-    if (!S.moves.length) throw new Error("Keine Züge");
+    if (!S.moves.length) throw new Error(t("No moves"));
     S.fens = [S.moves[0].before, ...S.moves.map((m) => m.after)];
     S.pos = S.fens.map((fen) => {
       const g = new Chess(fen);
@@ -140,7 +141,7 @@
     });
     const total = S.pos.length;
     let done = total - todo.length;
-    S.status = todo.length ? "Starte Engine …" : ""; S.progress = done / total; render();
+    S.status = todo.length ? t("Starting engine …") : ""; S.progress = done / total; render();
     if (todo.length) {
       engine = await openEngine();
       if (token !== S.token) return;
@@ -153,7 +154,7 @@
         p.lines = lines;
         cache[fenKey(p.fen)] = { d: forced ? 6 : S.depth, l: lines };
         done++;
-        S.status = `Analysiere … ${done} / ${total}`; S.progress = done / total;
+        S.status = t("Analysing … {done} / {total}", { done, total }); S.progress = done / total;
         render();
       }));
       if (token !== S.token) return;
@@ -309,7 +310,7 @@
   function sanOf(fen, uci) {
     try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch { return uci; }
   }
-  const PHRASE = { brilliant: "ist brillant", great: "ist großartig", best: "ist am besten", excellent: "ist exzellent", good: "ist gut", book: "ist ein Theoriezug", inaccuracy: "ist ungenau", mistake: "ist ein Fehler", miss: "verpasst eine Chance", blunder: "ist ein Patzer" };
+  const PHRASE = { brilliant: "is brilliant", great: "is great", best: "is the best move", excellent: "is excellent", good: "is good", book: "is a theory move", inaccuracy: "is an inaccuracy", mistake: "is a mistake", miss: "misses a chance", blunder: "is a blunder" };
   const dotHtml = (c) => (c ? `<span class="dot" style="background:${CLS[c].col}">${CLS[c].sym}</span>` : "");
   const accFmt = (v) => (v == null ? "–" : v.toFixed(1));
 
@@ -336,15 +337,15 @@
   function bubbleHtml() {
     const H = S.headers, done = S.cls.length > 0, ply = S.cur, i = ply - 1, m = S.moves[i];
     if (S.error) return `<span class="err">${esc(S.error)}</span>`;
-    if (!done) return "Ich analysiere die Partie …";
-    if (ply === OFF) return "Eigene Variation – dafür gibt es keine Bewertung.";
-    if (ply <= 0 || !m) return `Analyse fertig. ${esc(H.White || "Weiß")}: <b>${accFmt(S.acc.w)}</b> · ${esc(H.Black || "Schwarz")}: <b>${accFmt(S.acc.b)}</b> Genauigkeit.`;
+    if (!done) return t("Analysing the game …");
+    if (ply === OFF) return t("Your own variation – there is no evaluation for it.");
+    if (ply <= 0 || !m) return `${t("Analysis complete.")} ${esc(H.White || t("White"))}: <b>${accFmt(S.acc.w)}</b> · ${esc(H.Black || t("Black"))}: <b>${accFmt(S.acc.b)}</b> ${t("accuracy.")}`;
     const c = S.cls[i], info = c ? CLS[c] : null, ev = fmtEval(ply), pos = !ev.startsWith("-");
     const played = m.from + m.to + (m.promotion || "");
     const best = S.pos[i] && S.pos[i].lines[0];
     let sub = "";
-    if (c && best && !["best", "brilliant", "great", "book"].includes(c) && best.uci !== played) sub = `Besser war <b>${esc(sanOf(S.fens[i], best.uci))}</b>`;
-    return `<div class="row">${info ? dotHtml(c) : ""}<b>${esc(m.san)}${info ? " " + PHRASE[c] : ""}</b>${ev ? `<span class="pill ${pos ? "pos" : ""}">${esc(ev.replace("+", ""))}</span>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}`;
+    if (c && best && !["best", "brilliant", "great", "book"].includes(c) && best.uci !== played) sub = t("Better was {move}", { move: `<b>${esc(sanOf(S.fens[i], best.uci))}</b>` });
+    return `<div class="row">${info ? dotHtml(c) : ""}<b>${esc(m.san)}${info ? " " + t(PHRASE[c]) : ""}</b>${ev ? `<span class="pill ${pos ? "pos" : ""}">${esc(ev.replace("+", ""))}</span>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}`;
   }
 
   function summaryHtml() {
@@ -352,16 +353,16 @@
     const H = S.headers, cnt = FGRCore.counts(S.moves, S.cls);
     const chips = ["brilliant", "great", "best", "excellent", "mistake", "miss", "blunder"].filter((k) => cnt.w[k] || cnt.b[k])
       .map((k) => `<span class="chip" title="${CLS[k].name}: ${cnt.w[k] || 0} / ${cnt.b[k] || 0}">${dotHtml(k)}${cnt.w[k] || 0} · ${cnt.b[k] || 0}</span>`).join("");
-    return `<div class="sum"><div class="chips">${chips || "Keine Auffälligkeiten"}</div>
-      <div class="acc"><div class="w"><small>${esc(H.White || "Weiß")}</small><b>${accFmt(S.acc.w)}</b></div><div class="b"><small>${esc(H.Black || "Schwarz")}</small><b>${accFmt(S.acc.b)}</b></div></div></div>${graphSvg()}`;
+    return `<div class="sum"><div class="chips">${chips || t("Nothing notable")}</div>
+      <div class="acc"><div class="w"><small>${esc(H.White || t("White"))}</small><b>${accFmt(S.acc.w)}</b></div><div class="b"><small>${esc(H.Black || t("Black"))}</small><b>${accFmt(S.acc.b)}</b></div></div></div>${graphSvg()}`;
   }
 
   function renderBody() {
     const body = ui.$("#body");
     const prog = S.error || !S.status ? "" : `<div><div class="prog"><div style="width:${((S.progress || 0) * 100).toFixed(1)}%"></div></div><div class="sub2">${esc(S.status)}</div></div>`;
-    body.innerHTML = `<div class="head"><b>${LOGO_SVG}Kibitz</b><span class="tip"><button class="tog ${S.showBest !== false ? "on" : ""}" id="bestBtn" aria-label="Besten Zug als Pfeil zeigen">★ Bester Zug</button><span class="tt">Zeigt als grünen Pfeil auf dem Brett, was die Engine in dieser Stellung gespielt hätte – nur wenn dein Zug davon abweicht.</span></span><button class="ib" id="dash" title="Dashboard öffnen">⚙</button><button class="ib" id="close" title="Kibitz ausblenden">×</button></div>
+    body.innerHTML = `<div class="head"><b>${LOGO_SVG}Kibitz</b><span class="tip"><button class="tog ${S.showBest !== false ? "on" : ""}" id="bestBtn" aria-label="${t("Show best move as arrow")}">★ ${t("Best move")}</button><span class="tt">${t("Shows the engine's choice in this position as a green arrow on the board – only if your move differs.")}</span></span><button class="ib" id="dash" title="${t("Open dashboard")}">⚙</button><button class="ib" id="close" title="${t("Hide Kibitz")}">×</button></div>
       <div class="coach"><div class="avatar">♞</div><div class="bubble">${bubbleHtml()}</div></div>${prog}${summaryHtml()}
-      <details><summary>Analyse-Einstellungen</summary><div class="set"><span>Engine: <b style="color:#fff">${SET.model === "lite" ? "Stockfish 19 Lite" : esc(SET.model)}</b> (lokal)</span><label>Tiefe <select id="depth">${[8, 10, 12, 14, 16, 18, 20, 22, 24].map((d) => `<option value="${d}">${d}</option>`).join("")}</select></label><label>Leistung <select id="preset"><option value="eco">Sparsam</option><option value="balanced">Ausgewogen</option><option value="max">Maximal</option></select></label><button id="rerun">Neu analysieren</button></div></details>`;
+      <details><summary>${t("Analysis settings")}</summary><div class="set"><span>${t("Engine")}: <b style="color:#fff">${SET.model === "lite" ? "Stockfish 19 Lite" : esc(SET.model)}</b> (${t("local")})</span><label>${t("Depth")} <select id="depth">${[8, 10, 12, 14, 16, 18, 20, 22, 24].map((d) => `<option value="${d}">${d}</option>`).join("")}</select></label><label>${t("Performance")} <select id="preset"><option value="eco">${t("Eco")}</option><option value="balanced">${t("Balanced")}</option><option value="max">${t("Maximum")}</option></select></label><button id="rerun">${t("Re-analyse")}</button></div></details>`;
     const $ = ui.$;
     $("#depth").value = String(S.depth);
     $("#preset").value = getPreset();
@@ -496,7 +497,7 @@
     }
     if (S.active) stop();
     await loadSettings();
-    S.active = true; S.gameId = id; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = "Lade Partie …";
+    S.active = true; S.gameId = id; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = t("Loading game …");
     S.headers = {}; S.moves = []; S.fens = []; S.pos = []; S.cls = []; S.acc = {};
     if (!mount()) {
       // Keine Brett-Ansicht (z.B. Profil/Partieliste): zur Partieseite wechseln und dort automatisch starten
@@ -511,7 +512,7 @@
     try {
       const pgn = await loadPgn(id, kind);
       // Sicherheitsnetz: nur beendete Partien analysieren (nie während einer laufenden Partie)
-      if (/\[Result "\*"\]/.test(pgn)) throw new Error("Die Partie läuft noch – Analyse erst nach Spielende.");
+      if (/\[Result "\*"\]/.test(pgn)) throw new Error(t("The game is still in progress – analysis is only available after the game ends."));
       prepare(pgn);
       S.cur = -1;
       S.showBest = true;
@@ -519,10 +520,11 @@
       setTimeout(() => (target > 0 ? jump(Math.min(target, S.moves.length)) : goStart()), 300);
       await runAnalysis();
     } catch (e) {
-      S.error = "Fehler: " + e.message; S.status = S.error;
+      S.error = t("Error: {msg}", { msg: e.message }); S.status = S.error;
       if (ui) render();
     }
   }
 
+  KB_I18N.onChange(() => { if (ui) render(); });
   window.__FGR = { start, stop };
 })();
