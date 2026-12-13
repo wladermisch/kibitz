@@ -93,7 +93,7 @@
     max: { name: "Maximal", workers: () => Math.max(2, CORES - 1) },
   };
   // Einstellungen (vom Dashboard geteilt, in chrome.storage.local)
-  const SET = { depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900 };
+  const SET = { depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, maia: true, hideEngineRow: true };
   const getPreset = () => (PRESETS[SET.preset] ? SET.preset : "balanced");
   async function loadSettings() {
     const r = await chrome.storage.local.get("settings");
@@ -114,29 +114,34 @@
     }
     return new Promise((res, rej) => { const id = ++MAIA.n; MAIA.pending.set(id, { res, rej }); MAIA.port.postMessage({ ...msg, id }); });
   }
-  function maiaHtml(r, played, elo) {
+  function maiaHtml(r, played, best, elo) {
     const pc = (p) => (p < 0.01 ? "<1" : Math.round(p * 100)) + " %";
     const top = r.moves.slice(0, 3), mine = r.moves.find((x) => x.uci === played);
-    return `<div class="mh">Maia · Elo ${elo}</div><div class="mrow">${top.map((x) => `<span class="mm${x.uci === played ? " me" : ""}"><b>${esc(x.san)}</b> ${pc(x.p)}</span>`).join("")}</div>`
-      + (mine && !top.includes(mine) ? `<div class="msub">${t("Played: {move} – {p} of players at this rating", { move: `<b>${esc(mine.san)}</b>`, p: pc(mine.p) })}</div>` : "");
+    const list = mine && !top.includes(mine) ? [...top, mine] : top;
+    return `<div class="mh">Maia · Elo ${elo}</div><div class="mrow">${list.map((x) => `<span class="mm${x.uci === played ? " me" : ""}" title="${x.uci === played ? t("The move that was played") : ""}${x.uci === best ? " ★ " + t("Stockfish's best move") : ""}"><b>${esc(x.san)}</b> ${pc(x.p)}${x.uci === best ? " ★" : ""}</span>`).join("")}</div>`;
   }
+  const maiaEmpty = (msg) => `<div class="mh">Maia</div><div class="mrow"><span class="mm dim">${msg}</span></div>`;
   async function maiaUpdate() {
     const box = ui && ui.$("#maia");
     if (!box) return;
-    const ply = S.cur, m = S.moves[ply - 1];
-    if (!S.cls.length || ply <= 0 || !m || ply === OFF || MAIA.ok === false) { box.hidden = true; return; }
-    const fen = S.fens[ply - 1], white = stm(fen) === "w", H = S.headers, rate = (v) => +v || 1500;
-    const eloSelf = white ? rate(H.WhiteElo) : rate(H.BlackElo), eloOppo = white ? rate(H.BlackElo) : rate(H.WhiteElo);
-    const played = m.from + m.to + (m.promotion || ""), key = fen + eloSelf + eloOppo, my = ++MAIA.seq;
-    if (MAIA.cache.has(key)) { box.hidden = false; box.innerHTML = maiaHtml(MAIA.cache.get(key), played, eloSelf); return; }
+    if (SET.maia === false || MAIA.ok === false || !S.cls.length) { box.hidden = true; return; }
+    const show = (html, busy) => { MAIA.html = html; box.hidden = false; box.classList.toggle("busy", !!busy); box.innerHTML = html; };
+    // the box keeps its place and its last content while the next result is computed, so the sidebar does not jump
+    if (MAIA.ok) show(MAIA.html || maiaEmpty("…"), true);
+    const my = ++MAIA.seq;
     try {
-      if (MAIA.ok === null) MAIA.ok = (await maiaCall({ t: "status" })).installed;
-      if (!MAIA.ok) { box.hidden = true; return; }
-      const r = await maiaCall({ t: "predict", fen, eloSelf, eloOppo });
-      MAIA.cache.set(key, r);
+      if (MAIA.ok === null) { MAIA.ok = (await maiaCall({ t: "status" })).installed; if (!MAIA.ok) { box.hidden = true; return; } if (!ui) return; show(maiaEmpty("…"), true); }
+      const ply = S.cur, m = S.moves[ply - 1];
+      if (ply <= 0 || !m || ply === OFF) { show(maiaEmpty("–"), false); return; }
+      const fen = S.fens[ply - 1], white = stm(fen) === "w", H = S.headers, rate = (v) => +v || 1500;
+      const eloSelf = white ? rate(H.WhiteElo) : rate(H.BlackElo), eloOppo = white ? rate(H.BlackElo) : rate(H.WhiteElo);
+      const played = m.from + m.to + (m.promotion || ""), best = S.pos[ply - 1] && S.pos[ply - 1].lines[0] && S.pos[ply - 1].lines[0].uci;
+      const key = fen + eloSelf + eloOppo;
+      let r = MAIA.cache.get(key);
+      if (!r) { r = await maiaCall({ t: "predict", fen, eloSelf, eloOppo }); MAIA.cache.set(key, r); }
       if (my !== MAIA.seq || !ui) return;
-      box.hidden = false; box.innerHTML = maiaHtml(r, played, eloSelf);
-    } catch { if (my === MAIA.seq) box.hidden = true; }
+      show(maiaHtml(r, played, best, eloSelf), false);
+    } catch { if (my === MAIA.seq && ui) box.hidden = true; }
   }
 
   async function openEngine() {
@@ -238,6 +243,9 @@
   const moveNodes = () => [...document.querySelectorAll(".node.main-line-ply")];
   const OFF = -5;
   function readPly() {
+    // own variation: the selected move is not part of the main line (the ?move= in the URL stays as it was)
+    const sel = document.querySelector(".node .selected, .node.selected");
+    if (sel && !sel.closest(".main-line-ply") && !sel.classList.contains("main-line-ply")) return OFF;
     const m = /[?&]move=(\d+)/.exec(location.search);
     if (m) return Math.min(+m[1], S.moves.length);
     const nodes = moveNodes();
@@ -293,8 +301,8 @@
   .pill { background:#262421; color:#fff; padding:2px 8px; border-radius:6px; font-weight:700; font-size:13px; } .pill.pos { background:#fff; color:#262421; border:1px solid #bbb; }
   .dot { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; font-size:10px; line-height:1; font-weight:800; color:#fff; flex:none; }
   .prog { height:6px; background:#3c3a37; border-radius:4px; overflow:hidden; } .prog div { height:100%; background:#6c7bff; transition:width .2s; }
-  .maia { background:#2f2d2a; border:1px solid #3f3c38; border-radius:8px; padding:6px 10px; font-size:13px; } .maia .mh { color:#9a9895; font-size:11px; margin-bottom:3px; }
-  .maia .mrow { display:flex; gap:6px; flex-wrap:wrap; } .maia .mm { background:#3c3a37; border-radius:6px; padding:1px 7px; } .maia .mm.me { outline:1px solid #6c7bff; } .maia .msub { color:#9a9895; font-size:12px; margin-top:3px; }
+  .maia { background:#2f2d2a; border:1px solid #3f3c38; border-radius:8px; padding:6px 10px; font-size:13px; min-height:58px; transition:opacity .15s; } .maia.busy { opacity:.55; } .maia .mm.dim { color:#9a9895; } .maia .mh { color:#9a9895; font-size:11px; margin-bottom:3px; }
+  .maia .mrow { display:flex; gap:6px; flex-wrap:wrap; } .maia .mm { background:#3c3a37; border-radius:6px; padding:1px 7px; } .maia .mm.me { background:#5865d8; } .maia .msub { color:#9a9895; font-size:12px; margin-top:3px; }
   .sub2 { color:#9a9895; font-size:12px; margin-top:3px; } .err { color:#fa412d; }
   .sum { display:grid; grid-template-columns: 1fr auto; gap:10px 14px; align-items:center; }
   .acc { display:flex; gap:8px; } .acc div { text-align:center; min-width:74px; padding:4px 8px; border-radius:7px; } .acc small { display:block; font-size:10px; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:84px; }
@@ -325,6 +333,11 @@
     overlay.innerHTML = `<div class="fgr-eval"><div class="fgr-eval-black"></div><span class="fgr-eval-t"></span></div>
       <svg class="fgr-arrows" viewBox="0 0 8 8"></svg><div class="fgr-badge"></div>`;
     chessboard.appendChild(overlay);
+    // while Kibitz is open: no chess.com veil over the board after a test move, optionally hide chess.com's own engine row
+    const st = document.createElement("style");
+    st.id = "fgr-style";
+    st.textContent = `.board.analysis-overlay::before{display:none!important}` + (SET.hideEngineRow !== false ? `.evaluation-settings-component{display:none!important}` : "");
+    document.head.appendChild(st);
     ui = { host, shadow, overlay, sidebar, $, chessboard };
     return true;
   }
@@ -332,6 +345,7 @@
   function unmount() {
     if (!ui) return;
     ui.host.remove(); ui.overlay.remove();
+    const st = document.getElementById("fgr-style"); if (st) st.remove();
     document.querySelectorAll(".fgr-mini").forEach((e) => e.remove());
     ui = null;
   }
@@ -525,7 +539,7 @@
     clearInterval(timer); timer = null;
     if (engine) engine.close(); engine = null;
     if (MAIA.port) { try { MAIA.port.disconnect(); } catch {} MAIA.port = null; }
-    MAIA.ok = null; MAIA.cache.clear();
+    MAIA.ok = null; MAIA.html = ""; MAIA.cache.clear();
     unmount();
   }
 

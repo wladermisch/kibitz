@@ -22,7 +22,7 @@
     timevsinsufficient: "Timeout vs. insufficient material", win: "Win", aborted: "Aborted",
   });
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
-  const DEFAULTS = { lang: "en", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
+  const DEFAULTS = { lang: "en", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", maia: true, hideEngineRow: true, quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
 
   // In the web app, links open the game inside the app instead of on chess.com
   // chess.com opens in a new tab; inside the web app the analysis opens in the same tab
@@ -56,7 +56,7 @@
     Object.values(HIST).forEach((h) => { if (!h.u && legacy) h.u = legacy; });
     if (SYNC.months) Object.keys(SYNC.months).forEach((k) => { if (!k.includes(":") && legacy) { SYNC.months[lc(legacy) + ":" + k] = SYNC.months[k]; delete SYNC.months[k]; } });
   }
-  const saveSet = () => { if (window.KB_WEB) try { localStorage.setItem("kb-model", SET.model || "lite"); } catch {} return chrome.storage.local.set({ settings: SET }); };
+  const saveSet = () => { if (window.KB_WEB) try { localStorage.setItem("kb-model", SET.model || "lite"); localStorage.setItem("kb-maia", SET.maia === false ? "0" : "1"); } catch {} return chrome.storage.local.set({ settings: SET }); };
   const lc = (s) => String(s || "").toLowerCase();
   // bekannte Konten: automatisch erkanntes, manuell hinzugefügte, bisher gesyncte
   function accountList() {
@@ -421,7 +421,7 @@
     const todo = todoIds().length, running = batch && batch.running;
     const body = running
       ? `<div class="prog"><div style="width:${(batch.progress * 100).toFixed(1)}%"></div></div><p class="muted batch-text">${esc(batch.text)}</p><button class="btn danger batchCancel">${t("Cancel")}</button>`
-      : `<div class="batch-row"><select class="batchN" aria-label="${t("Number of games")}">${BATCH_SIZES.filter((n) => n < todo).map((n) => `<option value="${n}" ${n === 5 ? "selected" : ""}>${t("Latest {n}", { n })}</option>`).join("")}<option value="all" ${todo <= 5 ? "selected" : ""}>${t("All {n} unanalysed", { n: todo })}</option></select><button class="btn primary batchGo" ${todo ? "" : "disabled"}>${t("Analyse games")}</button></div>${batch && batch.done ? `<p class="up batch-text">${esc(batch.text)}</p>` : `<p class="muted batch-text">${todo ? t("{n} games not analysed yet.", { n: todo }) : t("All games are analysed.")}</p>`}`;
+      : `<div class="batch-row"><select class="batchN" aria-label="${t("Number of games")}">${BATCH_SIZES.filter((n) => n < todo).map((n) => `<option value="${n}" ${n === 5 ? "selected" : ""}>${t("Latest {n}", { n })}</option>`).join("")}<option value="all" ${todo <= 5 ? "selected" : ""}>${t("All {n} unanalysed", { n: todo })}</option></select><button class="btn primary batchGo" ${todo ? "" : "disabled"}>${t("Analyse games")}</button><label class="batchMax" title="${t("Uses all processor cores for this run only. Your computer may get slow and loud meanwhile.")}"><input type="checkbox" class="batchMaxCb" ${SET.batchMax ? "checked" : ""}> ${t("Maximum speed")}</label></div>${batch && batch.done ? `<p class="up batch-text">${esc(batch.text)}</p>` : `<p class="muted batch-text">${todo ? t("{n} games not analysed yet.", { n: todo }) : t("All games are analysed.")}</p>`}`;
     return `<div class="batch-panel" data-batch>${body}</div>`;
   }
   const batchEls = () => document.querySelectorAll(".view:not([hidden]) [data-batch]");
@@ -432,6 +432,7 @@
         const v = el.querySelector(".batchN").value, all = todoIds();
         const ids = v === "all" ? all : all.slice(0, +v);
         if (ids.length > 100 && !confirm(t("Analyse {n} games? This can take a long time. You can cancel at any time; games that are finished are kept.", { n: ids.length }))) return;
+        const cb = el.querySelector(".batchMaxCb"); SET.batchMax = !!(cb && cb.checked); saveSet();
         runBatch(ids);
       };
       const c = el.querySelector(".batchCancel");
@@ -454,7 +455,8 @@
     const u = user();
     batch = { running: true, progress: 0, text: t("Starting engine …"), cancel: false };
     refreshAnalysis();
-    const cfg = { workers: PRESETS[SET.preset].workers, model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive };
+    // "Maximum speed" is for this run only: all cores instead of the chosen preset
+    const cfg = { workers: SET.batchMax ? Math.max(2, CORES) : PRESETS[SET.preset].workers, model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive };
     const engine = await FGRCore.openEngine(cfg);
     const store = await chrome.storage.local.get("fgr-poscache");
     const cache = store["fgr-poscache"] || {};
@@ -646,6 +648,7 @@
       <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Appearance")}</h2>
       <div class="field switch"><div><b>${t("Show Support button in the header")}</b><div class="hint">${t("The Ko-fi button at the top right of this dashboard.")}</div></div><input type="checkbox" id="showKofi" ${SET.showKofi !== false ? "checked" : ""}></div>
+      <div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed. Also removes chess.com's light veil over the board after a test move.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
       <div class="field switch"><div><b>${t("Show Kibitz in the chess.com sidebar")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div></div>
     <div class="card"><h2>${t("Account")}</h2>
       <div class="field"><label class="t">${t("Connected account")}</label>
@@ -664,6 +667,7 @@
         <div class="engbox" id="engBox"></div>
         <div class="hint">${t("Lite is small, starts instantly and is very strong on browser hardware. Full is a bigger network: slightly more accurate, but about twice as slow and it uses more memory (at most 3 engines run at once). It is downloaded once and stays in your browser.")}</div></div>
       ${`<div class="field"><label class="t">Maia 3 · ${t("human-like moves")}</label><div class="engbox" id="maiaBox"></div>
+        <div class="field switch" style="margin-top:8px"><div><b>${t("Show Maia in the review")}</b><div class="hint">${t("Turn off to hide the Maia box without deleting the download.")}</div></div><input type="checkbox" id="maiaOn" ${SET.maia !== false ? "checked" : ""}></div>
         <div class="hint">${t("Maia predicts which move players of your rating would choose. In the review it shows next to each move how likely a human would have played it. Optional download, runs fully in your browser.")}</div></div>`}
       <div class="field"><label class="t">${t("Analysis depth")}</label>
         <div class="range-row"><input type="range" id="depth" min="8" max="24" step="1" value="${SET.depth}"><div class="range-val" id="depthVal">${SET.depth}</div></div>
@@ -700,6 +704,8 @@
     on("#lang", "change", async (e) => { SET.lang = e.target.value; KB_I18N.setLang(SET.lang); await saveSet(); applyLang(); route(); });
     on("#depth", "input", (e) => { SET.depth = +e.target.value; $("#depthVal").textContent = SET.depth; $("#depthInfo").textContent = depthInfo(SET.depth); });
     on("#depth", "change", () => { saveSet(); toast(t("Depth saved")); });
+    on("#hideEngineRow", "change", (e) => { SET.hideEngineRow = e.target.checked; saveSet(); toast(t("Saved")); });
+    on("#maiaOn", "change", (e) => { SET.maia = e.target.checked; saveSet(); toast(t("Saved")); });
     on("#model", "change", async (e) => {
       const id = e.target.value;
       if (await KBEngines.installed(id)) { SET.model = id; saveSet(); toast(t("Model saved")); }

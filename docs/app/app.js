@@ -476,21 +476,26 @@
   let maiaSeq = 0;
   async function maiaUpdate() {
     const box = $("#maiaBox"), { rec, ply } = V, mySeq = ++maiaSeq;
-    if (ply === 0 || !(await KBEngines.installed("maia"))) { box.hidden = true; return; }
+    if (localStorage.getItem("kb-maia") === "0" || !(await KBEngines.installed("maia"))) { box.hidden = true; return; }
+    if (mySeq !== maiaSeq) return;
+    // the box keeps its place while the next result is computed
+    box.hidden = false;
+    if (ply === 0) { box.classList.remove("busy"); box.innerHTML = `<div class="mh">Maia</div><div class="mrow"><span class="mm">–</span></div>`; return; }
     const fen = rec.fens[ply - 1], white = fen.split(" ")[1] === "w", H = rec.headers || {};
     const rate = (k) => +H[k] || 1500;
     const mv = rec.moves[ply - 1], played = mv.from + mv.to + (mv.promotion || "");
+    const best = rec.pos[ply - 1] && rec.pos[ply - 1].lines[0] && rec.pos[ply - 1].lines[0].uci;
     const self = white ? rate("WhiteElo") : rate("BlackElo"), opp = white ? rate("BlackElo") : rate("WhiteElo");
-    box.hidden = false; box.classList.add("busy");
+    box.classList.add("busy");
     try {
       const r = await KBMaia.predict(fen, self, opp);
       if (mySeq !== maiaSeq) return;
       const pc = (p) => (p < 0.01 ? "<1" : Math.round(p * 100)) + " %";
-      const mine = r.moves.find((m) => m.uci === played);
-      box.innerHTML = `<div class="mh">Maia · Elo ${self}</div><div class="mrow">${r.moves.slice(0, 3).map((m) => `<span class="mm${m.uci === played ? " me" : ""}"><b>${esc(m.san)}</b> ${pc(m.p)}</span>`).join("")}</div>`
-        + (mine && !r.moves.slice(0, 3).includes(mine) ? `<div class="msub">${t("Played: {move} – {p} of players at this rating", { move: `<b>${esc(mine.san)}</b>`, p: pc(mine.p) })}</div>` : "");
+      const top = r.moves.slice(0, 3), mine = r.moves.find((m) => m.uci === played);
+      const list = mine && !top.includes(mine) ? [...top, mine] : top;
+      box.innerHTML = `<div class="mh">Maia · Elo ${self}</div><div class="mrow">${list.map((m) => `<span class="mm${m.uci === played ? " me" : ""}" title="${m.uci === played ? esc(t("The move that was played")) : ""}${m.uci === best ? " ★ " + esc(t("Stockfish's best move")) : ""}"><b>${esc(m.san)}</b> ${pc(m.p)}${m.uci === best ? " ★" : ""}</span>`).join("")}</div>`;
     } catch { if (mySeq === maiaSeq) box.hidden = true; }
-    box.classList.remove("busy");
+    if (mySeq === maiaSeq) box.classList.remove("busy");
   }
   function go(p) {
     if (!V) return;
@@ -628,6 +633,7 @@
     $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto; $("#sSound").checked = SET.sound !== false;
     const n = (await dbAll()).length;
     KBEngines.box("maia", $("#sMaia"), { t, toast: (m) => toast(m) });
+    $("#sMaiaOn").checked = localStorage.getItem("kb-maia") !== "0";
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
   }
 
@@ -778,6 +784,7 @@
     $("#sLang").onchange = (e) => { KB_I18N.setLang(e.target.value); localStorage.setItem("kb-lang", KB_I18N.current()); rerender(); };
     $("#sDepth").oninput = (e) => { SET.depth = +e.target.value; $("#sDepthV").textContent = SET.depth; };
     $("#sDepth").onchange = () => { saveSet(); toast(t("Saved")); };
+    $("#sMaiaOn").onchange = (e) => { localStorage.setItem("kb-maia", e.target.checked ? "1" : "0"); toast(t("Saved")); };
     $("#sSpeed").onchange = (e) => { SET.speed = e.target.value; saveSet(); toast(t("Saved")); };
     $("#clearBtn").onclick = async () => { if (confirm(t("Delete all saved analyses on this device?"))) { await dbClear(); renderSettings(); toast(t("Deleted")); } };
     window.addEventListener("hashchange", route);
