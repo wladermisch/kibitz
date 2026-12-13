@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 - New: Kibitz web app at /app for phones and tablets (PWA): load games by username, analyse PGNs and game links, review with the same move categories, installable, works offline, Android Share target.
+- The extension and the web app share analyses and the username when both are in the same browser (new content script `bridge.js` that only runs on the app page; full review data is stored per game under `rv:<id>`).
+- The website shows the web-app instructions on phones and tablets, with a button for the extension instructions.
 - `core.js` now returns the full analysis data so results can be saved and reopened; `i18n.js` also works outside the extension.
 
 ## 0.5.1

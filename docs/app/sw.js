@@ -1,5 +1,5 @@
 // Offline shell for the Kibitz web app. Bump VERSION when files change.
-const VERSION = "kibitz-app-v1";
+const VERSION = "kibitz-app-v2";
 const FILES = [
   "./", "index.html", "app.css", "app.js", "web-engine.js", "core.js", "i18n.js", "locales/de.js", "locales/app-de.js",
   "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm",

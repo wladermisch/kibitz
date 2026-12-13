@@ -241,3 +241,12 @@ details p { margin: 0 0 18px; }
 .appsec-text h2 { margin: 0 0 16px; }
 .appsec-text ul.plain { margin: 18px 0 24px; padding-left: 1.1em; display: grid; gap: 8px; color: var(--mute); }
 .appsec-text .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* Install section: extension on computers, web app on phones */
+.install[data-device="mobile"] .for-ext, .install[data-device="desktop"] .for-mobile { display: none; }
+.install[data-os="ios"] .os-android, .install[data-os="android"] .os-ios { display: none; }
+.inst-mobile { grid-column: 1 / -1; display: grid; gap: 24px; max-width: 70ch; }
+.inst-mobile .mob-lead { margin: 0; color: var(--mute); }
+.inst-switch { grid-column: 1 / -1; }
+.inst-switch .btn { background: transparent; color: var(--ivory); border: 1px solid var(--line); cursor: pointer; font: inherit; font-size: 14px; }
+.inst-switch .btn:hover { border-color: var(--indigo); }

@@ -463,7 +463,7 @@
           const H = r.headers;
           GAMES[h.id] = { id: h.id, kind: h.k, white: H.White, black: H.Black, result: H.Result, date: H.Date, tc: H.TimeControl, eco: H.ECO,
             plies: r.plies, acc: r.acc, cnt: r.cnt, depth: SET.depth, preset: SET.preset, model: SET.model, ts: Date.now(), graph: r.graph, moments: r.moments, phase: r.phase };
-          await chrome.storage.local.set({ games: GAMES });
+          await chrome.storage.local.set({ games: GAMES, ["rv:" + h.id]: FGRCore.packReview(r) });
           ok++;
         } catch (e) { if (batch.cancel) break; }
       }
@@ -688,7 +688,7 @@
       document.querySelectorAll(".mode").forEach((x) => x.classList.toggle("sel", x === m)); toast(t("Performance: {name}", { name: PRESETS[SET.preset].name }));
     }));
     on("#clrCache", "click", async () => { await chrome.storage.local.remove("fgr-poscache"); CACHE_N = 0; render("settings"); toast(t("Cache cleared")); });
-    on("#clrGames", "click", async () => { if (confirm(t("Delete all deep analyses?"))) { GAMES = {}; await chrome.storage.local.set({ games: {} }); render("settings"); toast(t("Deleted")); } });
+    on("#clrGames", "click", async () => { if (confirm(t("Delete all deep analyses?"))) { GAMES = {}; await chrome.storage.local.set({ games: {} }); await chrome.storage.local.remove(Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith("rv:"))); render("settings"); toast(t("Deleted")); } });
     on("#clrHist", "click", async () => { if (confirm(t("Delete the loaded history? It can be reloaded at any time."))) { HIST = {}; SYNC = { months: {} }; PROFILE = null; await chrome.storage.local.remove(["hist", "sync", "profile"]); render("settings"); toast(t("Deleted")); } });
     on("#reset", "click", async () => { SET = { ...DEFAULTS }; await saveSet(); render("settings"); toast(t("Reset")); });
   }

@@ -14,6 +14,17 @@
   const start = saved || ((navigator.language || "").toLowerCase().startsWith("de") ? "de" : "en");
   const L = () => document.documentElement.lang;
   function initPage() {
+    // ---------- install section: pick extension or web app by device ----------
+    const inst = document.getElementById("install");
+    if (inst) {
+      const ua = navigator.userAgent || "";
+      const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ""));
+      const android = /Android/.test(ua);
+      const mobile = ios || android || (navigator.userAgentData && navigator.userAgentData.mobile);
+      inst.dataset.device = mobile ? "mobile" : "desktop";
+      inst.dataset.os = ios ? "ios" : android ? "android" : "";
+      inst.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => { inst.dataset.device = b.dataset.show; }));
+    }
     // ---------- reveal for the small bar chart, once ----------
     const bars = document.querySelector(".mini-bars");
     if (bars) new IntersectionObserver((es, o) => es.forEach((e) => { if (e.isIntersecting) { bars.classList.add("in"); o.disconnect(); } }), { threshold: 0.5 }).observe(bars);

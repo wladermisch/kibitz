@@ -169,5 +169,14 @@
     };
   }
 
-  window.FGRCore = { classify, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey };
+  // Compact copy of everything needed to re-open a review (used by the web app sync)
+  function packReview({ headers, moves, fens, cls, pos }) {
+    return {
+      headers, cls, fens,
+      moves: moves.map((m) => ({ san: m.san, from: m.from, to: m.to, promotion: m.promotion || "", color: m.color })),
+      pos: pos.map((p) => ({ terminal: p.terminal, mate: p.mate, lines: (p.lines || []).map((l) => ({ uci: l.uci, cp: l.cp, mate: l.mate })) })),
+    };
+  }
+
+  window.FGRCore = { classify, packReview, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey };
 })();

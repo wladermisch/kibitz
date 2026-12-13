@@ -53,4 +53,7 @@ Object.assign((window.KB_LOCALES = window.KB_LOCALES || {}).de = window.KB_LOCAL
   "About": "Über",
   "Kibitz is free and open source (GPL-3.0) and not affiliated with chess.com. Analysis runs with Stockfish 19 Lite in your browser.": "Kibitz ist kostenlos und Open Source (GPL-3.0) und nicht mit chess.com verbunden. Die Analyse läuft mit Stockfish 19 Lite in deinem Browser.",
   "More languages are welcome as pull requests on GitHub.": "Weitere Sprachen sind als Pull Request auf GitHub willkommen.",
+  "Browser extension": "Browser-Erweiterung",
+  "Connected to the Kibitz extension (version {v}). Analyses and your username are shared both ways.": "Mit der Kibitz-Erweiterung verbunden (Version {v}). Analysen und dein Benutzername werden in beide Richtungen geteilt.",
+  "On a computer with the Kibitz extension installed, analyses and your username are shared with this app automatically.": "Auf einem Computer mit installierter Kibitz-Erweiterung werden Analysen und dein Benutzername automatisch mit dieser App geteilt.",
 });

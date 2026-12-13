@@ -142,12 +142,25 @@
 </section>
 
 <!-- INSTALL -->
-<section class="install" id="install">
+<section class="install" id="install" data-device="desktop">
   <div class="install-head">
     <h2 data-de="Installation in einer Minute.">Installed in a minute.</h2>
-    <p data-de="Kibitz ist noch nicht im Chrome Web Store, du lädst es als entpackte Erweiterung. Das funktioniert in Chrome, Edge, Brave und anderen Chromium-Browsern.">Kibitz is not in the Chrome Web Store yet, so you load it as an unpacked extension. It works in Chrome, Edge, Brave and other Chromium browsers.</p>
+    <p class="for-ext" data-de="Kibitz ist noch nicht im Chrome Web Store, du lädst es als entpackte Erweiterung. Das funktioniert in Chrome, Edge, Brave und anderen Chromium-Browsern.">Kibitz is not in the Chrome Web Store yet, so you load it as an unpacked extension. It works in Chrome, Edge, Brave and other Chromium browsers.</p>
   </div>
-  <ol class="steps">
+  <div class="inst-mobile for-mobile">
+    <p class="mob-lead" data-de="Auf Handy und Tablet gibt es keine Browser-Erweiterungen. Nutze stattdessen die Web-App: Sie läuft in deinem Browser, rechnet auf dem Gerät und lässt sich wie eine App installieren." >On phones and tablets there are no browser extensions. Use the web app instead: it runs in your browser, calculates on your device and installs like an app.</p>
+    <ol class="steps">
+      <li><div><b data-de="Web-App öffnen">Open the web app</b><p data-de="Öffne die App im Browser deines Geräts (Chrome oder Safari).">Open the app in your device's browser (Chrome or Safari).</p><a class="btn primary small" href="app/" data-de="Web-App öffnen">Open the web app</a></div></li>
+      <li class="os-android"><div><b data-de="Android: installieren">Android: install</b><p data-de="Tippe in Chrome auf das Menü (⋮) und dann auf „App installieren“, oder nutze den Button „Installieren“ in der App.">In Chrome, tap the menu (⋮) and then “Install app”, or use the Install button inside the app.</p></div></li>
+      <li class="os-ios"><div><b data-de="iPhone und iPad: installieren">iPhone and iPad: install</b><p data-de="Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.">In Safari, tap Share and then “Add to Home Screen”.</p></div></li>
+      <li><div><b data-de="Partie analysieren">Review a game</b><p data-de="Gib deinen chess.com-Namen ein und wähle eine Partie. Oder teile den Partie-Link aus der chess.com-App (Android) bzw. füge ihn ein.">Enter your chess.com name and pick a game. Or share the game link from the chess.com app (Android) or paste it.</p></div></li>
+    </ol>
+  </div>
+  <div class="inst-switch">
+    <button class="btn small for-mobile" type="button" data-show="desktop" data-de="Anleitung für die Erweiterung anzeigen">Show the extension instructions</button>
+    <button class="btn small for-ext" type="button" data-show="mobile" data-de="Anleitung für Handy und Tablet anzeigen">Show the phone and tablet instructions</button>
+  </div>
+  <ol class="steps for-ext">
     <li><div><b data-de="Herunterladen">Download</b><p data-de="Lade die neueste Version als ZIP herunter und entpacke sie in einen eigenen Ordner.">Download the latest release as a ZIP and unpack it into a folder of its own.</p>
       <a class="btn small" href="https://github.com/wladermisch/kibitz/releases/latest/download/kibitz-extension.zip" data-de="Neueste Version herunterladen">Download latest release</a> <a class="alt" href="https://github.com/wladermisch/kibitz/releases" data-de="Alle Versionen">All releases</a></div></li>
     <li><div><b data-de="Erweiterungen öffnen">Open extensions</b><p data-de="Öffne <code>chrome://extensions</code> oder <code>edge://extensions</code> und schalte den Entwicklermodus ein.">Open <code>chrome://extensions</code> or <code>edge://extensions</code> and turn on Developer mode.</p></div></li>
@@ -155,7 +168,7 @@
     <li><div><b data-de="Partie analysieren">Review a game</b><p data-de="Öffne eine beendete Partie auf chess.com und klicke auf „Partieanalyse“. Dein Benutzername wird automatisch erkannt.">Open a finished game on chess.com and click Game Review. Your username is detected automatically.</p></div></li>
   </ol>
 
-  <aside class="store">
+  <aside class="store for-ext">
     <h3 data-de="Bald im Chrome Web Store?">Coming to the Chrome Web Store?</h3>
     <p data-de="Die Veröffentlichung kostet einmalig 5 $ Registrierungsgebühr. Sobald 5 $ an Spenden zusammengekommen sind, bezahle ich sie und veröffentliche Kibitz dort, damit du es direkt aus dem Store installieren kannst.">Publishing costs a one-time $5 registration fee. As soon as $5 in donations has been collected, I will pay it and publish Kibitz there, so you can install it straight from the store.</p>
     <a class="btn kofi" href="https://ko-fi.com/wladermisch" rel="noopener"><span aria-hidden="true">☕</span> <span data-de="Auf Ko-fi unterstützen">Support on Ko-fi</span></a>

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kibitz",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Free game review with local Stockfish right on chess.com – plus a dashboard with statistics for your account.",
   "permissions": [
     "offscreen",
@@ -51,6 +51,15 @@
         "detect-main.js"
       ],
       "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://wladermisch.github.io/kibitz/app/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
       "run_at": "document_start"
     }
   ],

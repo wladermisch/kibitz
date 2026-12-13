@@ -187,7 +187,7 @@
     };
     const { games = {} } = await chrome.storage.local.get("games");
     games[rec.id] = rec;
-    chrome.storage.local.set({ games });
+    chrome.storage.local.set({ games, ["rv:" + rec.id]: FGRCore.packReview({ headers: H, moves: S.moves, fens: S.fens, cls: S.cls, pos: S.pos }) });
   }
 
   // ---------- Bewertung ----------

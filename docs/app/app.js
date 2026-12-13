@@ -233,8 +233,9 @@
         FGRCore.analyseGame({ pgn: g.pgn, engine, depth: SET.depth, cache: CACHE, isCancelled: () => my.cancel, onProgress: (p) => !my.cancel && setProgress(p) }),
         cancelled,
       ]);
-      const rec = { id: g.id, ts: Date.now(), depth: SET.depth, ...r };
+      const rec = { id: g.id, kind: g.kind || "live", ts: Date.now(), depth: SET.depth, ...r };
       await dbPut(rec);
+      if (EXT && numericId(rec.id)) ask("push", { games: { [rec.id]: toExt(rec) }, reviews: { [rec.id]: packRec(rec) } });
       if (run === my) { run = null; $("#progress").hidden = true; openRecord(rec); }
     } catch (e) {
       if (my.cancel) return;
@@ -375,8 +376,55 @@
     $("#sLang").innerHTML = langs.map((l) => `<option value="${l.code}" ${KB_I18N.current() === l.code ? "selected" : ""}>${esc(l.name)}</option>`).join("");
     $("#sDepth").value = SET.depth; $("#sDepthV").textContent = SET.depth;
     $("#sSpeed").value = SET.speed;
+    renderExtNote();
     const n = (await dbAll()).length;
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
+  }
+
+  // ---------- Kibitz extension bridge (desktop browsers with the extension installed) ----------
+  let EXT = document.documentElement.dataset.kibitzExt || null;
+  const pendingAsk = new Map(); let askSeq = 0;
+  window.addEventListener("message", (e) => {
+    const m = e.data;
+    if (e.source !== window || !m || m.kb !== "ext") return;
+    const r = pendingAsk.get(m.id);
+    if (r) { pendingAsk.delete(m.id); r(m); }
+  });
+  const ask = (op, extra) => new Promise((res) => {
+    const id = ++askSeq; pendingAsk.set(id, res);
+    window.postMessage({ kb: "app", id, op, ...extra }, location.origin);
+    setTimeout(() => { if (pendingAsk.delete(id)) res(null); }, 5000);
+  });
+  const numericId = (id) => /^\d{5,}$/.test(id);
+  const packRec = (r) => ({ headers: r.headers, cls: r.cls, fens: r.fens, moves: r.moves, pos: r.pos });
+  const toExt = (r) => {
+    const H = r.headers || {};
+    return { id: r.id, kind: r.kind || "live", white: H.White, black: H.Black, result: H.Result, date: H.Date, tc: H.TimeControl, eco: H.ECO,
+      plies: r.plies, acc: r.acc, cnt: r.cnt, depth: r.depth, preset: "web", model: "lite", ts: r.ts, graph: r.graph, moments: r.moments, phase: r.phase };
+  };
+  const fromExt = (g, rv) => ({ ...g, headers: rv.headers || { White: g.white, Black: g.black, Result: g.result, Date: g.date }, cls: rv.cls, fens: rv.fens, moves: rv.moves, pos: rv.pos });
+  function renderExtNote() {
+    const e = $("#extNote"); if (!e) return;
+    e.textContent = EXT ? t("Connected to the Kibitz extension (version {v}). Analyses and your username are shared both ways.", { v: EXT })
+      : t("On a computer with the Kibitz extension installed, analyses and your username are shared with this app automatically.");
+  }
+  async function syncExt() {
+    EXT = document.documentElement.dataset.kibitzExt || null;
+    if (!EXT) return;
+    const p = await ask("pull");
+    if (!p || !p.ok) return;
+    if (!USER && p.username) { USER = p.username; LS.set("kb-user", USER); }
+    const local = await dbAll(), have = new Set(local.map((r) => r.id));
+    let pulled = 0;
+    for (const [id, rv] of Object.entries(p.reviews || {})) {
+      if (have.has(id) || !p.games[id] || !rv.fens) continue;
+      await dbPut(fromExt(p.games[id], rv)); pulled++;
+    }
+    const games = {}, reviews = {};
+    local.forEach((r) => { if (numericId(r.id) && !p.games[r.id]) { games[r.id] = toExt(r); reviews[r.id] = packRec(r); } });
+    if (Object.keys(games).length) await ask("push", { games, reviews });
+    if (pulled && current === "home") { renderSaved(); if (LIST.length) renderGames(); }
+    renderExtNote();
   }
 
   // ---------- Wiring ----------
@@ -460,8 +508,9 @@
   KB_I18N.ready.then(() => {
     if (localStorage.getItem("kb-lang") == null && /^de/i.test(navigator.language || "") && window.KB_LOCALES.de) KB_I18N.setLang("de");
     KB_I18N.applyDom();
-    bind(); route(); handleLaunch();
-    if (USER && !location.hash.startsWith("#/game") && current === "home") loadGames(true);
+    bind();
+    syncExt().finally(() => { route(); handleLaunch(); if (USER && current === "home" && !LIST.length) loadGames(true); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncExt(); });
   });
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
