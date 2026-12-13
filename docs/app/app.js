@@ -82,6 +82,8 @@
     current = name;
     ["onboard", "home", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
+    document.body.classList.toggle("reviewing", name === "view");
+    document.body.classList.remove("sheet-open");
     document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === name));
     window.scrollTo(0, 0);
   }
@@ -321,9 +323,28 @@
     const H = rec.headers || {};
     const u = USER.toLowerCase();
     V = { rec, ply: 0, flipped: !!u && (H.Black || "").toLowerCase() === u, best: V ? V.best : true };
-    $("#cBest").classList.toggle("on", V.best); $("#cBest").setAttribute("aria-pressed", String(V.best));
+    applyBest();
     renderReview();
     go(0);
+  }
+  function applyBest() {
+    ["#cBest", "#sBest"].forEach((s) => { $(s).classList.toggle("on", V.best); $(s).setAttribute("aria-pressed", String(V.best)); });
+  }
+  const FIG = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘" };
+  const fig = (san) => san.replace(/^[KQRBN]/, (m) => FIG[m] + "\uFE0E");
+  function renderBars() {
+    const { rec, flipped } = V, H = rec.headers || {};
+    const side = (c) => {
+      const name = c === "w" ? H.White : H.Black, elo = c === "w" ? H.WhiteElo : H.BlackElo, acc = rec.acc[c];
+      return `<span class="sw ${c}"></span><b class="pn">${esc(name || (c === "w" ? t("White") : t("Black")))}</b>${elo ? `<small>(${esc(elo)})</small>` : ""}<span class="pacc"><small>${t("Accuracy")}</small> ${f1(acc)}</span>`;
+    };
+    $("#pbTop").innerHTML = side(flipped ? "w" : "b");
+    $("#pbBot").innerHTML = side(flipped ? "b" : "w");
+  }
+  function nextKey() {
+    const ps = V.rec.moments.filter((m) => BADGE.includes(m.cls)).map((m) => m.p).sort((a, b) => a - b);
+    if (!ps.length) return;
+    go(ps.find((p) => p > V.ply) || ps[0]);
   }
   function evalText(i) {
     const p = V.rec.pos[i];
@@ -344,8 +365,7 @@
     $("#review").hidden = false;
     $("#vTitle").textContent = `${H.White || "?"} – ${H.Black || "?"}`;
     $("#vSub").textContent = [H.Date ? H.Date.replace(/\./g, "-") : fmtDate(rec.ts), H.Result, t("Depth {n}", { n: rec.depth })].filter(Boolean).join(" · ");
-    $("#nameW").textContent = H.White || t("White"); $("#nameB").textContent = H.Black || t("Black");
-    $("#accW").textContent = f1(rec.acc.w); $("#accB").textContent = f1(rec.acc.b);
+    renderBars();
     // graph
     const n = rec.graph.length, X = (i) => (n > 1 ? (i / (n - 1)) * 400 : 0), Y = (v) => 60 - (v / 100) * 60;
     $("#gArea").setAttribute("points", `0,60 ${rec.graph.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")} 400,60`);
@@ -369,7 +389,13 @@
       mv += `<li><span class="n">${i / 2 + 1}.</span>${b(i)}${b(i + 1)}</li>`;
     }
     $("#moves").innerHTML = mv;
-    document.querySelectorAll("#review [data-ply]").forEach((b) => (b.onclick = () => go(+b.dataset.ply)));
+    let st = "";
+    rec.moves.forEach((m, i) => {
+      const c = rec.cls[i], dot = BADGE.includes(c) ? `<i class="dot" style="background:${CLS[c].col}"></i>` : "";
+      st += `${i % 2 === 0 ? `<span class="n">${i / 2 + 1}.</span>` : ""}<button data-ply="${i + 1}" class="mv">${dot}${esc(fig(m.san))}</button>`;
+    });
+    $("#strip").innerHTML = st;
+    document.querySelectorAll("#review [data-ply]").forEach((b) => (b.onclick = () => { go(+b.dataset.ply); document.body.classList.remove("sheet-open"); }));
     $("#board").classList.toggle("flipped", V.flipped);
   }
   function go(p) {
@@ -387,7 +413,7 @@
       const file = flipped ? 7 - f : f, rank = flipped ? r : 7 - r, sq = "abcdefgh"[file] + (rank + 1);
       const p = grid[sq], last = mv && (sq === mv.from || sq === mv.to);
       const badge = mv && sq === mv.to && BADGE.includes(c) ? `<span class="badge" style="background:${CLS[c].col}">${CLS[c].sym}</span>` : "";
-      h += `<div class="sq ${(file + rank) % 2 === 0 ? "d" : "l"}${last ? " last" : ""}">${p ? `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}︎</span>` : ""}${badge}</div>`;
+      h += `<div class="sq ${(file + rank) % 2 === 0 ? "d" : "l"}${last ? " last" : ""}">${f === 0 ? `<i class="co r">${rank + 1}</i>` : ""}${r === 7 ? `<i class="co f">${"abcdefgh"[file]}</i>` : ""}${p ? `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}︎</span>` : ""}${badge}</div>`;
     }
     // best-move arrow for the move that was just played
     let arrow = "";
@@ -428,7 +454,14 @@
     // graph cursor, active move
     const n = rec.graph.length, x = n > 1 ? (ply / (n - 1)) * 400 : 0;
     $("#gCur").setAttribute("x1", x); $("#gCur").setAttribute("x2", x);
-    document.querySelectorAll("#moves .mv").forEach((b) => b.classList.toggle("on", +b.dataset.ply === ply));
+    document.querySelectorAll("#moves .mv, #strip .mv").forEach((b) => b.classList.toggle("on", +b.dataset.ply === ply));
+    const hb = $(".hbar"); hb.classList.toggle("flipped", V.flipped);
+    $("#hFill").style.width = (w * 100).toFixed(1) + "%";
+    $("#hTxt").textContent = txt.replace("+", "");
+    $("#hTxt").className = w >= 0.5 !== V.flipped ? "left" : "right";
+    const so = $("#strip .mv.on"), sb = $("#strip");
+    if (so) sb.scrollLeft = so.offsetLeft - sb.clientWidth / 2 + so.clientWidth / 2;
+    $("#aPrev").disabled = ply === 0; $("#aNext").disabled = ply === rec.moves.length;
     const on = $("#moves .mv.on"), box = $("#moves");
     if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2 + on.clientHeight / 2;
     $("#cFirst").disabled = $("#cPrev").disabled = ply === 0;
@@ -528,8 +561,13 @@
     $("#cPrev").onclick = () => go(V.ply - 1);
     $("#cNext").onclick = () => go(V.ply + 1);
     $("#cLast").onclick = () => go(V.rec.moves.length);
-    $("#cFlip").onclick = () => { V.flipped = !V.flipped; renderBoard(); renderInfo(); };
-    $("#cBest").onclick = () => { V.best = !V.best; $("#cBest").classList.toggle("on", V.best); $("#cBest").setAttribute("aria-pressed", String(V.best)); renderBoard(); };
+    const flip = () => { V.flipped = !V.flipped; renderBars(); renderBoard(); renderInfo(); };
+    $("#cFlip").onclick = flip; $("#sFlip").onclick = flip;
+    $("#aPrev").onclick = () => go(V.ply - 1); $("#aNext").onclick = () => go(V.ply + 1); $("#aKey").onclick = nextKey;
+    $("#aOpt").onclick = () => document.body.classList.toggle("sheet-open");
+    $("#sClose").onclick = () => document.body.classList.remove("sheet-open");
+    const best = () => { V.best = !V.best; applyBest(); renderBoard(); };
+    $("#cBest").onclick = best; $("#sBest").onclick = best;
     $("#graph").addEventListener("click", (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       go(Math.round(((e.clientX - r.left) / r.width) * V.rec.moves.length));

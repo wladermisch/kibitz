@@ -82,7 +82,7 @@
   <!-- ANALYSIS -->
   <section id="v-view" class="view" hidden>
     <div class="view-head">
-      <a class="btn small" href="#/" id="backBtn">← <span data-i18n="Back">Back</span></a>
+      <a class="btn small back" href="#/" id="backBtn" aria-label="Back" data-i18n-label="Back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg><span data-i18n="Back">Back</span></a>
       <div class="title"><b id="vTitle"></b><small id="vSub"></small></div>
     </div>
 
@@ -94,12 +94,16 @@
     <p class="err" id="viewErr" role="alert"></p>
 
     <div id="review" hidden>
+      <div class="strip" id="strip" aria-label="Moves" data-i18n-label="Moves"></div>
       <div class="review-grid">
         <div class="board-col">
+          <div class="pbar" id="pbTop"></div>
+          <div class="hbar" aria-hidden="true"><i id="hFill"></i><span id="hTxt"></span></div>
           <div class="board-wrap">
             <div class="evalbar" aria-hidden="true"><i id="evalFill"></i><span id="evalTxt"></span></div>
             <div class="board" id="board" role="img" aria-label="Chess board"></div>
           </div>
+          <div class="pbar" id="pbBot"></div>
           <div class="ctrls">
             <button id="cFirst" aria-label="Start" data-i18n-label="Start"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M6 5h2.5v14H6zM19 5v14l-9-7z"/></svg></button>
             <button id="cPrev" aria-label="Previous move" data-i18n-label="Previous move"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M16 5v14L6 12z"/></svg></button>
@@ -113,15 +117,28 @@
 
         <aside class="info-col">
           <div class="coach"><div class="avatar" aria-hidden="true">♞︎</div><div class="bubble" id="bubble" aria-live="polite"></div></div>
-          <div class="acc"><div class="w"><small id="nameW"></small><b id="accW">–</b></div><div class="b"><small id="nameB"></small><b id="accB">–</b></div></div>
-          <svg class="graph" id="graph" viewBox="0 0 400 60" preserveAspectRatio="none" aria-label="Evaluation graph"><rect width="400" height="60" fill="#2a2f4c"/><polygon id="gArea" fill="#e9e5da"/><line x1="0" x2="400" y1="30" y2="30" stroke="#6b7194" stroke-width=".6"/><line id="gCur" y1="0" y2="60" stroke="#7a88ff" stroke-width="2"/></svg>
-          <div class="chips" id="chips"></div>
-          <h3 data-i18n="Key moments">Key moments</h3>
-          <ul class="moments" id="moments"></ul>
-          <h3 data-i18n="Moves">Moves</h3>
-          <ol class="moves" id="moves"></ol>
+          <div class="detail" id="detail">
+            <div class="sheet-head"><b data-i18n="Options">Options</b><button id="sClose" type="button" aria-label="Close" data-i18n-label="Close">×</button></div>
+            <div class="sheet-tools">
+              <button id="sFlip" class="btn small" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v14M8 4 4.5 7.5M8 4l3.5 3.5M16 20V6M16 20l-3.5-3.5M16 20l3.5-3.5"/></svg> <span data-i18n="Flip board">Flip board</span></button>
+              <button id="sBest" class="btn small tog on" type="button" aria-pressed="true" data-i18n="★ Best move">★ Best move</button>
+            </div>
+            <svg class="graph" id="graph" viewBox="0 0 400 60" preserveAspectRatio="none" aria-label="Evaluation graph"><rect width="400" height="60" fill="#2a2f4c"/><polygon id="gArea" fill="#e9e5da"/><line x1="0" x2="400" y1="30" y2="30" stroke="#6b7194" stroke-width=".6"/><line id="gCur" y1="0" y2="60" stroke="#7a88ff" stroke-width="2"/></svg>
+            <div class="chips" id="chips"></div>
+            <h3 data-i18n="Key moments">Key moments</h3>
+            <ul class="moments" id="moments"></ul>
+            <h3 class="desk" data-i18n="Moves">Moves</h3>
+            <ol class="moves desk" id="moves"></ol>
+          </div>
         </aside>
       </div>
+
+      <nav class="actbar" id="actbar" aria-label="Review controls">
+        <button id="aOpt" type="button"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span data-i18n="Options">Options</span></button>
+        <button id="aKey" class="key" type="button" aria-label="Next key moment" data-i18n-label="Next key moment"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1.1 6.1L12 16.8 6.5 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/></svg></button>
+        <button id="aPrev" type="button"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg><span data-i18n="Back">Back</span></button>
+        <button id="aNext" type="button"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg><span data-i18n="Forward">Forward</span></button>
+      </nav>
     </div>
   </section>
 

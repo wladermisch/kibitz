@@ -72,4 +72,8 @@ Object.assign((window.KB_LOCALES = window.KB_LOCALES || {}).de = window.KB_LOCAL
   "Switch account": "Konto wechseln",
   "Switch account? Saved analyses stay on this device.": "Konto wechseln? Gespeicherte Analysen bleiben auf diesem Gerät.",
   "Analyse my latest game when I open Kibitz": "Meine letzte Partie beim Öffnen von Kibitz analysieren",
+  "Options": "Optionen",
+  "Forward": "Vor",
+  "Next key moment": "Nächster Schlüsselmoment",
+  "Close": "Schließen",
 });
