@@ -62,7 +62,7 @@ class Engine {
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "engine") return;
   let pool = [];
-  let opts = { model: "lite", js: "lib/stockfish-19-lite-single.js", quick: true, quickDepth: 8, decisive: 900 };
+  let opts = { model: "lite", js: "lib/stockfish-19-lite-single.js", quick: true, quickDepth: 8, decisive: 1500 };
   let ready = Promise.resolve();
   const queue = [];
 
@@ -85,7 +85,7 @@ chrome.runtime.onConnect.addListener((port) => {
       ready = (async () => {
         const r = await KBEngines.resolve(m.model || "lite"); // falls back to Lite if the model is not downloaded
         const n = Math.max(1, Math.min(m.workers | 0 || 1, r.maxWorkers));
-        opts = { model: r.id, js: r.js, quick: m.quick !== false, quickDepth: m.quickDepth || 8, decisive: m.decisive || 900 };
+        opts = { model: r.id, js: r.js, quick: m.quick !== false, quickDepth: m.quickDepth || 8, decisive: m.decisive || 1500 };
         pool = Array.from({ length: n }, () => new Engine(opts));
       })();
     } else if (m.t === "analyse") {

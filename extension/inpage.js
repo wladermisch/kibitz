@@ -94,7 +94,7 @@
     max: { name: "Maximal", workers: () => Math.max(2, CORES - 1) },
   };
   // Einstellungen (vom Dashboard geteilt, in chrome.storage.local)
-  const SET = { depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, maia: true, hideEngineRow: true };
+  const SET = { depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 1500, maia: true, hideEngineRow: true };
   const getPreset = () => (PRESETS[SET.preset] ? SET.preset : "balanced");
   async function loadSettings() {
     const r = await chrome.storage.local.get("settings");

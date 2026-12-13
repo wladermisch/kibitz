@@ -22,7 +22,7 @@
     timevsinsufficient: "Timeout vs. insufficient material", win: "Win", aborted: "Aborted",
   });
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
-  const DEFAULTS = { lang: "en", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", maia: true, hideEngineRow: true, quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
+  const DEFAULTS = { lang: "en", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", maia: true, hideEngineRow: true, quick: true, quickDepth: 8, decisive: 1500, username: "", historyMonths: 12 };
 
   // In the web app, links open the game inside the app instead of on chess.com
   // chess.com opens in a new tab; inside the web app the analysis opens in the same tab
@@ -681,8 +681,8 @@
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
       <div class="field switch"><div><b>${t("Fast first pass")}</b><div class="hint">${t("Every position is checked shallowly first. If it is already clearly decided, it is not analysed deeper – saves a lot of time.")}</div></div><input type="checkbox" id="quick" ${SET.quick ? "checked" : ""}></div>
       <div class="field" style="max-width:520px"><label class="t">${t("Counts as “decided” from")}</label>
-        <div class="range-row"><input type="range" id="decisive" min="300" max="1500" step="50" value="${SET.decisive}"><div class="range-val" id="decVal" style="font-size:16px">±${(SET.decisive / 100).toFixed(1)}</div></div>
-        <div class="hint">${t("Advantage in pawns: +1.0 is about one pawn ahead, a knight or bishop is worth about 3, a queen about 9. From this advantage on, a position counts as decided and is not analysed deeper. Lower = faster, but less accurate in narrowly winning positions.")}</div></div>
+        <div class="range-row"><input type="range" id="decisive" min="300" max="3000" step="50" value="${SET.decisive}"><div class="range-val" id="decVal" style="font-size:16px">±${(SET.decisive / 100).toFixed(1)}</div></div>
+        <div class="hint">${t("Pawn units of advantage. Lower = faster, but less accurate in narrowly winning positions.")}</div></div>
     </div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Data")}</h2>
       <p>${t("Stored: {hist} games in history · {games} deep analyses · {cache} cached positions. Everything stays local in your browser.", { hist: `<b>${Object.keys(HIST).length}</b>`, games: `<b>${Object.keys(GAMES).length}</b>`, cache: `<b>${CACHE_N}</b>` })}</p>
@@ -706,14 +706,14 @@
     SET.preset = cores <= 3 ? "eco" : "balanced";
     SET.depth = weak ? 12 : strong ? 16 : 14;
     SET.quick = true; SET.quickDepth = 8;
-    SET.decisive = weak ? 700 : 900;
+    SET.decisive = weak ? 1200 : strong ? 2000 : 1500;
     let note = "";
     if (SET.model === "full" && (cores < 6 || mem < 8)) { SET.model = "lite"; note = " " + t("Switched to Stockfish Lite, because Full is too heavy for this computer."); }
     await saveSet();
     toast(t("Settings adjusted"));
     render("settings");
     const info = $("#autoInfo");
-    if (info) info.innerHTML = `<b>${t("Detected {c} cores and about {m} GB memory.", { c: cores, m: navigator.deviceMemory ? (mem >= 8 ? "8+" : mem) : "?" })}</b> ${t("Set: {preset} preset, depth {d}, fast first pass on (decided from ±{x}).", { preset: PRESETS[SET.preset].name, d: SET.depth, x: (SET.decisive / 100).toFixed(1) })}${note}`;
+    if (info) info.innerHTML = `<b>${t("Detected {c} logical cores (threads), memory reported by the browser: at least {m} GB (browsers report 8 GB at most).", { c: cores, m: navigator.deviceMemory >= 8 ? "8+" : (navigator.deviceMemory || "?") })}</b> ${t("Set: {preset} preset, depth {d}, fast first pass on (decided from ±{x}).", { preset: PRESETS[SET.preset].name, d: SET.depth, x: (SET.decisive / 100).toFixed(1) })}${note}`;
   }
   function bindSettings() {
     const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
