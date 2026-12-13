@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.6.6
 - "Counts as decided from" is much higher by default (±15) and in the computer setup (±12 to ±20, slider up to ±30), so mate scores (M3, M2 …) and accuracy near the end of a game are no longer cut short by the fast first pass.
 - Computer setup now says honestly that browsers report at most 8 GB of memory and that the cores are logical threads.
 - New: "Set up for this computer" button (Settings > Performance) picks preset, depth and fast first pass from the reported cores and memory.
