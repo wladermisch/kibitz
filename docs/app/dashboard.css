@@ -188,3 +188,5 @@ nav a.active::after { animation: grow-x .25s ease-out; }
 .batch-panel .btn.danger { margin-top: 8px; }
 .updbar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; background: #232a5c; border-bottom: 1px solid var(--indigo, #7a88ff); font-size: 14px; }
 .updbar[hidden] { display: none; }
+.card.latest { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; border-color: #5865d8; background: linear-gradient(160deg, #232a5c, var(--panel) 70%); }
+.latest-main { display: flex; align-items: center; gap: 10px; font-size: 18px; margin: 4px 0; }

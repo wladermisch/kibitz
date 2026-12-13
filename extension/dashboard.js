@@ -249,7 +249,17 @@
     const W = { profile: { html: profileCard(), full: 1 }, rating: { html: ratingCards(), full: 1 }, ...statsBlock(), ...analysisBlock() };
     const order = widgetOrder();
     const body = order.filter((w) => w.on && W[w.id] && W[w.id].html).map((w) => `<section class="w${W[w.id].full ? " full" : ""}">${W[w.id].html}</section>`).join("");
-    return `${filterBar()}${customizer(order)}<div class="wgrid">${body || `<div class="card empty full"><p>${t("All sections are hidden. Use “Customise” to turn them back on.")}</p></div>`}</div>`;
+    return `${latestCard()}${filterBar()}${customizer(order)}<div class="wgrid">${body || `<div class="card empty full"><p>${t("All sections are hidden. Use “Customise” to turn them back on.")}</p></div>`}</div>`;
+  }
+  // The newest game with a one-click analysis button
+  function latestCard() {
+    const g = hist().slice().sort((a, b) => b.t - a.t)[0];
+    if (!g) return "";
+    const done = !!GAMES[g.id], res = { w: t("Win"), l: t("Loss"), d: t("Draw") }[g.res];
+    return `<div class="card latest"><div><small class="muted">${t("Your latest game")}</small>
+      <div class="latest-main"><span class="pill ${g.res}">${res}</span><b>${t("vs {opp}", { opp: esc(g.opp) })}</b> <span class="muted">(${g.oR || "?"})</span></div>
+      <div class="muted">${new Date(g.t * 1000).toLocaleString(KB_I18N.locale(), { dateStyle: "medium", timeStyle: "short" })} · ${MODES[g.tc] || g.tc} · ${g.c === "w" ? t("White") : t("Black")}</div></div>
+      <a class="btn primary" target="_blank" rel="noopener" href="${gameUrl(g.k, g.id)}">${done ? t("View analysis") : t("Analyse now")}</a></div>`;
   }
   function noAccount() {
     return `<div class="card empty"><div class="big">♟️</div><h2>${t("Connect your account")}</h2>

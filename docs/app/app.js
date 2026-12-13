@@ -90,7 +90,7 @@
   // Desktop browsers get the dashboard (dash.html, the extension's dashboard) instead of the phone layout
   const qv = new URLSearchParams(location.search).get("view");
   if (qv === "mobile" || qv === "desktop") { localStorage.setItem("kb-view", qv); history.replaceState(null, "", location.pathname + location.hash); }
-  const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) && matchMedia("(hover: hover) and (pointer: fine)").matches && innerWidth >= 900;
+  const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) && matchMedia("(hover: hover) and (pointer: fine)").matches;
   const wantDash = () => isDesktop() && localStorage.getItem("kb-view") !== "mobile";
   function route() {
     const h = location.hash;

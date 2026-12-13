@@ -21,12 +21,13 @@
   <nav aria-label="Main">
     <a href="#features" data-de="Funktionen">Features</a>
     <a href="#categories" data-de="Kategorien">Categories</a>
-    <a href="app/" data-de="App">App</a>
+    <a class="nav-app" href="app/" data-de="App">App</a>
     <a href="#install" data-de="Installation">Install</a>
     <a href="documentation/" data-de="Dokumentation">Docs</a>
   </nav>
   <div class="top-end">
     <div class="lang" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="de" aria-pressed="false">DE</button></div>
+    <a class="btn-app" href="app/" data-de="Web-App">Web app</a>
     <a class="gh" href="https://github.com/wladermisch/kibitz" rel="noopener">GitHub</a>
   </div>
 </header>
@@ -43,6 +44,7 @@
       <a class="btn" href="app/" data-de="Web-App öffnen">Open the web app</a>
       <a class="btn" href="documentation/#how" data-de="Wie es funktioniert">How it works</a>
     </div>
+    <p class="hero-count uc-box" hidden><b class="uc-n"></b> <span data-de="Spieler nutzen die Web-App schon (anonym gezählt)">players already use the web app (counted anonymously)</span></p>
     <p class="meaning"><b>kib·itz·er</b> <span data-de="Wer dir bei einer Partie über die Schulter schaut und kommentiert, ob du fragst oder nicht.">One who watches a game over your shoulder and comments, whether you asked or not.</span></p>
   </div>
 
@@ -194,7 +196,7 @@
 <footer class="foot">
   <div class="foot-brand"><img src="logo.svg" alt="" width="28" height="28"><b>Kibitz</b></div>
   <p data-de="Kibitz ist unter der GNU GPL v3 lizenziert, weil es Stockfish enthält. Nicht mit chess.com verbunden.">Kibitz is licensed under the GNU GPL v3 because it bundles Stockfish. Not affiliated with chess.com.</p>
-  <p class="foot-count" id="userCount" hidden><b id="ucN"></b> <span data-de="Nutzer der Web-App (anonym gezählt)">web app users (counted anonymously)</span></p>
+  <p class="foot-count uc-box" hidden><b class="uc-n"></b> <span data-de="Nutzer der Web-App (anonym gezählt)">web app users (counted anonymously)</span></p>
   <p class="foot-links"><a href="https://github.com/wladermisch/kibitz" rel="noopener">GitHub</a><a href="https://github.com/wladermisch/kibitz/issues/new/choose" rel="noopener" data-de="Problem melden">Report an issue</a><a href="https://github.com/wladermisch/kibitz/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener" data-de="Drittanbieter">Third-party notices</a><a href="documentation/" data-de="Dokumentation">Documentation</a><a href="https://ko-fi.com/wladermisch" rel="noopener">Ko-fi</a></p>
 </footer>
 

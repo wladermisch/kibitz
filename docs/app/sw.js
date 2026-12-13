@@ -1,5 +1,5 @@
 // Offline shell for the Kibitz web app. Bump VERSION when files change.
-const VERSION = "kibitz-app-v12";
+const VERSION = "kibitz-app-v13";
 const FILES = [
   "./", "index.html", "app.css", "app.js", "web-engine.js", "core.js", "i18n.js", "locales/de.js", "locales/app-de.js",
   "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm",
@@ -21,6 +21,9 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(caches.open(VERSION).then(async (c) => {
     const hit = await c.match(req, { ignoreSearch: true });
     const net = fetch(req).then((r) => { if (r.ok) c.put(req.mode === "navigate" ? new Request(url.origin + url.pathname) : req, r.clone()); return r; }).catch(() => null);
+    // pages and code: network first so a new version shows up right away; fonts, engine and icons: cache first
+    const fresh = req.mode === "navigate" || /\.(html|js|css)$/.test(url.pathname) || url.pathname.endsWith("/");
+    if (fresh) return (await net) || hit || new Response("Offline", { status: 503 });
     return hit || (await net) || new Response("Offline", { status: 503 });
   }));
 });
