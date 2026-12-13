@@ -1,0 +1,66 @@
+<p align="center"><img src="extension/icons/logo.svg" width="96" alt="Kibitz Logo"></p>
+
+<h1 align="center">Kibitz</h1>
+
+<p align="center">
+Partieanalyse für chess.com, die auf deinem eigenen Rechner läuft, plus Dashboard für dein Konto.<br>
+<a href="README.md">English version</a>
+</p>
+
+Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetzt sie den Button *Partieanalyse* auf chess.com durch einen eigenen, analysiert die Partie lokal mit Stockfish und zeigt das Ergebnis direkt auf der normalen chess.com-Seite: Bewertungssymbole auf dem Brett, Pfeil für den besten Zug, Verlauf, Genauigkeit und Zugkategorien. Ein eigenes Dashboard zeigt Statistiken zu deinem Konto.
+
+> **Nicht mit chess.com verbunden.** Kibitz ist ein unabhängiges Hobbyprojekt. „Chess.com“ ist eine Marke des jeweiligen Inhabers. Die Erweiterung nutzt nur die öffentliche chess.com-API und die Seiten, die du ohnehin geöffnet hast.
+
+## Funktionen
+
+- **Analyse auf der echten Partieseite.** Brett, Sounds und Animationen bleiben original. Kibitz ergänzt eine Karte in der Seitenleiste und ein kleines Overlay auf dem Brett.
+- **Lokale Engine.** Stockfish 19 Lite (WebAssembly) läuft in deinem Browser. Es wird nichts hochgeladen.
+- **Zugkategorien** nach dem Vorbild von chess.com: Brillant, Großartig, Theorie, Am besten, Exzellent, Gut, Ungenau, Fehler, Verpasst, Patzer, dazu die Genauigkeit je Spieler.
+- **Schnell auf Laptops.** Mehrere Single-Thread-Engines rechnen verschiedene Stellungen parallel. Drei Stufen (Sparsam, Ausgewogen, Maximal), ein flacher Vorab-Durchgang und ein Stellungs-Cache halten es zügig.
+- **Dashboard** (Klick auf das Symbol in der Leiste oder auf den Eintrag *Kibitz* in der chess.com-Seitenleiste):
+  - Übersicht deines Kontos: Wertungen, Ergebnisse, Aktivität, Eröffnungen, Wochentage, Spielende. Die Bereiche lassen sich ein-, ausblenden und umsortieren.
+  - Tab **Leistung**: deine Patzer, Fehler, verpassten und brillanten Züge als Brettbilder, Genauigkeit je Spielphase, Sprung direkt zum Zug in der Partie.
+  - Partientabelle, automatische Analyse der letzten Partien, Einstellungen (Engine, Tiefe, Stufen), Erklärungen.
+  - Schneller Wechsel zwischen mehreren chess.com-Konten.
+- **Fair Play von Anfang an.** Kibitz funktioniert nur bei beendeten Partien und zeigt nie Bewertungen oder Vorschläge während einer laufenden Partie.
+
+## Installation
+
+Es gibt noch keinen Store-Eintrag, die Erweiterung wird entpackt geladen.
+
+1. Repository herunterladen oder klonen.
+2. `chrome://extensions` (oder `edge://extensions`) öffnen und den **Entwicklermodus** einschalten.
+3. **Entpackte Erweiterung laden** wählen und den Ordner `extension` auswählen.
+4. chess.com öffnen und anmelden. Kibitz erkennt deinen Benutzernamen automatisch.
+
+Nach Änderungen an den Dateien auf der Erweiterungskarte auf „Neu laden“ klicken.
+
+## So funktioniert es
+
+1. Bei einer beendeten Partie holt Kibitz das PGN aus dem öffentlichen chess.com-Archiv.
+2. Ein Hintergrunddokument (Offscreen) betreibt mehrere Stockfish-Worker und bewertet jede Stellung mit zwei Varianten.
+3. Züge werden anhand der Änderung der Gewinnwahrscheinlichkeit eingeordnet. Die Genauigkeit nutzt eine an echten chess.com-Werten angepasste Formel.
+4. Das Ergebnis wird in die Seite gezeichnet und lokal für das Dashboard gespeichert.
+
+Grenzen:
+
+- Kategorien und Genauigkeit sind **Näherungen**. Im Vergleich mit echten chess.com-Analysen lag die mittlere Abweichung der Genauigkeit bei etwa 5 Punkten. Brillant und Großartig sind am unsichersten.
+- Nur beendete Partien lassen sich analysieren.
+- Die Oberfläche ist derzeit **nur auf Deutsch**.
+
+## Datenschutz
+
+- Einstellungen, Partiestatistiken, Analysen und ein Engine-Cache liegen in `chrome.storage.local` auf deinem Rechner.
+- Die Erweiterung spricht nur mit `chess.com` und `api.chess.com`.
+- Keine Analytik, keine Konten, kein eigener Server.
+- Dein Benutzername wird von der chess.com-Seite gelesen, auf der du angemeldet bist. Du kannst ihn auch in den Einstellungen eintragen.
+
+## Entwicklung
+
+Es gibt keinen Build-Schritt, der Code ist reines JavaScript. Die Ordnerstruktur steht in der [englischen README](README.md#development). Syntaxprüfung: `node --check extension/inpage.js` (für die anderen Dateien wiederholen). Zum Testen den Ordner entpackt laden und eine beendete Partie öffnen.
+
+Mithelfen: siehe [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Lizenz und Danksagung
+
+Kibitz steht unter der **GNU GPL v3**, weil Stockfish enthalten ist. Siehe [LICENSE](LICENSE) und [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

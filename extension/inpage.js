@@ -1,0 +1,528 @@
+// Kostenlose Game Review direkt in der chess.com-Seite.
+// Das native Brett (Animationen, Sound, Theme) bleibt unverändert; wir lesen nur die aktuelle
+// Position mit und legen Bewertungsleiste, Zug-Symbole, Pfeil und ein Panel in der Seitenleiste darüber.
+(() => {
+  const Chess = window.__Chess;
+  const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const CLS = {
+    brilliant: { name: "Brillant", sym: "!!", col: "#26c2a3" },
+    great: { name: "Großartig", sym: "!", col: "#749bbf" },
+    best: { name: "Am besten", sym: "★", col: "#81b64c" },
+    excellent: { name: "Exzellent", sym: "👍", col: "#81b64c" },
+    good: { name: "Gut", sym: "✓", col: "#95b776" },
+    book: { name: "Theorie", sym: "📖", col: "#a88865" },
+    inaccuracy: { name: "Ungenau", sym: "?!", col: "#f7c631" },
+    mistake: { name: "Fehler", sym: "?", col: "#ffa459" },
+    miss: { name: "Verpasst", sym: "✕", col: "#ff7769" },
+    blunder: { name: "Patzer", sym: "??", col: "#fa412d" },
+  };
+  const ORDER = ["brilliant", "great", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
+
+  const S = { active: false, moves: [], fens: [], headers: {}, pos: [], cls: [], acc: {}, cur: -1, token: 0, depth: 14, status: "" };
+  let ui = null; // { host, shadow, overlay, ... }
+  let engine = null;
+  let timer = null;
+
+  // ---------- Hilfen ----------
+  const bg = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
+  async function jget(url) {
+    const r = await bg({ type: "fetch-json", url });
+    if (!r || !r.ok) throw new Error((r && r.error) || "Netzwerkfehler");
+    return r.data;
+  }
+  const effCp = (l) => (l.mate !== undefined ? (l.mate > 0 ? 10000 - l.mate : -10000 - l.mate) : l.cp);
+  const wp = (cp) => 1 / (1 + Math.exp(-0.00368208 * cp));
+  const stm = (fen) => fen.split(" ")[1];
+  function wpStm(i) {
+    const p = S.pos[i];
+    if (p.terminal) return p.mate ? 0 : 0.5;
+    return wp(effCp(p.lines[0]));
+  }
+  const hasEval = (i) => S.pos[i] && (S.pos[i].terminal || S.pos[i].lines.length);
+  const wpWhite = (i) => (stm(S.fens[i]) === "w" ? wpStm(i) : 1 - wpStm(i));
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+  // ---------- Partie laden ----------
+  async function loadPgn(id, kind) {
+    let info = null;
+    for (const k of kind ? [kind] : ["live", "daily"]) {
+      try { info = await jget(`https://www.chess.com/callback/${k}/game/${id}`); break; } catch {}
+    }
+    if (!info) throw new Error("Partie nicht gefunden");
+    const h = (info.game && info.game.pgnHeaders) || {};
+    const names = [h.White, h.Black].filter(Boolean);
+    const [y, m] = String(h.Date || "").split(".");
+    const months = [];
+    if (y && m) {
+      for (const off of [0, -1, 1]) {
+        const t = new Date(Date.UTC(+y, +m - 1 + off, 1));
+        months.push([t.getUTCFullYear(), String(t.getUTCMonth() + 1).padStart(2, "0")]);
+      }
+    }
+    for (const name of names) for (const [yy, mm] of months) {
+      try {
+        const arc = await jget(`https://api.chess.com/pub/player/${name.toLowerCase()}/games/${yy}/${mm}`);
+        const g = (arc.games || []).find((x) => String(x.url).endsWith("/" + id));
+        if (g && g.pgn) return g.pgn;
+      } catch {}
+    }
+    throw new Error("PGN nicht im Archiv gefunden");
+  }
+
+  function prepare(pgn) {
+    const c = new Chess();
+    c.loadPgn(pgn);
+    S.headers = c.getHeaders();
+    S.moves = c.history({ verbose: true });
+    if (!S.moves.length) throw new Error("Keine Züge");
+    S.fens = [S.moves[0].before, ...S.moves.map((m) => m.after)];
+    S.pos = S.fens.map((fen) => {
+      const g = new Chess(fen);
+      return { fen, terminal: g.isGameOver(), mate: g.isCheckmate(), lines: [] };
+    });
+    S.cls = []; S.acc = {};
+  }
+
+  // ---------- Engine ----------
+  // Leistungsstufen: Anzahl paralleler Engines (jede analysiert andere Stellungen)
+  const CORES = navigator.hardwareConcurrency || 4;
+  const PRESETS = {
+    eco: { name: "Sparsam", workers: () => 2 },
+    balanced: { name: "Ausgewogen", workers: () => Math.max(2, Math.ceil(CORES / 2)) },
+    max: { name: "Maximal", workers: () => Math.max(2, CORES - 1) },
+  };
+  // Einstellungen (vom Dashboard geteilt, in chrome.storage.local)
+  const SET = { depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900 };
+  const getPreset = () => (PRESETS[SET.preset] ? SET.preset : "balanced");
+  async function loadSettings() {
+    const r = await chrome.storage.local.get("settings");
+    Object.assign(SET, r.settings || {});
+    S.depth = SET.depth;
+  }
+  const saveSettings = () => chrome.storage.local.set({ settings: SET });
+
+  async function openEngine() {
+    await bg({ type: "ensure-offscreen" });
+    const port = chrome.runtime.connect({ name: "engine" });
+    const pending = new Map();
+    let n = 0;
+    port.onMessage.addListener((m) => { const r = pending.get(m.id); if (r) { pending.delete(m.id); r(m.lines); } });
+    port.postMessage({ t: "config", workers: PRESETS[getPreset()].workers(), model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive });
+    return {
+      analyse: (fen, depth) => new Promise((res) => { const id = ++n; pending.set(id, res); port.postMessage({ t: "analyse", id, fen, depth }); }),
+      close: () => { try { port.disconnect(); } catch {} },
+    };
+  }
+
+  // Positions-Cache (über Partien hinweg; Eröffnungsstellungen wiederholen sich)
+  const CACHE_KEY = "fgr-poscache";
+  const fenKey = (fen) => fen.split(" ").slice(0, 4).join(" ");
+  const loadCache = async () => (await chrome.storage.local.get(CACHE_KEY))[CACHE_KEY] || {};
+  function saveCache(c) {
+    const keys = Object.keys(c);
+    if (keys.length > 4000) keys.slice(0, keys.length - 4000).forEach((k) => delete c[k]);
+    chrome.storage.local.set({ [CACHE_KEY]: c });
+  }
+
+  async function runAnalysis() {
+    const token = ++S.token;
+    if (engine) engine.close();
+    engine = null;
+    S.cls = []; S.acc = {};
+    S.pos.forEach((p) => (p.lines = []));
+    const cache = await loadCache();
+    const todo = [];
+    S.pos.forEach((p, i) => {
+      if (p.terminal) return;
+      const hit = cache[fenKey(p.fen)];
+      if (hit && hit.d >= S.depth) p.lines = hit.l;
+      else todo.push(i);
+    });
+    const total = S.pos.length;
+    let done = total - todo.length;
+    S.status = todo.length ? "Starte Engine …" : ""; S.progress = done / total; render();
+    if (todo.length) {
+      engine = await openEngine();
+      if (token !== S.token) return;
+      await Promise.all(todo.map(async (i) => {
+        const p = S.pos[i];
+        // Erzwungene Züge brauchen nur eine flache Suche
+        const forced = new Chess(p.fen).moves().length === 1;
+        const lines = await engine.analyse(p.fen, forced ? 6 : S.depth);
+        if (token !== S.token) return;
+        p.lines = lines;
+        cache[fenKey(p.fen)] = { d: forced ? 6 : S.depth, l: lines };
+        done++;
+        S.status = `Analysiere … ${done} / ${total}`; S.progress = done / total;
+        render();
+      }));
+      if (token !== S.token) return;
+      saveCache(cache);
+    }
+    if (token !== S.token) return;
+    if (engine) engine.close();
+    engine = null;
+    classifyAll();
+    S.status = ""; S.progress = 1;
+    render();
+    saveGame();
+  }
+
+  function counts() {
+    const cnt = { w: {}, b: {} };
+    S.moves.forEach((m, i) => (cnt[m.color][S.cls[i]] = (cnt[m.color][S.cls[i]] || 0) + 1));
+    return cnt;
+  }
+  // Abgeschlossene Analyse fürs Dashboard merken
+  async function saveGame() {
+    if (!S.gameId) return;
+    const H = S.headers;
+    const rec = {
+      id: S.gameId, kind: S.gameKind || "live", white: H.White, black: H.Black, result: H.Result, date: H.Date,
+      tc: H.TimeControl, event: H.Event, eco: H.ECO, ecoUrl: H.ECOUrl, whiteElo: H.WhiteElo, blackElo: H.BlackElo,
+      termination: H.Termination, plies: S.moves.length, acc: S.acc, cnt: counts(), depth: S.depth, preset: getPreset(),
+      model: SET.model, ts: Date.now(), graph: S.pos.map((_, i) => Math.round(wpWhite(i) * 100)),
+      moments: FGRCore.moments(S.moves, S.pos, S.cls), phase: FGRCore.phases(S.moves, S.fens),
+    };
+    const { games = {} } = await chrome.storage.local.get("games");
+    games[rec.id] = rec;
+    chrome.storage.local.set({ games });
+  }
+
+  // ---------- Bewertung ----------
+  function classifyAll() {
+    const r = window.FGRCore.classify(S.moves, S.pos);
+    S.cls = r.cls; S.acc = r.acc;
+  }
+
+  // ---------- Native Seite lesen/steuern ----------
+  const boardEl = () => document.querySelector("wc-chess-board");
+  const moveNodes = () => [...document.querySelectorAll(".node.main-line-ply")];
+  const OFF = -5;
+  function readPly() {
+    const m = /[?&]move=(\d+)/.exec(location.search);
+    if (m) return Math.min(+m[1], S.moves.length);
+    const nodes = moveNodes();
+    const i = nodes.findIndex((n) => n.querySelector(".selected") || n.classList.contains("selected"));
+    if (i < 0 && nodes.length && document.querySelector(".node .selected, .node.selected")) return OFF; // eigene Variation
+    return Math.min(i >= 0 ? i + 1 : S.moves.length, S.moves.length);
+  }
+  const isFlipped = () => {
+    const t = document.querySelector("wc-chess-board .coordinates text");
+    return !!t && t.textContent.trim() === "1";
+  };
+  const nativeBtn = (label) => document.querySelector(`#board-layout-sidebar button[aria-label="${label}"]`);
+  // Zum Anfang: nativer Knopf (egal welche Beschriftung), sonst ersten Zug anklicken + Pfeil links
+  function goStart() {
+    const btns = [...document.querySelectorAll("button[aria-label]")].filter((b) => !b.closest("#fgr-host"));
+    const first = btns.find((b) => /first|erst|anfang|start/i.test(b.getAttribute("aria-label")));
+    if (first) { first.click(); if (readPly() === 0) return; }
+    const n = moveNodes()[0];
+    if (n) {
+      (n.querySelector(".node-highlight-content") || n).click();
+      const prev = btns.find((b) => /prev|zur(ü|u)ck|vorher/i.test(b.getAttribute("aria-label")));
+      if (prev) prev.click();
+      else document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", keyCode: 37, bubbles: true }));
+    }
+  }
+  function jump(ply) {
+    ply = Math.max(0, Math.min(S.moves.length, ply));
+    const cur = readPly();
+    if (ply === cur) return;
+    const nodes = moveNodes();
+    if (ply === 0) { goStart(); return; }
+    const n = nodes[ply - 1];
+    if (n) (n.querySelector(".node-highlight-content") || n).click();
+  }
+  const flipBtn = () => nativeBtn("Flip Board");
+
+  // ---------- UI: Karte in der nativen Seitenleiste (Zugliste & Navigation bleiben original) ----------
+  const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#6c7bff"/><path d="M22 49V25h17" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 15.5 49 25 37 34.5z" fill="#fff"/><circle cx="22" cy="49" r="4.2" fill="#fff"/></svg>`;
+  const PANEL_CSS = `
+  :host { all: initial; display:block; flex:none; color:rgba(255,255,255,.9); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  .wrap { background:#262421; border-top:1px solid #3a3835; padding:10px 14px 12px; font-size:14px; display:flex; flex-direction:column; gap:10px; }
+  .head { display:flex; align-items:center; gap:8px; } .head b { font-size:15px; flex:1; display:flex; gap:8px; align-items:center; }
+  .ib { background:none; border:0; color:#9a9895; font-size:16px; cursor:pointer; width:28px; height:28px; border-radius:6px; } .ib:hover { color:#fff; background:#3a3835; }
+  .tip { position:relative; display:inline-block; } .tip .tt { display:none; position:absolute; right:0; top:calc(100% + 8px); width:230px; background:#fff; color:#262421; font-size:12px; line-height:1.35; padding:8px 10px; border-radius:8px; z-index:5; box-shadow:0 6px 18px rgba(0,0,0,.4); }
+  .tip:hover .tt, .tip:focus-within .tt { display:block; }
+  .tog { background:#3c3a37; color:#fff; border:0; border-radius:7px; padding:5px 10px; font-size:12px; font-weight:600; cursor:pointer; } .tog.on { background:#5865d8; }
+  .coach { display:flex; align-items:center; gap:10px; }
+  .avatar { width:44px; height:44px; border-radius:50%; background:#3a3835; display:grid; place-items:center; font-size:24px; flex:none; border:2px solid #4a4743; }
+  .bubble { position:relative; flex:1; background:#fff; color:#262421; border-radius:10px; padding:8px 12px; min-height:40px; font-size:14px; line-height:1.3; }
+  .bubble::before { content:""; position:absolute; left:-7px; top:14px; border:7px solid transparent; border-right-color:#fff; border-left:0; }
+  .bubble .row { display:flex; align-items:center; gap:8px; } .bubble .row b { flex:1; } .bubble .sub { color:#6b6a68; font-size:12px; margin-top:3px; }
+  .pill { background:#262421; color:#fff; padding:2px 8px; border-radius:6px; font-weight:700; font-size:13px; } .pill.pos { background:#fff; color:#262421; border:1px solid #bbb; }
+  .dot { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; font-size:10px; line-height:1; font-weight:800; color:#fff; flex:none; }
+  .prog { height:6px; background:#3c3a37; border-radius:4px; overflow:hidden; } .prog div { height:100%; background:#6c7bff; transition:width .2s; }
+  .sub2 { color:#9a9895; font-size:12px; margin-top:3px; } .err { color:#fa412d; }
+  .sum { display:grid; grid-template-columns: 1fr auto; gap:10px 14px; align-items:center; }
+  .acc { display:flex; gap:8px; } .acc div { text-align:center; min-width:74px; padding:4px 8px; border-radius:7px; } .acc small { display:block; font-size:10px; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:84px; }
+  .acc b { font-size:18px; } .acc .w { background:#fff; color:#262421; } .acc .b { background:#403d39; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px 10px; font-size:12px; color:#c8c6c3; } .chip { display:inline-flex; align-items:center; gap:5px; } .chip .dot { width:16px; height:16px; font-size:8px; }
+  svg.graph { width:100%; height:44px; display:block; cursor:pointer; border-radius:6px; background:#403d39; }
+  details { color:#9a9895; font-size:12px; } summary { cursor:pointer; }
+  .set { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:6px 0 0; }
+  .set select { background:#3c3a37; color:#fff; border:0; border-radius:6px; padding:4px; } .set button { background:#3c3a37; color:#fff; border:0; border-radius:6px; padding:5px 10px; cursor:pointer; }`;
+
+  function mount() {
+    const sidebar = document.querySelector("#board-layout-sidebar");
+    const chessboard = document.querySelector("#board-layout-chessboard");
+    if (!sidebar || !chessboard) return false;
+    const host = document.createElement("div");
+    host.id = "fgr-host";
+    const content = sidebar.querySelector(".sidebar-content");
+    const anchor = content && content.querySelector(".game-review-emphasis-component, .game-buttons-container-component");
+    if (anchor) anchor.parentElement.insertBefore(host, anchor);
+    else (content || sidebar).appendChild(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<style>${PANEL_CSS}</style><div class="wrap" id="body"></div>`;
+    const $ = (s) => shadow.querySelector(s);
+
+    const overlay = document.createElement("div");
+    overlay.id = "fgr-overlay";
+    overlay.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3;";
+    overlay.innerHTML = `<div class="fgr-eval"><div class="fgr-eval-black"></div><span class="fgr-eval-t"></span></div>
+      <svg class="fgr-arrows" viewBox="0 0 8 8"></svg><div class="fgr-badge"></div>`;
+    chessboard.appendChild(overlay);
+    ui = { host, shadow, overlay, sidebar, $, chessboard };
+    return true;
+  }
+
+  function unmount() {
+    if (!ui) return;
+    ui.host.remove(); ui.overlay.remove();
+    document.querySelectorAll(".fgr-mini").forEach((e) => e.remove());
+    ui = null;
+  }
+
+  // ---------- Rendering ----------
+  const fmtEval = (i) => {
+    const p = S.pos[i];
+    if (!hasEval(i)) return "";
+    if (p.terminal) return p.mate ? (stm(p.fen) === "w" ? "0-1" : "1-0") : "½";
+    const l = p.lines[0], s = stm(p.fen) === "w" ? 1 : -1;
+    if (l.mate !== undefined) return (s * l.mate > 0 ? "+" : "-") + "M" + Math.abs(l.mate);
+    const v = (s * l.cp) / 100;
+    return (v > 0 ? "+" : "") + v.toFixed(1);
+  };
+  function sanOf(fen, uci) {
+    try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch { return uci; }
+  }
+  const PHRASE = { brilliant: "ist brillant", great: "ist großartig", best: "ist am besten", excellent: "ist exzellent", good: "ist gut", book: "ist ein Theoriezug", inaccuracy: "ist ungenau", mistake: "ist ein Fehler", miss: "verpasst eine Chance", blunder: "ist ein Patzer" };
+  const dotHtml = (c) => (c ? `<span class="dot" style="background:${CLS[c].col}">${CLS[c].sym}</span>` : "");
+  const accFmt = (v) => (v == null ? "–" : v.toFixed(1));
+
+  function render() {
+    if (!ui) return;
+    renderBody();
+    renderMini();
+    S.shown = -2; // Overlay neu zeichnen
+    syncOverlay();
+  }
+
+  function graphSvg() {
+    const n = S.pos.length;
+    const X = (i) => (i / Math.max(1, n - 1)) * 400;
+    const pts = [];
+    for (let i = 0; i < n; i++) if (hasEval(i)) pts.push([X(i), 44 - wpWhite(i) * 44]);
+    const cur = Math.max(0, S.cur);
+    const dots = S.cls.map((c, i) => (["brilliant", "great", "mistake", "miss", "blunder"].includes(c) && hasEval(i + 1) ? `<circle cx="${X(i + 1)}" cy="${44 - wpWhite(i + 1) * 44}" r="2.4" fill="${CLS[c].col}"/>` : "")).join("");
+    return `<svg class="graph" id="graph" viewBox="0 0 400 44" preserveAspectRatio="none"><rect width="400" height="44" fill="#403d39"/>` +
+      (pts.length ? `<polygon points="0,44 ${pts.map((p) => p.join(",")).join(" ")} ${pts[pts.length - 1][0]},44" fill="#fff"/>` : "") +
+      `<line x1="0" x2="400" y1="22" y2="22" stroke="#888" stroke-width=".5"/>${dots}<line x1="${X(cur)}" x2="${X(cur)}" y1="0" y2="44" stroke="#6c7bff" stroke-width="1.5"/></svg>`;
+  }
+
+  function bubbleHtml() {
+    const H = S.headers, done = S.cls.length > 0, ply = S.cur, i = ply - 1, m = S.moves[i];
+    if (S.error) return `<span class="err">${esc(S.error)}</span>`;
+    if (!done) return "Ich analysiere die Partie …";
+    if (ply === OFF) return "Eigene Variation – dafür gibt es keine Bewertung.";
+    if (ply <= 0 || !m) return `Analyse fertig. ${esc(H.White || "Weiß")}: <b>${accFmt(S.acc.w)}</b> · ${esc(H.Black || "Schwarz")}: <b>${accFmt(S.acc.b)}</b> Genauigkeit.`;
+    const c = S.cls[i], info = c ? CLS[c] : null, ev = fmtEval(ply), pos = !ev.startsWith("-");
+    const played = m.from + m.to + (m.promotion || "");
+    const best = S.pos[i] && S.pos[i].lines[0];
+    let sub = "";
+    if (c && best && !["best", "brilliant", "great", "book"].includes(c) && best.uci !== played) sub = `Besser war <b>${esc(sanOf(S.fens[i], best.uci))}</b>`;
+    return `<div class="row">${info ? dotHtml(c) : ""}<b>${esc(m.san)}${info ? " " + PHRASE[c] : ""}</b>${ev ? `<span class="pill ${pos ? "pos" : ""}">${esc(ev.replace("+", ""))}</span>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}`;
+  }
+
+  function summaryHtml() {
+    if (!S.cls.length) return "";
+    const H = S.headers, cnt = FGRCore.counts(S.moves, S.cls);
+    const chips = ["brilliant", "great", "best", "excellent", "mistake", "miss", "blunder"].filter((k) => cnt.w[k] || cnt.b[k])
+      .map((k) => `<span class="chip" title="${CLS[k].name}: ${cnt.w[k] || 0} / ${cnt.b[k] || 0}">${dotHtml(k)}${cnt.w[k] || 0} · ${cnt.b[k] || 0}</span>`).join("");
+    return `<div class="sum"><div class="chips">${chips || "Keine Auffälligkeiten"}</div>
+      <div class="acc"><div class="w"><small>${esc(H.White || "Weiß")}</small><b>${accFmt(S.acc.w)}</b></div><div class="b"><small>${esc(H.Black || "Schwarz")}</small><b>${accFmt(S.acc.b)}</b></div></div></div>${graphSvg()}`;
+  }
+
+  function renderBody() {
+    const body = ui.$("#body");
+    const prog = S.error || !S.status ? "" : `<div><div class="prog"><div style="width:${((S.progress || 0) * 100).toFixed(1)}%"></div></div><div class="sub2">${esc(S.status)}</div></div>`;
+    body.innerHTML = `<div class="head"><b>${LOGO_SVG}Kibitz</b><span class="tip"><button class="tog ${S.showBest !== false ? "on" : ""}" id="bestBtn" aria-label="Besten Zug als Pfeil zeigen">★ Bester Zug</button><span class="tt">Zeigt als grünen Pfeil auf dem Brett, was die Engine in dieser Stellung gespielt hätte – nur wenn dein Zug davon abweicht.</span></span><button class="ib" id="dash" title="Dashboard öffnen">⚙</button><button class="ib" id="close" title="Kibitz ausblenden">×</button></div>
+      <div class="coach"><div class="avatar">♞</div><div class="bubble">${bubbleHtml()}</div></div>${prog}${summaryHtml()}
+      <details><summary>Analyse-Einstellungen</summary><div class="set"><span>Engine: <b style="color:#fff">${SET.model === "lite" ? "Stockfish 19 Lite" : esc(SET.model)}</b> (lokal)</span><label>Tiefe <select id="depth">${[8, 10, 12, 14, 16, 18, 20, 22, 24].map((d) => `<option value="${d}">${d}</option>`).join("")}</select></label><label>Leistung <select id="preset"><option value="eco">Sparsam</option><option value="balanced">Ausgewogen</option><option value="max">Maximal</option></select></label><button id="rerun">Neu analysieren</button></div></details>`;
+    const $ = ui.$;
+    $("#depth").value = String(S.depth);
+    $("#preset").value = getPreset();
+    $("#preset").onchange = () => { SET.preset = $("#preset").value; saveSettings(); };
+    $("#dash").onclick = () => bg({ type: "open-dashboard" });
+    $("#close").onclick = stop;
+    $("#rerun").onclick = () => { S.depth = SET.depth = +$("#depth").value; saveSettings(); runAnalysis(); };
+    $("#bestBtn").onclick = () => { S.showBest = S.showBest === false; S._okey = ""; renderBody(); syncOverlay(); };
+    const g = $("#graph");
+    if (g) g.onclick = (e) => {
+      const r = g.getBoundingClientRect();
+      jump(Math.round(((e.clientX - r.left) / r.width) * S.moves.length));
+    };
+  }
+
+  // Zugsymbole in der nativen Zugliste
+  const LIST_CLS = ["brilliant", "great", "book", "mistake", "miss", "blunder"];
+  function renderMini() {
+    if (!S.cls.length) return;
+    moveNodes().forEach((n, i) => {
+      const c = LIST_CLS.includes(S.cls[i]) ? S.cls[i] : null;
+      let b = n.querySelector(".fgr-mini");
+      if (!c) { if (b) b.remove(); return; }
+      if (!b) { b = document.createElement("span"); b.className = "fgr-mini"; n.prepend(b); }
+      b.style.background = CLS[c].col;
+      b.textContent = CLS[c].sym;
+    });
+  }
+
+  // ---------- Overlay (Eval-Leiste, Symbol, Pfeil) ----------
+  function sqCenter(sq, br, flipped) {
+    const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
+    return [((flipped ? 7 - f : f) + 0.5), ((flipped ? r : 7 - r) + 0.5)];
+  }
+
+  function syncOverlay() {
+    if (!ui) return;
+    const board = boardEl();
+    if (!board) return;
+    const br = board.getBoundingClientRect(), cr = ui.chessboard.getBoundingClientRect();
+    if (!br.width) return;
+    const flipped = isFlipped();
+    ui.overlay.style.display = S.cur === OFF ? "none" : "";
+    if (S.cur === OFF) return;
+    const key = [S.cur, flipped, Math.round(br.left - cr.left), Math.round(br.top - cr.top), Math.round(br.width), S.shown === -2].join();
+    if (key === S._okey && S.shown !== -2) return;
+    S._okey = key; S.shown = S.cur;
+    const o = ui.overlay;
+    const ox = br.left - cr.left, oy = br.top - cr.top;
+    o.style.left = ox + "px"; o.style.top = oy + "px"; o.style.width = br.width + "px"; o.style.height = br.height + "px";
+
+    // Eval-Leiste links neben dem Brett
+    const ply = Math.max(0, S.cur);
+    const nativeBar = [...document.querySelectorAll('[class*="evaluation-bar"], wc-evaluation-bar')].some((e) => !ui.overlay.contains(e) && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 100);
+    o.querySelector(".fgr-eval").style.display = nativeBar ? "none" : "";
+    const ev = o.querySelector(".fgr-eval"), blk = o.querySelector(".fgr-eval-black"), t = o.querySelector(".fgr-eval-t");
+    ev.style.height = br.height + "px";
+    const w = hasEval(ply) ? wpWhite(ply) : 0.5;
+    blk.style.height = (1 - w) * 100 + "%";
+    blk.style[flipped ? "bottom" : "top"] = "0"; blk.style[flipped ? "top" : "bottom"] = "auto";
+    const txt = fmtEval(ply);
+    t.textContent = txt.replace("+", "");
+    const whiteAhead = w >= 0.5;
+    const atBottom = whiteAhead !== flipped;
+    t.style.top = atBottom ? "auto" : "3px"; t.style.bottom = atBottom ? "3px" : "auto";
+    t.style.color = whiteAhead ? "#403d39" : "#fff";
+
+    // Symbol auf dem Zielfeld des letzten Zugs
+    const badge = o.querySelector(".fgr-badge");
+    const c = ply > 0 && S.cls[ply - 1];
+    if (c) {
+      const [cx, cy] = sqCenter(S.moves[ply - 1].to, br, flipped);
+      const sz = br.width / 8;
+      const d = sz * 0.34;
+      badge.style.cssText = `display:flex;left:${(cx + 0.5) * sz - d * 0.72}px;top:${(cy - 0.5) * sz - d * 0.28}px;width:${d}px;height:${d}px;background:${CLS[c].col};font-size:${d * 0.5}px`;
+      badge.textContent = CLS[c].sym;
+    } else badge.style.display = "none";
+
+    // Pfeil für den besseren Zug
+    const svg = o.querySelector(".fgr-arrows");
+    svg.innerHTML = "";
+    const p = S.pos[ply];
+    if (S.showBest !== false && p && p.lines.length && ply < S.moves.length && S.cls.length) {
+      const u = p.lines[0].uci, m = S.moves[ply];
+      if (u !== m.from + m.to + (m.promotion || "")) {
+        const [x1, y1] = sqCenter(u.slice(0, 2), br, flipped), [x2, y2] = sqCenter(u.slice(2, 4), br, flipped);
+        const a = Math.atan2(y2 - y1, x2 - x1), hl = 0.4;
+        const ex = x2 - Math.cos(a) * hl * 0.8, ey = y2 - Math.sin(a) * hl * 0.8;
+        svg.innerHTML = `<g opacity=".8" fill="#81b64c" stroke="#81b64c"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke-width=".17" stroke-linecap="round"/><polygon stroke="none" points="${x2},${y2} ${x2 - Math.cos(a - 0.45) * hl},${y2 - Math.sin(a - 0.45) * hl} ${x2 - Math.cos(a + 0.45) * hl},${y2 - Math.sin(a + 0.45) * hl}"/></g>`;
+      }
+    }
+  }
+
+  function tick() {
+    if (!S.active) return;
+    if (!ui || !ui.host.isConnected) { unmount(); if (!mount()) return; render(); }
+    if (!S.moves.length) return; // Partie noch nicht geladen
+    const ply = readPly();
+    if (ply !== S.cur) {
+      S.cur = ply;
+      renderBody();
+    }
+    renderMini();
+    syncOverlay();
+  }
+
+  function stop() {
+    S.active = false; S.token++;
+    clearInterval(timer); timer = null;
+    if (engine) engine.close(); engine = null;
+    unmount();
+  }
+
+  function closeGameOverModal() {
+    let n = 0;
+    const iv = setInterval(() => {
+      const m = document.querySelector(".board-modal-container-container, .board-modal-component");
+      const x = m && m.querySelector('button[aria-label="Close"], button[aria-label="Schließen"]');
+      if (x) { x.click(); clearInterval(iv); } else if (++n > 16) clearInterval(iv);
+    }, 250);
+  }
+  async function start(id, kind, move, redirected) {
+    if (S.active && S.gameId === id) {
+      // Nochmal geklickt: zum Anfang springen und die Karte zeigen
+      goStart();
+      if (ui) {
+        ui.host.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        const w = ui.$(".wrap");
+        w.animate([{ boxShadow: "inset 0 0 0 0 #6c7bff" }, { boxShadow: "inset 0 0 0 3px #6c7bff" }, { boxShadow: "inset 0 0 0 0 #6c7bff" }], { duration: 900, iterations: 2 });
+      }
+      return;
+    }
+    if (S.active) stop();
+    await loadSettings();
+    S.active = true; S.gameId = id; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = "Lade Partie …";
+    S.headers = {}; S.moves = []; S.fens = []; S.pos = []; S.cls = []; S.acc = {};
+    if (!mount()) {
+      // Keine Brett-Ansicht (z.B. Profil/Partieliste): zur Partieseite wechseln und dort automatisch starten
+      S.active = false;
+      sessionStorage.setItem("fgr-auto", JSON.stringify({ id, kind, t: Date.now(), move: move || 0 }));
+      location.href = `https://www.chess.com/game/${kind || "live"}/${id}`;
+      return;
+    }
+    render();
+    if (redirected) closeGameOverModal();
+    timer = setInterval(tick, 120);
+    try {
+      const pgn = await loadPgn(id, kind);
+      // Sicherheitsnetz: nur beendete Partien analysieren (nie während einer laufenden Partie)
+      if (/\[Result "\*"\]/.test(pgn)) throw new Error("Die Partie läuft noch – Analyse erst nach Spielende.");
+      prepare(pgn);
+      S.cur = -1;
+      S.showBest = true;
+      const target = +move || 0;
+      setTimeout(() => (target > 0 ? jump(Math.min(target, S.moves.length)) : goStart()), 300);
+      await runAnalysis();
+    } catch (e) {
+      S.error = "Fehler: " + e.message; S.status = S.error;
+      if (ui) render();
+    }
+  }
+
+  window.__FGR = { start, stop };
+})();

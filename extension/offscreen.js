@@ -1,0 +1,95 @@
+// Hostet einen Pool von Stockfish-Workern. Jeder Worker analysiert andere Stellungen
+// (Stellungen einer Partie sind unabhängig -> nahezu linearer Speedup, kein SharedArrayBuffer nötig).
+const MODELS = { lite: "lib/stockfish-19-lite-single.js" };
+
+class Engine {
+  constructor(opts) {
+    this.o = opts;
+    this.w = new Worker(MODELS[opts.model] || MODELS.lite);
+    this.listeners = new Set();
+    this.w.onmessage = (e) => this.listeners.forEach((l) => l(String(e.data)));
+    this.ready = this.init();
+  }
+  send(c) { this.w.postMessage(c); }
+  waitFor(prefix) {
+    return new Promise((res) => {
+      const l = (line) => { if (line.startsWith(prefix)) { this.listeners.delete(l); res(line); } };
+      this.listeners.add(l);
+    });
+  }
+  async init() {
+    this.send("uci"); await this.waitFor("uciok");
+    this.send("setoption name MultiPV value 2");
+    this.send("setoption name Hash value 16");
+    this.send("isready"); await this.waitFor("readyok");
+  }
+  search(fen, depth) {
+    return new Promise((res) => {
+      const lines = [];
+      const l = (line) => {
+        if (line.startsWith("info") && line.includes(" pv ") && line.includes(" score ")) {
+          const mpv = +(/multipv (\d+)/.exec(line) || [0, 1])[1];
+          const d = +(/depth (\d+)/.exec(line) || [0, 0])[1];
+          const sc = /score (cp|mate) (-?\d+)/.exec(line);
+          if (!sc) return;
+          const pv = line.split(" pv ")[1].trim().split(" ").slice(0, 4);
+          const o = { depth: d, pv, uci: pv[0] };
+          if (sc[1] === "cp") o.cp = +sc[2]; else o.mate = +sc[2];
+          if (!lines[mpv - 1] || d >= lines[mpv - 1].depth) lines[mpv - 1] = o;
+        } else if (line.startsWith("bestmove")) {
+          this.listeners.delete(l);
+          res(lines.filter(Boolean));
+        }
+      };
+      this.listeners.add(l);
+      this.send("position fen " + fen);
+      this.send("go depth " + depth);
+    });
+  }
+  async analyse(fen, depth) {
+    await this.ready;
+    const { quick, quickDepth, decisive } = this.o;
+    if (quick && depth > quickDepth + 2) {
+      const q = await this.search(fen, quickDepth);
+      const top = q[0];
+      const sure = top && (top.mate !== undefined || Math.abs(top.cp) >= decisive);
+      if (!top || sure) return q; // keine Züge bzw. entschieden: Vorab-Ergebnis reicht
+    }
+    return this.search(fen, depth);
+  }
+  stop() { this.w.terminate(); }
+}
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "engine") return;
+  let pool = [];
+  let opts = { model: "lite", quick: true, quickDepth: 8, decisive: 900 };
+  const queue = [];
+
+  const pump = () => {
+    pool.forEach((eng) => {
+      if (eng.busy || !queue.length) return;
+      const job = queue.shift();
+      eng.busy = true;
+      eng.analyse(job.fen, job.depth).then((lines) => {
+        eng.busy = false;
+        try { port.postMessage({ id: job.id, lines }); } catch {}
+        pump();
+      });
+    });
+  };
+
+  port.onMessage.addListener((m) => {
+    if (m.t === "config") {
+      const n = Math.max(1, Math.min(m.workers | 0 || 1, 16));
+      pool.forEach((e) => e.stop());
+      opts = { model: m.model || "lite", quick: m.quick !== false, quickDepth: m.quickDepth || 8, decisive: m.decisive || 900 };
+      pool = Array.from({ length: n }, () => new Engine(opts));
+    } else if (m.t === "analyse") {
+      if (!pool.length) pool = [new Engine(opts)];
+      queue.push(m);
+      pump();
+    }
+  });
+  port.onDisconnect.addListener(() => { pool.forEach((e) => e.stop()); pool = []; queue.length = 0; });
+});

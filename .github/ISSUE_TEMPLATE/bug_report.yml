@@ -1,0 +1,50 @@
+name: Bug report
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you did, what you expected, and what you saw. Screenshots help.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - Analysis card on the game page
+        - Board overlay (badge, arrow, evaluation bar)
+        - Dashboard overview
+        - Dashboard performance tab
+        - Settings or account switcher
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game ID or link
+      description: Only if the problem is specific to one game.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131 / Edge 131
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Kibitz version
+      description: Shown on the extension card in chrome://extensions
+      placeholder: 0.4.2
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors
+      description: Open the developer tools (F12), Console tab, and paste any red errors from the chess.com tab. Remove anything private.
+      render: text

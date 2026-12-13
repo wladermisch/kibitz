@@ -1,0 +1,180 @@
+// Ersetzt den "Game Review"/"Spielanalyse"-Button durch einen eigenen,
+// der die lokale Analyse (Kibitz) öffnet.
+(() => {
+  const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="20" height="20" class="kb-logo" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#6c7bff"/><path d="M22 49V25h17" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 15.5 49 25 37 34.5z" fill="#fff"/><circle cx="22" cy="49" r="4.2" fill="#fff"/></svg>`;
+  const TEXT_RE = /game review|review game|spielanalyse|partie analysieren|partieanalyse|analyse(r)? (la )?partie|revisión|revisar partida|analizza|review/i;
+  const SELECTORS = [
+    'a[href*="/analysis/game/"]',
+    '[data-cy*="game-review"]',
+    'button[class*="game-review"]',
+    'a[class*="game-review"]',
+    '[class*="game-over"] button',
+    '[class*="game-over"] a',
+    '[class*="game-review"] button',
+    '[class*="game-review"] a',
+    '.board-modal-component a, .board-modal-component button',
+    '.board-modal-container-container a, .board-modal-container-container button',
+  ];
+
+  function parseGame(str) {
+    let m = /(live|daily)\/(?:game\/)?(\d{5,})/.exec(str);
+    if (m) return { kind: m[1], id: m[2] };
+    m = /game\/(\d{5,})/.exec(str);
+    if (m) return { kind: "", id: m[1] };
+    m = /[#&?]g=(\d{5,})/.exec(str);
+    if (m) return { kind: "live", id: m[1] };
+    return null;
+  }
+
+  function currentGame(el) {
+    const href = el && el.getAttribute && el.getAttribute("href");
+    return (href && parseGame(href)) || parseGame(location.pathname + location.search + location.hash);
+  }
+
+  function open(el) {
+    const g = currentGame(el);
+    if (!g) {
+      alert("Konnte keine Partie-ID in der URL finden.");
+      return;
+    }
+    // Game-Over-Dialog schließen, falls der Klick von dort kam
+    const modal = el && el.closest && el.closest(".board-modal-container-container, .board-modal-component");
+    const close = modal && modal.querySelector('button[aria-label="Close"]');
+    if (close) close.click();
+    window.__FGR.start(g.id, g.kind, curMove());
+  }
+  // Zug aus der URL (?move=N), damit „Analysieren“ direkt dort öffnet
+  function curMove() {
+    const m = /[?&]move=(\d+)/.exec(location.search);
+    return m ? +m[1] : 0;
+  }
+
+  function isReviewButton(el) {
+    if (el.dataset.fgr) return false;
+    const href = el.getAttribute("href") || "";
+    if (/\/analysis\/game\//.test(href)) return /cc-button/.test(el.className) || TEXT_RE.test((el.textContent || "").trim());
+    const label = (el.textContent || "").trim();
+    if (!label || label.length > 40) return false;
+    return TEXT_RE.test(label) && !/analysis board|analyse-?brett|analysis$/i.test(label);
+  }
+
+  function replace(el) {
+    const clone = el.cloneNode(true); // entfernt React-Handler
+    clone.dataset.fgr = "1";
+    clone.removeAttribute("disabled");
+    clone.classList.remove("disabled");
+    if (!clone.querySelector(".kb-logo")) clone.insertAdjacentHTML("afterbegin", LOGO);
+    clone.title = "Kibitz – lokale Analyse (kostenlos)";
+    clone.addEventListener(
+      "click",
+      (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        open(clone);
+      },
+      true
+    );
+    el.replaceWith(clone);
+  }
+
+  // Kibitz-Eintrag in der linken Chess.com-Navigation → öffnet das Dashboard
+  function addNavLink() {
+    if (document.querySelector("[data-kibitz-nav]")) return;
+    const host = document.querySelector("#favorited-tabs");
+    const model = host && (host.querySelector("[data-pin]") || host.firstElementChild);
+    if (!model) return;
+    const li = model.cloneNode(true);
+    li.removeAttribute("data-pin"); li.removeAttribute("data-interaction"); li.dataset.kibitzNav = "1";
+    li.querySelectorAll("*").forEach((n) => { if (n.hasAttribute("data-pin")) n.removeAttribute("data-pin"); });
+    const a = li.querySelector("a");
+    if (!a) return;
+    a.setAttribute("href", "#"); a.removeAttribute("target"); a.title = "Kibitz – Dashboard öffnen";
+    a.classList.remove("selected", "active");
+    const imgs = [...a.querySelectorAll("img")];
+    imgs.forEach((im, i) => { if (i === 0) { im.src = chrome.runtime.getURL("icons/icon48.png"); im.alt = "Kibitz"; im.removeAttribute("srcset"); im.style.borderRadius = "6px"; } else im.remove(); });
+    a.querySelectorAll("svg").forEach((v) => v.closest(".cc-icon-glyph") && v.closest(".cc-icon-glyph").remove());
+    const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+    let done = false, n;
+    while ((n = walker.nextNode())) {
+      if (!n.nodeValue.trim()) continue;
+      if (!done) { n.nodeValue = "Kibitz"; done = true; } else n.nodeValue = "";
+    }
+    a.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); chrome.runtime.sendMessage({ type: "open-dashboard" }); }, true);
+    host.appendChild(li);
+  }
+
+  let floating = null;
+  function scan() {
+    const seen = new Set();
+    let found = false;
+    for (const sel of SELECTORS) {
+      document.querySelectorAll(sel).forEach((el) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        if (el.dataset.fgr) {
+          found = true;
+          return;
+        }
+        if (isReviewButton(el)) {
+          replace(el);
+          found = true;
+        }
+      });
+    }
+    addNavLink();
+    const onGamePage = !!parseGame(location.pathname + location.hash);
+    // Nur nach Spielende anbieten: das Spiel-vorbei-Fenster, der Analyse-Link oder eine Analyse-Seite muss da sein.
+    const gameOver = /\/analysis\//.test(location.pathname) || !!document.querySelector('[class*="game-over"], .game-review-buttons-component, a[href*="/analysis/game/"]');
+    if (!found && onGamePage && gameOver && !document.querySelector("[data-fgr]")) {
+      if (!floating) {
+        floating = document.createElement("button");
+        floating.className = "fgr-floating";
+        floating.innerHTML = LOGO + "<span>Partieanalyse</span>";
+        floating.addEventListener("click", () => open(null));
+        document.body.appendChild(floating);
+      }
+    } else if (floating) {
+      floating.remove();
+      floating = null;
+    }
+  }
+
+  // Eingeloggten Account erkennen (Benutzername kommt aus dem Hauptkontext, siehe detect-main.js)
+  let lastUser = null;
+  function reportAccount() {
+    const u = document.documentElement.dataset.fgrUser;
+    if (u && u !== lastUser) {
+      lastUser = u;
+      chrome.storage.local.set({ account: { username: u, avatar: document.documentElement.dataset.fgrAvatar || "", ts: Date.now() } });
+    }
+  }
+  [500, 1500, 4000].forEach((ms) => setTimeout(reportAccount, ms));
+
+  let t = null;
+  new MutationObserver(() => {
+    clearTimeout(t);
+    t = setTimeout(scan, 250);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  scan();
+
+  // Von einer anderen Seite (z.B. Profil) hierher umgeleitet: Analyse automatisch starten
+  // Aus dem Dashboard geöffnet (?fgr=auto): Analyse starten
+  if (/[?&]fgr=auto/.test(location.search)) {
+    const g = parseGame(location.pathname);
+    if (g) sessionStorage.setItem("fgr-auto", JSON.stringify({ id: g.id, kind: g.kind, t: Date.now(), move: curMove() }));
+  }
+  const pending = sessionStorage.getItem("fgr-auto");
+  if (pending) {
+    const { id, kind, t, move } = JSON.parse(pending);
+    if (Date.now() - t < 60000 && location.href.includes(id)) {
+      let tries = 0;
+      const iv = setInterval(() => {
+        if (document.querySelector("#board-layout-sidebar") && document.querySelector(".node.main-line-ply")) {
+          clearInterval(iv);
+          sessionStorage.removeItem("fgr-auto");
+          window.__FGR.start(id, kind, move, true);
+        } else if (++tries > 60) { clearInterval(iv); sessionStorage.removeItem("fgr-auto"); }
+      }, 250);
+    } else sessionStorage.removeItem("fgr-auto");
+  }
+})();

@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.4.2
+- Category names and wording match chess.com (Theory, Best, Excellent, Inaccuracy …).
+- Only notable moves get a badge in the native move list.
+- Own evaluation bar is hidden when chess.com's bar is visible.
+- Clicking *Game Review* while the analysis is open flashes the card.
+- Icons are available to the page (sidebar entry).
+
+## 0.4.0
+- Renamed to **Kibitz**, new logo and dashboard design.
+- Analysis card integrated into the native sidebar.
+- Performance tab with key moments, customisable overview, account switcher, *Kibitz* entry in the chess.com sidebar.
+
+## 0.3.0
+- Dashboard, account detection, history sync and batch analysis.
+
+## 0.2.0
+- Analysis on the native game page, parallel engine pool.
+
+## 0.1.0
+- First version.

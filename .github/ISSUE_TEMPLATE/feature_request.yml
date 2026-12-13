@@ -1,0 +1,27 @@
+name: Feature request
+description: An idea to improve Kibitz
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you want to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: fair
+    attributes:
+      label: Fair play
+      options:
+        - label: This only affects finished games and does not help during a live game.
+          required: true

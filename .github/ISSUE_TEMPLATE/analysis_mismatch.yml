@@ -1,0 +1,23 @@
+name: Analysis differs from chess.com
+description: A move category or accuracy value looks clearly different from chess.com's review
+labels: [accuracy]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game link
+      placeholder: https://www.chess.com/game/live/...
+    validations:
+      required: true
+  - type: textarea
+    id: diff
+    attributes:
+      label: What differs?
+      description: Move number, Kibitz's category and chess.com's category, or the two accuracy values.
+    validations:
+      required: true
+  - type: input
+    id: depth
+    attributes:
+      label: Depth and performance preset used
+      placeholder: Depth 14, Balanced

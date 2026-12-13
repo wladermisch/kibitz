@@ -1,0 +1,84 @@
+<p align="center"><img src="extension/icons/logo.svg" width="96" alt="Kibitz logo"></p>
+
+<h1 align="center">Kibitz</h1>
+
+<p align="center">
+Post-game analysis for chess.com that runs on your own machine, plus a dashboard for your account.<br>
+<a href="README.de.md">Deutsche Version</a>
+</p>
+
+Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *Game Review* button on chess.com with its own, analyses the game locally with Stockfish and shows the result inside the normal chess.com page: classification badges on the board, best-move arrow, evaluation graph, accuracy and move categories. A separate dashboard shows statistics for your account.
+
+> **Not affiliated with chess.com.** Kibitz is an independent hobby project. "Chess.com" is a trademark of its owner. The extension only uses the public chess.com API and the pages you already have open.
+
+## Features
+
+- **Analysis on the real game page.** The native board, sounds and animations stay. Kibitz adds a card to the sidebar and a small overlay on the board.
+- **Local engine.** Stockfish 19 Lite (WebAssembly) runs in your browser. Nothing is uploaded.
+- **Move categories** modelled on chess.com: Brilliant, Great, Theory, Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder, with accuracy per player.
+- **Fast on laptops.** A pool of single-thread engines analyses positions in parallel. Three presets (Eco, Balanced, Maximum), a quick shallow pass and a position cache keep it quick.
+- **Dashboard** (click the toolbar icon or the *Kibitz* entry in the chess.com sidebar):
+  - Overview of your account: ratings, results, activity, openings, weekdays, how games end. You can show, hide and reorder the widgets.
+  - **Performance** tab: your blunders, mistakes, misses and brilliant moves as board diagrams, accuracy per game phase, jump straight to the move in the game.
+  - Games table, batch analysis of your latest games, settings (engine, depth, presets), explanations.
+  - Quick switch between several chess.com accounts.
+- **Fair play by design.** Kibitz only works on finished games. It never shows evaluations or suggestions during a live game.
+
+## Install
+
+There is no store listing yet, so you load it as an unpacked extension.
+
+1. Download or clone this repository.
+2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the `extension` folder.
+4. Open chess.com and sign in. Kibitz picks up your username automatically.
+
+After updating the files, click the reload icon on the extension card.
+
+## How it works
+
+1. On a finished game, Kibitz fetches the PGN from the public chess.com game archive.
+2. A background (offscreen) document runs a pool of Stockfish workers and evaluates every position with two lines.
+3. Moves are classified from the change in win probability. Accuracy uses a formula fitted to real chess.com values.
+4. The result is drawn into the page and stored locally for the dashboard.
+
+Details and limits:
+
+- Categories and accuracy are **approximations**. In tests against real chess.com reviews the mean accuracy difference was about 5 points. Brilliant and Great moves are the least reliable categories.
+- Only finished games can be analysed.
+- The interface is currently **German only**.
+
+## Privacy
+
+- Settings, game statistics, analyses and an engine cache are stored in `chrome.storage.local` on your machine.
+- The extension talks only to `chess.com` and `api.chess.com`.
+- No analytics, no accounts, no server of its own.
+- Your username is read from the chess.com page you are signed in to. You can also enter it by hand in the settings.
+
+## Development
+
+There is no build step. The code is plain JavaScript.
+
+```
+extension/
+  manifest.json      MV3 manifest
+  background.js      service worker (offscreen document, API proxy, dashboard)
+  offscreen.*        Stockfish worker pool
+  content.js/css     button replacement, sidebar entry, auto-start
+  inpage.js          analysis card and board overlay
+  core.js            classification, accuracy, key moments (shared with dashboard)
+  dashboard.*        dashboard page
+  detect-main.js     reads the signed-in username from the page
+  lib/               Stockfish 19 Lite, chess.js
+  fonts/ icons/
+```
+
+Syntax check: `node --check extension/inpage.js` (repeat for the other files). For manual testing load the folder as an unpacked extension and open a finished game.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to help.
+
+## License and credits
+
+Kibitz is licensed under the **GNU GPL v3** because it bundles Stockfish. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Built with [Stockfish](https://stockfishchess.org/), [chess.js](https://github.com/jhlywa/chess.js), Bricolage Grotesque and Geist.

@@ -1,0 +1,12 @@
+# Third-party notices
+
+Kibitz bundles the following components.
+
+| Component | Where | License |
+|-----------|-------|---------|
+| [Stockfish 19](https://stockfishchess.org/) (npm `stockfish@19.0.2`, Lite single-thread build) | `extension/lib/stockfish-19-lite-single.*` | GPL-3.0 (see `extension/lib/STOCKFISH-LICENSE-GPLv3.txt`) |
+| [chess.js](https://github.com/jhlywa/chess.js) (converted to a classic script) | `extension/lib/chess.global.js` | BSD-2-Clause |
+| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (variable) | `extension/fonts/display.woff2` | SIL OFL 1.1 (`extension/fonts/LICENSE-bricolage.txt`) |
+| [Geist](https://github.com/vercel/geist-font) (variable) | `extension/fonts/body.woff2` | SIL OFL 1.1 (`extension/fonts/LICENSE-geist.txt`) |
+
+The Stockfish source code is available from the Stockfish project and from the npm package above.
