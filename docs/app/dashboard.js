@@ -648,7 +648,7 @@
       <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Appearance")}</h2>
       <div class="field switch"><div><b>${t("Show Support button in the header")}</b><div class="hint">${t("The Ko-fi button at the top right of this dashboard.")}</div></div><input type="checkbox" id="showKofi" ${SET.showKofi !== false ? "checked" : ""}></div>
-      <div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed. Also removes chess.com's light veil over the board after a test move.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
+      <div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
       <div class="field switch"><div><b>${t("Show Kibitz in the chess.com sidebar")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div></div>
     <div class="card"><h2>${t("Account")}</h2>
       <div class="field"><label class="t">${t("Connected account")}</label>
@@ -667,7 +667,7 @@
         <div class="engbox" id="engBox"></div>
         <div class="hint">${t("Lite is small, starts instantly and is very strong on browser hardware. Full is a bigger network: slightly more accurate, but about twice as slow and it uses more memory (at most 3 engines run at once). It is downloaded once and stays in your browser.")}</div></div>
       ${`<div class="field"><label class="t">Maia 3 · ${t("human-like moves")}</label><div class="engbox" id="maiaBox"></div>
-        <div class="field switch" style="margin-top:8px"><div><b>${t("Show Maia in the review")}</b><div class="hint">${t("Turn off to hide the Maia box without deleting the download.")}</div></div><input type="checkbox" id="maiaOn" ${SET.maia !== false ? "checked" : ""}></div>
+        <div class="field switch" style="margin-top:8px"><div><b>${t("Show Maia in the review")}</b><div class="hint">${t("Turn off to hide the Maia box and stop its calculations (no processor or memory use). The download stays.")}</div></div><input type="checkbox" id="maiaOn" ${SET.maia !== false ? "checked" : ""}></div>
         <div class="hint">${t("Maia predicts which move players of your rating would choose. In the review it shows next to each move how likely a human would have played it. Optional download, runs fully in your browser.")}</div></div>`}
       <div class="field"><label class="t">${t("Analysis depth")}</label>
         <div class="range-row"><input type="range" id="depth" min="8" max="24" step="1" value="${SET.depth}"><div class="range-val" id="depthVal">${SET.depth}</div></div>

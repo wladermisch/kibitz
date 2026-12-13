@@ -101,6 +101,16 @@
     S.depth = SET.depth;
   }
   const saveSettings = () => chrome.storage.local.set({ settings: SET });
+  // switches in the dashboard take effect right away
+  chrome.storage.onChanged.addListener((ch) => {
+    if (!ch.settings || !ch.settings.newValue) return;
+    const n = ch.settings.newValue;
+    SET.maia = n.maia; SET.hideEngineRow = n.hideEngineRow;
+    const st = document.getElementById("fgr-style");
+    if (st) st.textContent = st.textContent.replace(/\.evaluation-settings-component\{display:none!important\}/, "") + (SET.hideEngineRow !== false ? ".evaluation-settings-component{display:none!important}" : "");
+    if (SET.maia === false && MAIA.port) { try { MAIA.port.disconnect(); } catch {} MAIA.port = null; MAIA.ok = null; } // frees the Maia worker
+    if (ui) maiaUpdate();
+  });
 
   // Maia 3 (optional download, runs in the offscreen document): how likely would a human of this rating play each move
   const MAIA = { port: null, pending: new Map(), n: 0, ok: null, cache: new Map(), seq: 0 };
@@ -336,7 +346,8 @@
     // while Kibitz is open: no chess.com veil over the board after a test move, optionally hide chess.com's own engine row
     const st = document.createElement("style");
     st.id = "fgr-style";
-    st.textContent = `.board.analysis-overlay::before{display:none!important}` + (SET.hideEngineRow !== false ? `.evaluation-settings-component{display:none!important}` : "");
+    // chess.com's light veil marks "you are playing your own moves" – it stays then, but must not linger on the real game
+    st.textContent = `body:not(.fgr-var) .board.analysis-overlay::before{display:none!important}` + (SET.hideEngineRow !== false ? `.evaluation-settings-component{display:none!important}` : "");
     document.head.appendChild(st);
     ui = { host, shadow, overlay, sidebar, $, chessboard };
     return true;
@@ -346,6 +357,7 @@
     if (!ui) return;
     ui.host.remove(); ui.overlay.remove();
     const st = document.getElementById("fgr-style"); if (st) st.remove();
+    document.body.classList.remove("fgr-var");
     document.querySelectorAll(".fgr-mini").forEach((e) => e.remove());
     ui = null;
   }
@@ -454,6 +466,7 @@
 
   function syncOverlay() {
     if (!ui) return;
+    document.body.classList.toggle("fgr-var", S.cur === OFF);
     const board = boardEl();
     if (!board) return;
     const br = board.getBoundingClientRect(), cr = ui.chessboard.getBoundingClientRect();

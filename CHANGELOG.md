@@ -1,6 +1,7 @@
 ﻿# Changelog
 
 ## Unreleased
+- chess.com's light board veil is kept while you play your own moves (it marks a hypothetical position) and is removed again on the real game. Turning Maia off stops its calculations and frees its worker right away.
 
 ## 0.6.4
 - Fix: after a test move on the chess.com analysis board the board no longer stays veiled (chess.com's `analysis-overlay`), and the arrow/symbols of the main line no longer stay over your own variation.
