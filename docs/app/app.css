@@ -268,3 +268,34 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 .fly { position: absolute; width: 12.5%; height: 12.5%; display: grid; place-items: center; z-index: 4; pointer-events: none; }
 .pacc b { font-weight: 800; }
 .deskhint { text-align: center; font-size: 12px; margin: 18px 0 0; } .deskhint a { color: var(--mute); text-decoration: none; opacity: .7; } .deskhint a:hover { opacity: 1; text-decoration: underline; }
+
+/* ---- Desktop review (computers, window ≥ 900px): board in window height, side panel with moves ---- */
+.kbhint { display: none; }
+@media (min-width: 900px) {
+  body.deskmode.reviewing { overflow: hidden; }
+  body.deskmode.reviewing .tabs { display: none; }
+  body.deskmode.reviewing main { max-width: none; padding: 6px 28px 0; }
+  body.deskmode.reviewing .view-head { margin-bottom: 8px; }
+  body.deskmode.reviewing .review-grid { --bw: min(calc(100dvh - 244px), calc(100vw - 600px)); grid-template-columns: calc(var(--bw) + 30px) minmax(380px, 470px); justify-content: center; gap: 28px; align-items: start; }
+  body.deskmode.reviewing .board-col { width: calc(var(--bw) + 30px); max-width: none; margin: 0; }
+  body.deskmode.reviewing .board-wrap { max-width: none; }
+  body.deskmode.reviewing .info-col { position: static; max-height: none; height: calc(var(--bw) + 92px); display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: hidden; background: var(--ink2); border: 1px solid var(--line); border-radius: 18px; }
+  body.deskmode.reviewing .info-col .coach { margin: 0; order: 0; }
+  body.deskmode.reviewing .info-col .ctrls { order: 2; margin: 0; max-width: none; width: 100%; flex-wrap: nowrap; gap: 6px; }
+  body.deskmode.reviewing .info-col .ctrls button { flex: 1; min-width: 0; min-height: 44px; }
+  body.deskmode.reviewing .info-col .ctrls .tog { flex: 1.6; }
+  body.deskmode.reviewing .info-col .ctrls .sep { flex: 0 0 4px; width: 4px; }
+  body.deskmode.reviewing .kbhint { display: block; order: 3; margin: -2px 0 0; text-align: center; font-size: 12px; color: var(--mute); }
+  body.deskmode.reviewing .detail { order: 1; display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
+  body.deskmode.reviewing .detail > .graph { order: 1; flex: none; height: 54px; min-height: 54px; }
+  body.deskmode.reviewing .detail > h3.desk { order: 2; margin: 4px 0 0; }
+  body.deskmode.reviewing .detail > .moves { order: 3; flex: none; height: clamp(150px, calc(var(--bw) * .38), 300px); max-height: none; overflow: auto; grid-auto-rows: min-content; }
+  body.deskmode.reviewing .detail > #chips { order: 4; }
+  body.deskmode.reviewing .detail > h3:not(.desk) { order: 5; margin: 6px 0 0; }
+  body.deskmode.reviewing .detail > .moments { order: 6; }
+  body.deskmode.reviewing .moves .mv { font-size: 15px; }
+  body.deskmode.reviewing .pbar { padding: 6px 2px; height: 44px; }
+}
+@supports (font-size: 1cqw) { @media (min-width: 900px) { body.deskmode.reviewing .pc { font-size: 11.4cqw; } body.deskmode.reviewing .badge { font-size: 4.2cqw; } } }
+.ctrls .i-pause[hidden] { display: none; }
+body.deskmode.reviewing .info-col .ctrls .tog { white-space: nowrap; font-size: 13px; padding: 0 8px; }

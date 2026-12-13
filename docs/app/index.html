@@ -105,19 +105,21 @@
             <div class="board" id="board" role="img" aria-label="Chess board"></div>
           </div>
           <div class="pbar" id="pbBot"></div>
+        </div>
+
+        <aside class="info-col">
+          <div class="coach"><div class="avatar" aria-hidden="true">♞︎</div><div class="bubble" id="bubble" aria-live="polite"></div></div>
           <div class="ctrls">
             <button id="cFirst" aria-label="Start" data-i18n-label="Start"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M6 5h2.5v14H6zM19 5v14l-9-7z"/></svg></button>
             <button id="cPrev" aria-label="Previous move" data-i18n-label="Previous move"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M16 5v14L6 12z"/></svg></button>
+            <button id="cPlay" aria-label="Play" data-i18n-label="Play"><svg class="i-play" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
             <button id="cNext" aria-label="Next move" data-i18n-label="Next move"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M8 5v14l10-7z"/></svg></button>
             <button id="cLast" aria-label="End" data-i18n-label="End"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M15.5 5H18v14h-2.5zM5 5v14l9-7z"/></svg></button>
             <span class="sep"></span>
             <button id="cFlip" aria-label="Flip board" data-i18n-label="Flip board"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v14M8 4 4.5 7.5M8 4l3.5 3.5M16 20V6M16 20l-3.5-3.5M16 20l3.5-3.5"/></svg></button>
             <button id="cBest" class="tog on" aria-pressed="true" data-i18n="★ Best move">★ Best move</button>
           </div>
-        </div>
-
-        <aside class="info-col">
-          <div class="coach"><div class="avatar" aria-hidden="true">♞︎</div><div class="bubble" id="bubble" aria-live="polite"></div></div>
+          <p class="kbhint" data-i18n="Keys: ← → move, Space play, F flip">Keys: ← → move, Space play, F flip</p>
           <div class="detail" id="detail">
             <div class="sheet-head"><b data-i18n="Options">Options</b><button id="sClose" type="button" aria-label="Close" data-i18n-label="Close">×</button></div>
             <div class="sheet-tools">

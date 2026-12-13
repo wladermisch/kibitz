@@ -83,6 +83,7 @@
     ["onboard", "home", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
     document.body.classList.toggle("reviewing", name === "view");
+    if (name !== "view") stopPlay();
     document.body.classList.remove("sheet-open");
     document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === name));
     window.scrollTo(0, 0);
@@ -94,8 +95,10 @@
   // by device type only: touch screens on Windows laptops report a coarse pointer, so pointer media queries are not reliable
   const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   const wantDash = () => isDesktop() && sessionStorage.getItem("kb-view") !== "mobile";
+  const syncDeskClass = () => document.body.classList.toggle("deskmode", wantDash());
   function route() {
     const h = location.hash;
+    syncDeskClass();
     if (!USER) { stopRun(); show("onboard"); return; }
     const m = /^#\/game\/(.+)$/.exec(h);
     if (m) {
@@ -456,6 +459,18 @@
     } catch { return (rec._run = null); }
     return (rec._run = out);
   }
+  let playTimer = null;
+  function stopPlay() {
+    clearInterval(playTimer); playTimer = null;
+    const b = $("#cPlay"); if (b) { b.querySelector(".i-play").hidden = false; b.querySelector(".i-pause").hidden = true; }
+  }
+  function togglePlay() {
+    if (playTimer) { stopPlay(); return; }
+    if (!V) return;
+    if (V.ply >= V.rec.moves.length) go(0);
+    const b = $("#cPlay"); b.querySelector(".i-play").hidden = true; b.querySelector(".i-pause").hidden = false;
+    playTimer = setInterval(() => { if (!V || V.ply >= V.rec.moves.length) { stopPlay(); return; } go(V.ply + 1); }, 1000);
+  }
   function go(p) {
     if (!V) return;
     const from = V.ply;
@@ -719,8 +734,12 @@
       const r = e.currentTarget.getBoundingClientRect();
       go(Math.round(((e.clientX - r.left) / r.width) * V.rec.moves.length));
     });
+    $("#cPlay").onclick = () => togglePlay();
     document.addEventListener("keydown", (e) => {
       if (current !== "view" || !V || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.key === " " && !/BUTTON|A/.test(e.target.tagName)) { e.preventDefault(); togglePlay(); return; }
+      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey) { flip(); return; }
+      if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") stopPlay();
       const k = { ArrowLeft: V.ply - 1, ArrowRight: V.ply + 1, Home: 0, End: V.rec.moves.length }[e.key];
       if (k !== undefined) { e.preventDefault(); go(k); }
     });
