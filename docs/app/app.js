@@ -9,8 +9,8 @@
   const cls = (name, sym, col) => ({ get name() { return t(name); }, sym, col });
   const CLS = {
     brilliant: cls("Brilliant", "!!", "#26c2a3"), great: cls("Great", "!", "#749bbf"),
-    best: cls("Best", "★", "#81b64c"), excellent: cls("Excellent", "👍", "#a3c96b"),
-    good: cls("Good", "✓", "#95b776"), book: cls("Theory", "📖", "#a88865"),
+    best: cls("Best", "★", "#81b64c"), excellent: cls("Excellent", "↑", "#a3c96b"),
+    good: cls("Good", "✓", "#95b776"), book: cls("Theory", "B", "#a88865"),
     inaccuracy: cls("Inaccuracy", "?!", "#f7c631"), mistake: cls("Mistake", "?", "#ffa459"),
     miss: cls("Miss", "✕", "#ff7769"), blunder: cls("Blunder", "??", "#fa412d"),
   };
@@ -412,7 +412,7 @@
     for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
       const file = flipped ? 7 - f : f, rank = flipped ? r : 7 - r, sq = "abcdefgh"[file] + (rank + 1);
       const p = grid[sq], last = mv && (sq === mv.from || sq === mv.to);
-      const badge = mv && sq === mv.to && BADGE.includes(c) ? `<span class="badge" style="background:${CLS[c].col}">${CLS[c].sym}</span>` : "";
+      const badge = mv && sq === mv.to && c && CLS[c] ? `<span class="badge" style="background:${CLS[c].col}">${CLS[c].sym}</span>` : "";
       h += `<div class="sq ${(file + rank) % 2 === 0 ? "d" : "l"}${last ? " last" : ""}">${f === 0 ? `<i class="co r">${rank + 1}</i>` : ""}${r === 7 ? `<i class="co f">${"abcdefgh"[file]}</i>` : ""}${p ? `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}︎</span>` : ""}${badge}</div>`;
     }
     // best-move arrow for the move that was just played
