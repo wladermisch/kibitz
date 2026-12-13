@@ -324,7 +324,7 @@
   function engineCfg() {
     const c = navigator.hardwareConcurrency || 4;
     const workers = SET.speed === "light" ? 1 : SET.speed === "fast" ? Math.max(1, Math.min(8, c - 1)) : Math.max(1, Math.min(4, Math.ceil(c / 2)));
-    return { workers, quick: true, quickDepth: 8, decisive: 900 };
+    return { workers, model: isDesktop() ? localStorage.getItem("kb-model") || "lite" : "lite", quick: true, quickDepth: 8, decisive: 900 };
   }
   function stopRun() { if (run) { run.cancel = true; run.abort && run.abort(); run = null; } }
   async function startGame(g) {

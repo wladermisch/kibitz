@@ -200,3 +200,4 @@ body::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-e
 @keyframes kbdrift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.12) rotate(4deg); } }
 @media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
 .wgrid > .w > .card:not(.profile):not(.latest):not(.empty) { background: transparent; border-color: transparent; padding-left: 0; padding-right: 0; }
+.engbox { margin: 10px 0 6px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .engprog { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); } .engprog progress { width: 200px; accent-color: var(--accent); }

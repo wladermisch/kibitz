@@ -4,7 +4,7 @@
   class Engine {
     constructor(o) {
       this.o = o;
-      this.w = new Worker("lib/stockfish-19-lite-single.js");
+      this.w = new Worker(o.js);
       this.listeners = new Set();
       this.w.onmessage = (e) => this.listeners.forEach((l) => l(String(e.data)));
       this.ready = this.init();
@@ -60,8 +60,9 @@
 
   // Same interface as the extension's FGRCore.openEngine
   window.openWebEngine = async function (cfg) {
-    const opts = { quick: cfg.quick !== false, quickDepth: cfg.quickDepth || 8, decisive: cfg.decisive || 900 };
-    const n = Math.max(1, Math.min(cfg.workers | 0 || 1, 8));
+    const r = await KBEngines.resolve(cfg.model || "lite"); // Lite unless a downloaded model was chosen
+    const opts = { js: r.js, quick: cfg.quick !== false, quickDepth: cfg.quickDepth || 8, decisive: cfg.decisive || 900 };
+    const n = Math.max(1, Math.min(cfg.workers | 0 || 1, 8, r.maxWorkers));
     const pool = Array.from({ length: n }, () => new Engine(opts));
     const queue = [];
     const pump = () => pool.forEach((eng) => {

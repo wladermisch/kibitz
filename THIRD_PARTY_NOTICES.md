@@ -5,6 +5,7 @@ Kibitz bundles the following components.
 | Component | Where | License |
 |-----------|-------|---------|
 | [Stockfish 19](https://stockfishchess.org/) (npm `stockfish@19.0.2`, Lite single-thread build) | `extension/lib/stockfish-19-lite-single.*` | GPL-3.0 (see `extension/lib/STOCKFISH-LICENSE-GPLv3.txt`) |
+| Stockfish 19 Full (worker script `extension/lib/stockfish-19-single.js` bundled; the ~95 MB `.wasm` is downloaded by the user on request from the same npm package) | `extension/lib/stockfish-19-single.js` | GPL-3.0 |
 | [chess.js](https://github.com/jhlywa/chess.js) (converted to a classic script) | `extension/lib/chess.global.js` | BSD-2-Clause |
 | [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (variable) | `extension/fonts/display.woff2` | SIL OFL 1.1 (`extension/fonts/LICENSE-bricolage.txt`) |
 | [Geist](https://github.com/vercel/geist-font) (variable) | `extension/fonts/body.woff2` | SIL OFL 1.1 (`extension/fonts/LICENSE-geist.txt`) |

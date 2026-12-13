@@ -1,11 +1,10 @@
 // Hostet einen Pool von Stockfish-Workern. Jeder Worker analysiert andere Stellungen
 // (Stellungen einer Partie sind unabhängig -> nahezu linearer Speedup, kein SharedArrayBuffer nötig).
-const MODELS = { lite: "lib/stockfish-19-lite-single.js" };
 
 class Engine {
   constructor(opts) {
     this.o = opts;
-    this.w = new Worker(MODELS[opts.model] || MODELS.lite);
+    this.w = new Worker(opts.js);
     this.listeners = new Set();
     this.w.onmessage = (e) => this.listeners.forEach((l) => l(String(e.data)));
     this.ready = this.init();
@@ -63,7 +62,8 @@ class Engine {
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "engine") return;
   let pool = [];
-  let opts = { model: "lite", quick: true, quickDepth: 8, decisive: 900 };
+  let opts = { model: "lite", js: "lib/stockfish-19-lite-single.js", quick: true, quickDepth: 8, decisive: 900 };
+  let ready = Promise.resolve();
   const queue = [];
 
   const pump = () => {
@@ -81,14 +81,19 @@ chrome.runtime.onConnect.addListener((port) => {
 
   port.onMessage.addListener((m) => {
     if (m.t === "config") {
-      const n = Math.max(1, Math.min(m.workers | 0 || 1, 16));
-      pool.forEach((e) => e.stop());
-      opts = { model: m.model || "lite", quick: m.quick !== false, quickDepth: m.quickDepth || 8, decisive: m.decisive || 900 };
-      pool = Array.from({ length: n }, () => new Engine(opts));
+      pool.forEach((e) => e.stop()); pool = [];
+      ready = (async () => {
+        const r = await KBEngines.resolve(m.model || "lite"); // falls back to Lite if the model is not downloaded
+        const n = Math.max(1, Math.min(m.workers | 0 || 1, r.maxWorkers));
+        opts = { model: r.id, js: r.js, quick: m.quick !== false, quickDepth: m.quickDepth || 8, decisive: m.decisive || 900 };
+        pool = Array.from({ length: n }, () => new Engine(opts));
+      })();
     } else if (m.t === "analyse") {
-      if (!pool.length) pool = [new Engine(opts)];
-      queue.push(m);
-      pump();
+      ready.then(() => {
+        if (!pool.length) pool = [new Engine(opts)];
+        queue.push(m);
+        pump();
+      });
     }
   });
   port.onDisconnect.addListener(() => { pool.forEach((e) => e.stop()); pool = []; queue.length = 0; });

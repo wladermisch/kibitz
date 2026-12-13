@@ -1,8 +1,8 @@
 // Offline shell for the Kibitz web app. Bump VERSION when files change.
-const VERSION = "kibitz-app-v20";
+const VERSION = "kibitz-app-v21";
 const FILES = [
-  "./", "index.html", "app.css", "app.js", "web-engine.js", "core.js", "i18n.js", "locales/de.js", "locales/app-de.js",
-  "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm",
+  "./", "index.html", "app.css", "app.js", "web-engine.js", "engines.js", "core.js", "i18n.js", "locales/de.js", "locales/app-de.js",
+  "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm", "lib/stockfish-19-single.js",
   "dash.html", "dashboard.js", "dashboard.css", "desk-shim.js", "desk-boot.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "../fonts/display.woff2", "../fonts/body.woff2", "../logo.svg", "../favicon.png",
@@ -12,7 +12,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== "kibitz-engines").map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Same-origin files: cache first, refreshed in the background. Everything else (chess.com API) goes to the network.
 self.addEventListener("fetch", (e) => {

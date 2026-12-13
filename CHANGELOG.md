@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New: engine models on demand. Settings > Engine can download Stockfish 19 Full (~95 MB, from the npm package via unpkg, SHA-256 checked, kept in the browser, removable). Lite stays bundled and is the fallback. Works in the extension and the web app on computers (`extension/engines.js`).
 
 ## 0.6.2
 - Dashboard: "Your latest game" card with a button to analyse it (or view the analysis).

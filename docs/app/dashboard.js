@@ -56,7 +56,7 @@
     Object.values(HIST).forEach((h) => { if (!h.u && legacy) h.u = legacy; });
     if (SYNC.months) Object.keys(SYNC.months).forEach((k) => { if (!k.includes(":") && legacy) { SYNC.months[lc(legacy) + ":" + k] = SYNC.months[k]; delete SYNC.months[k]; } });
   }
-  const saveSet = () => chrome.storage.local.set({ settings: SET });
+  const saveSet = () => { if (window.KB_WEB) try { localStorage.setItem("kb-model", SET.model || "lite"); } catch {} return chrome.storage.local.set({ settings: SET }); };
   const lc = (s) => String(s || "").toLowerCase();
   // bekannte Konten: automatisch erkanntes, manuell hinzugefügte, bisher gesyncte
   function accountList() {
@@ -660,8 +660,9 @@
     </div>
     <div class="card"><h2>${t("Engine")}</h2>
       <div class="field"><label class="t" for="model">${t("Model")}</label>
-        <select id="model"><option value="lite" selected>Stockfish 19 Lite (NNUE, ~2 MB) – ${t("recommended")}</option><option disabled>Stockfish 19 Full (~99 MB) – ${t("not included")}</option></select>
-        <div class="hint">${t("Lite is small, starts instantly and is very strong on browser hardware. The Full model would be marginally more accurate but is ~99 MB and slower.")}</div></div>
+        <select id="model"><option value="lite" ${SET.model !== "full" ? "selected" : ""}>Stockfish 19 Lite (~2 MB) – ${t("recommended")}</option><option value="full" ${SET.model === "full" ? "selected" : ""}>Stockfish 19 Full (~95 MB) – ${t("download")}</option></select>
+        <div class="engbox" id="engBox"></div>
+        <div class="hint">${t("Lite is small, starts instantly and is very strong on browser hardware. Full is a bigger network: slightly more accurate, but about twice as slow and it uses more memory (at most 3 engines run at once). It is downloaded once and stays in your browser.")}</div></div>
       <div class="field"><label class="t">${t("Analysis depth")}</label>
         <div class="range-row"><input type="range" id="depth" min="8" max="24" step="1" value="${SET.depth}"><div class="range-val" id="depthVal">${SET.depth}</div></div>
         <div class="hint" id="depthInfo">${depthInfo(SET.depth)}</div></div>
@@ -680,6 +681,28 @@
       <div class="row-btns"><button class="btn" id="clrCache">${t("Clear position cache")}</button><button class="btn danger" id="clrGames">${t("Delete deep analyses")}</button><button class="btn danger" id="clrHist">${t("Delete history")}</button><button class="btn" id="reset">${t("Reset settings")}</button></div></div>
     </div>`;
   }
+  // Engine download box under the model selector
+  async function renderEng() {
+    const box = $("#engBox"), sel = $("#model");
+    if (!box || !sel) return;
+    const id = sel.value, m = KBEngines.MODELS[id];
+    if (m.bundled) { box.innerHTML = `<span class="muted">${t("Included in Kibitz")}</span>`; return; }
+    if (await KBEngines.installed(id)) {
+      box.innerHTML = `<span style="color:var(--green)">✓ ${t("Downloaded")}</span> <button class="btn sm" id="engDel">${t("Remove")}</button>`;
+      $("#engDel").onclick = async () => { await KBEngines.remove(id); SET.model = "lite"; saveSet(); sel.value = "lite"; toast(t("Model removed")); renderEng(); };
+      return;
+    }
+    if (SET.model === id) { SET.model = "lite"; saveSet(); } // was removed elsewhere
+    box.innerHTML = `<button class="btn primary" id="engGet">${t("Download")} (${KBEngines.fmt(m.size)})</button><div class="engprog" id="engProg" hidden><progress max="1" value="0"></progress> <span></span></div>`;
+    $("#engGet").onclick = async () => {
+      $("#engGet").disabled = true; const pr = $("#engProg"); pr.hidden = false;
+      try {
+        await KBEngines.install(id, (got, total) => { pr.firstElementChild.value = got / total; pr.lastElementChild.textContent = `${KBEngines.fmt(got)} / ${KBEngines.fmt(total)}`; });
+        SET.model = id; saveSet(); toast(t("Model downloaded and selected"));
+      } catch (e) { toast(e.message === "checksum" ? t("Download was damaged – please try again") : t("Download failed – check your connection")); }
+      renderEng();
+    };
+  }
   function bindSettings() {
     const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
     on("#showKofi", "change", (e) => { SET.showKofi = e.target.checked; saveSet(); applyPrefs(); toast(t("Saved")); });
@@ -687,7 +710,12 @@
     on("#lang", "change", async (e) => { SET.lang = e.target.value; KB_I18N.setLang(SET.lang); await saveSet(); applyLang(); route(); });
     on("#depth", "input", (e) => { SET.depth = +e.target.value; $("#depthVal").textContent = SET.depth; $("#depthInfo").textContent = depthInfo(SET.depth); });
     on("#depth", "change", () => { saveSet(); toast(t("Depth saved")); });
-    on("#model", "change", (e) => { SET.model = e.target.value; saveSet(); toast(t("Model saved")); });
+    on("#model", "change", async (e) => {
+      const id = e.target.value;
+      if (await KBEngines.installed(id)) { SET.model = id; saveSet(); toast(t("Model saved")); }
+      renderEng();
+    });
+    renderEng();
     on("#username", "change", async (e) => {
       SET.username = e.target.value.trim(); await saveSet(); updateChip(); toast(t("Account saved")); sync(true);
     });
