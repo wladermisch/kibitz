@@ -22,7 +22,7 @@
     timevsinsufficient: "Timeout vs. insufficient material", win: "Win", aborted: "Aborted",
   });
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
-  const DEFAULTS = { lang: "en", depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
+  const DEFAULTS = { lang: "en", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
 
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -328,7 +328,7 @@
   // ---------- Anpassbare Übersicht ----------
   const WIDGETS = [
     ["profile", "Profile", 1], ["rating", "Ratings", 1], ["kpis", "Key figures", 1], ["trend", "Rating history"], ["results", "Results"],
-    ["heat", "Activity"], ["weekday", "Weekdays"], ["openings", "Openings"], ["endings", "How games end"], ["quality", "Move quality"], ["batch", "Analyse games"],
+    ["heat", "Activity"], ["weekday", "Weekdays"], ["openings", "Openings"], ["endings", "How games end"], ["quality", "Move quality"],
   ];
   let customizing = false;
   function widgetOrder() {
@@ -387,13 +387,7 @@
       const a = g.acc && g.acc[color]; if (a != null) accs.push(a);
     });
     const moves = Object.values(tot).reduce((a, b) => a + b, 0) || 1;
-    const todo = hist().filter((h) => h.r === "chess" && !GAMES[h.id]);
-    const running = batch && batch.running;
     return {
-      batch: { html: `<div class="card"><h2>${t("Analyse games automatically")}</h2>
-        <p>${t("Move quality and mistake statistics need analysed games. Choose how many of your latest games Kibitz should check in the background ({n} not analysed yet). Older games keep their result and key figures.", { n: todo.length })}</p>
-        ${running ? `<div class="prog"><div style="width:${(batch.progress * 100).toFixed(1)}%"></div></div><p class="muted" style="margin-top:8px">${esc(batch.text)}</p><button class="btn danger" id="batchCancel">${t("Cancel")}</button>`
-          : `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="batchN"><option>3</option><option selected>5</option><option>10</option><option>20</option></select><button class="btn primary" id="batchGo" ${todo.length ? "" : "disabled"}>${t("Analyse latest games")}</button></div>${batch && batch.done ? `<p class="up" style="margin-top:10px">${esc(batch.text)}</p>` : ""}`}</div>` },
       quality: { html: `<div class="card"><h2>${t("Move quality")}${mine.length ? ` · ${t("{n} games", { n: mine.length })}` : ""} ${mine.length ? `<a href="#performance" class="more">${t("View blunders")}</a>` : ""}</h2>${mine.length ? `<div class="stack">${ORDER.filter((k) => tot[k]).map((k) => `<div style="width:${(tot[k] / moves) * 100}%;background:${CLS[k].col}" title="${CLS[k].name}: ${tot[k]}"></div>`).join("")}</div>
         <div class="legend">${ORDER.filter((k) => tot[k]).map((k) => `<span><i style="background:${CLS[k].col}"></i>${CLS[k].name} ${tot[k]} (${pct(tot[k], moves)}%)</span>`).join("")}</div>
         <p style="margin-top:12px">${t("Avg. local accuracy")}: <b style="color:var(--text)">${f1(avg(accs))}</b></p>` : `<p class="muted">${t("No game analysed yet.")}</p>`}</div>` },
@@ -404,6 +398,41 @@
     const key = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
     if (!cache[key]) cache[key] = ((await api(`/player/${u}/games/${key}`)) || {}).games || [];
     return cache[key];
+  }
+  const BATCH_SIZES = [3, 5, 10, 20, 50, 100];
+  const todoIds = () => hist().filter((h) => h.r === "chess" && !GAMES[h.id]).map((h) => h.id);
+  function batchPanel() {
+    const todo = todoIds().length, running = batch && batch.running;
+    const body = running
+      ? `<div class="prog"><div style="width:${(batch.progress * 100).toFixed(1)}%"></div></div><p class="muted batch-text">${esc(batch.text)}</p><button class="btn danger batchCancel">${t("Cancel")}</button>`
+      : `<div class="batch-row"><select class="batchN" aria-label="${t("Number of games")}">${BATCH_SIZES.filter((n) => n < todo).map((n) => `<option value="${n}" ${n === 5 ? "selected" : ""}>${t("Latest {n}", { n })}</option>`).join("")}<option value="all" ${todo <= 5 ? "selected" : ""}>${t("All {n} unanalysed", { n: todo })}</option></select><button class="btn primary batchGo" ${todo ? "" : "disabled"}>${t("Analyse games")}</button></div>${batch && batch.done ? `<p class="up batch-text">${esc(batch.text)}</p>` : `<p class="muted batch-text">${todo ? t("{n} games not analysed yet.", { n: todo }) : t("All games are analysed.")}</p>`}`;
+    return `<div class="batch-panel" data-batch>${body}</div>`;
+  }
+  const batchEls = () => document.querySelectorAll(".view:not([hidden]) [data-batch]");
+  function bindBatch() {
+    batchEls().forEach((el) => {
+      const go = el.querySelector(".batchGo");
+      if (go) go.onclick = () => {
+        const v = el.querySelector(".batchN").value, all = todoIds();
+        const ids = v === "all" ? all : all.slice(0, +v);
+        if (ids.length > 100 && !confirm(t("Analyse {n} games? This can take a long time. You can cancel at any time; games that are finished are kept.", { n: ids.length }))) return;
+        runBatch(ids);
+      };
+      const c = el.querySelector(".batchCancel");
+      if (c) c.onclick = () => { batch.cancel = true; batch.text = t("Cancelling …"); updateBatchBar(); };
+    });
+  }
+  // Nur das Analyse-Feld wird neu gezeichnet, nie die ganze Seite
+  function refreshAnalysis() {
+    batchEls().forEach((el) => { el.outerHTML = batchPanel(); });
+    bindBatch();
+  }
+  function updateBatchBar() {
+    if (!batch) return;
+    batchEls().forEach((el) => {
+      const b = el.querySelector(".prog > div"); if (b) b.style.width = (batch.progress * 100).toFixed(1) + "%";
+      const x = el.querySelector(".batch-text"); if (x) x.textContent = batch.text;
+    });
   }
   async function runBatch(ids) {
     const u = user();
@@ -420,7 +449,7 @@
         if (batch.cancel) break;
         const h = HIST[ids[i]];
         batch.text = t("Game {i} of {n}: vs {opp} …", { i: i + 1, n: ids.length, opp: h.opp });
-        refreshAnalysis();
+        updateBatchBar();
         const games = await monthArchive(u, h.t, monthCache);
         const g = games.find((x) => String(x.url).endsWith("/" + h.id));
         if (!g || !g.pgn) continue;
@@ -444,9 +473,8 @@
     }
     batch = { running: false, done: true, text: batch.cancel ? t("Cancelled – {n} games saved.", { n: ok }) : t("Done: {n} games analysed.", { n: ok }) };
     refreshAnalysis();
+    await load(); route(); // erst zum Schluss die Seite neu zeichnen
   }
-  function updateBatchBar() { const b = $(".prog > div"); if (b && batch) b.style.width = (batch.progress * 100).toFixed(1) + "%"; }
-  function refreshAnalysis() { if (location.hash.slice(1) === "overview" || !location.hash) route(); }
 
   // ---------- Leistung (Schlüsselmomente) ----------
   const PIECE = (c, t) => `https://images.chesscomfiles.com/chess-themes/pieces/neo/150/${c}${t}.png`;
@@ -489,7 +517,7 @@
     const { moments, phases } = myMoments();
     const n = Object.values(GAMES).filter((g) => g.cnt).length;
     if (!n) return `<div class="card empty"><div class="big">◎</div><h2>${t("No analysed games yet")}</h2><p>${t("Your blunders, mistakes and brilliant moves appear here with a board view once games are analysed.")}</p>
-      <a class="btn primary" href="#overview" style="margin-top:8px">${t("Go to overview & start analysis")}</a></div>`;
+      <div style="max-width:360px;margin:12px auto 0">${batchPanel()}</div></div>`;
     const stale = Object.values(GAMES).filter((g) => g.cnt && !g.moments && HIST[g.id]).map((g) => g.id);
     const cnt = (...k) => moments.filter((m) => k.includes(m.cls)).length;
     const bad = cnt("blunder", "mistake", "miss"), good = cnt("brilliant", "great");
@@ -497,7 +525,8 @@
     const weakest = phaseItems.filter((p) => p.v != null).sort((a, b) => a.v - b.v)[0];
     const tabs = [["bad", t("Blunders & mistakes"), bad], ["good", t("Brilliant & great"), good], ["all", t("All"), moments.length]];
     const staleBox = stale.length ? `<div class="card custom" style="margin-bottom:16px"><div class="custom-head"><div><h2 style="margin:0">${t(stale.length === 1 ? "{n} game without key moments" : "{n} games without key moments", { n: stale.length })}</h2><p style="margin:4px 0 0">${t("These analyses predate the key-moments view. Brilliant moves and blunders from them only appear after a new analysis.")}</p></div><button class="btn primary" id="reStale">${t("Re-analyse now")}</button></div></div>` : "";
-    return `${staleBox}<div class="grid kpis">
+    const batchCard = `<div class="card" style="margin-bottom:16px"><div class="custom-head"><div><h2 style="margin:0">${t("Analyse games")}</h2><p style="margin:4px 0 8px">${t("More analysed games mean more key moments here.")}</p></div></div>${batchPanel()}</div>`;
+    return `${staleBox}${batchCard}<div class="grid kpis">
       <div class="card kpi"><div class="lbl">${t("Analysed games")}</div><div class="val">${n}</div><div class="sub">${t("Basis of this evaluation")}</div></div>
       <div class="card kpi"><div class="lbl">${t("Blunders & mistakes")}</div><div class="val down">${bad}</div><div class="sub">${t("{n} per game", { n: f1(bad / n) })}</div></div>
       <div class="card kpi"><div class="lbl">${t("Brilliant & great")}</div><div class="val up">${good}</div><div class="sub">${t("{n} per game", { n: f1(good / n) })}</div></div>
@@ -590,6 +619,8 @@
     const detected = ACCOUNT && ACCOUNT.username;
     const langs = KB_I18N.languages();
     return `<div class="set-grid">
+    <div class="card" style="grid-column:1/-1"><h2>${t("Analyse games")}</h2>
+      <p>${t("Move quality and mistake statistics need analysed games. Pick how many of your games Kibitz should check in the background – or all of them. You can cancel at any time; finished games are kept.")}</p>${batchPanel()}</div>
     <div class="card"><h2>${t("Language")}</h2>
       <div class="field"><label class="t" for="lang">${t("Interface language")}</label>
         <select id="lang">${langs.map((l) => `<option value="${l.code}" ${SET.lang === l.code ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>
@@ -597,6 +628,9 @@
     <div class="card support"><h2>${t("Support Kibitz")}</h2>
       <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
       <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>
+    <div class="card" style="grid-column:1/-1"><h2>${t("Appearance")}</h2>
+      <div class="field switch"><div><b>${t("Show Support button in the header")}</b><div class="hint">${t("The Ko-fi button at the top right of this dashboard.")}</div></div><input type="checkbox" id="showKofi" ${SET.showKofi !== false ? "checked" : ""}></div>
+      <div class="field switch"><div><b>${t("Show Kibitz in the chess.com sidebar")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div></div>
     <div class="card"><h2>${t("Account")}</h2>
       <div class="field"><label class="t">${t("Connected account")}</label>
         <div class="chip" style="font-size:14px"><span class="dot-live" style="background:${user() ? "#81b64c" : "#fa412d"}"></span> ${user() ? esc(user()) : t("Not connected")}</div>
@@ -632,6 +666,8 @@
   }
   function bindSettings() {
     const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+    on("#showKofi", "change", (e) => { SET.showKofi = e.target.checked; saveSet(); applyPrefs(); toast(t("Saved")); });
+    on("#showNav", "change", (e) => { SET.showNav = e.target.checked; saveSet(); toast(t("Saved")); });
     on("#lang", "change", async (e) => { SET.lang = e.target.value; KB_I18N.setLang(SET.lang); await saveSet(); applyLang(); route(); });
     on("#depth", "input", (e) => { SET.depth = +e.target.value; $("#depthVal").textContent = SET.depth; $("#depthInfo").textContent = depthInfo(SET.depth); });
     on("#depth", "change", () => { saveSet(); toast(t("Depth saved")); });
@@ -707,6 +743,7 @@
     if (v === "performance") bindPerformance();
     if (v === "settings") bindSettings();
     if (v === "overview") bindOverview();
+    bindBatch();
     animate(v);
   }
   function bindOverview() {
@@ -714,13 +751,6 @@
     document.querySelectorAll(".profile img").forEach((i) => (i.onerror = () => (i.style.visibility = "hidden")));
     const P = $("#fPeriod"), M = $("#fMode");
     if (P) { P.onchange = () => { filt.period = P.value; route(); }; M.onchange = () => { filt.mode = M.value; route(); }; }
-    const go = $("#batchGo");
-    if (go) go.onclick = () => {
-      const n = +$("#batchN").value;
-      const ids = hist().filter((h) => h.r === "chess" && !GAMES[h.id]).slice(0, n).map((h) => h.id);
-      runBatch(ids);
-    };
-    const c = $("#batchCancel"); if (c) c.onclick = () => { batch.cancel = true; batch.text = t("Cancelling …"); };
     const mb = $("#manualBtn");
     if (mb) mb.onclick = async () => {
       const v = $("#manualUser").value.trim(); if (!v) return;
@@ -734,7 +764,8 @@
   window.addEventListener("hashchange", route);
   $("#syncBtn").onclick = () => (user() ? sync(false) : toast(t("No account connected")));
 
-  function applyLang() { KB_I18N.applyDom(); updateChip(); $("#syncBtn").title = ""; }
+  function applyPrefs() { $("#kofiBtn").style.display = SET.showKofi === false ? "none" : ""; }
+  function applyLang() { KB_I18N.applyDom(); updateChip(); applyPrefs(); }
   KB_I18N.onChange(() => { SET.lang = KB_I18N.current(); applyLang(); route(); });
   Promise.all([load(), KB_I18N.ready]).then(() => {
     KB_I18N.setLang(SET.lang); applyLang();

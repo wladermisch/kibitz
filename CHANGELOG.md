@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.5.0
+- Settings: turn off the Support button in the dashboard header and the Kibitz entry in the chess.com sidebar.
+- Batch analysis moved to Settings and the Performance tab. New option to analyse all games, with cancel. The page no longer re-renders after every game, only the progress panel updates.
+- Project website on GitHub Pages (`docs/`).
 - Interface is now **English by default**, with a language switch (English / German) in the settings. More languages can be added as pull requests.
 - Ko-fi support links (settings, dashboard, README).
 - Store description is in English.

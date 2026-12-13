@@ -4,7 +4,7 @@
 
 <p align="center">
 Partieanalyse für chess.com, die auf deinem eigenen Rechner läuft, plus Dashboard für dein Konto.<br>
-<a href="README.md">English version</a>
+<a href="https://wladermisch.github.io/kibitz/">Webseite</a> · <a href="README.md">English version</a>
 </p>
 
 <p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Unterstütze mich auf Ko-fi"></a></p>

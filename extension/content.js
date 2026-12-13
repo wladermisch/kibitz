@@ -78,8 +78,12 @@ KB_I18N.ready.then(() => {
   }
 
   // Kibitz-Eintrag in der linken Chess.com-Navigation → öffnet das Dashboard
+  let showNav = true;
+  chrome.storage.local.get("settings").then((r) => { showNav = !(r.settings && r.settings.showNav === false); if (!showNav) removeNav(); else addNavLink(); });
+  chrome.storage.onChanged.addListener((ch) => { if (ch.settings) { showNav = !(ch.settings.newValue && ch.settings.newValue.showNav === false); showNav ? addNavLink() : removeNav(); } });
+  const removeNav = () => document.querySelectorAll("[data-kibitz-nav]").forEach((n) => n.remove());
   function addNavLink() {
-    if (document.querySelector("[data-kibitz-nav]")) return;
+    if (!showNav || document.querySelector("[data-kibitz-nav]")) return;
     const host = document.querySelector("#favorited-tabs");
     const model = host && (host.querySelector("[data-pin]") || host.firstElementChild);
     if (!model) return;

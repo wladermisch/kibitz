@@ -4,7 +4,7 @@
 
 <p align="center">
 Post-game analysis for chess.com that runs on your own machine, plus a dashboard for your account.<br>
-<a href="README.de.md">Deutsche Version</a>
+<a href="https://wladermisch.github.io/kibitz/">Website</a> · <a href="README.de.md">Deutsche Version</a>
 </p>
 
 <p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a></p>

@@ -10,3 +10,5 @@ Kibitz bundles the following components.
 | [Geist](https://github.com/vercel/geist-font) (variable) | `extension/fonts/body.woff2` | SIL OFL 1.1 (`extension/fonts/LICENSE-geist.txt`) |
 
 The Stockfish source code is available from the Stockfish project and from the npm package above.
+
+The project website in `docs/` reuses the same two fonts (Bricolage Grotesque and Geist, SIL OFL 1.1; licenses in `docs/fonts/`).

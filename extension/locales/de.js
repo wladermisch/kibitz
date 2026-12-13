@@ -330,5 +330,18 @@
   "Could not find a game ID in the URL.": "Konnte keine Partie-ID in der URL finden.",
   "Kibitz – local analysis (free)": "Kibitz – lokale Analyse (kostenlos)",
   "Kibitz – open dashboard": "Kibitz – Dashboard öffnen",
-  "Game review": "Partieanalyse"
+  "Game review": "Partieanalyse",
+  "Move quality and mistake statistics need analysed games. Pick how many of your games Kibitz should check in the background – or all of them. You can cancel at any time; finished games are kept.": "Für Zugqualität und Fehlerstatistiken müssen Partien analysiert werden. Wähle, wie viele deiner Partien Kibitz im Hintergrund prüfen soll – oder alle. Du kannst jederzeit abbrechen; fertige Partien bleiben erhalten.",
+  "Appearance": "Darstellung",
+  "Show Support button in the header": "Support-Button in der Kopfzeile anzeigen",
+  "The Ko-fi button at the top right of this dashboard.": "Der Ko-fi-Button oben rechts in diesem Dashboard.",
+  "Show Kibitz in the chess.com sidebar": "Kibitz in der chess.com-Seitenleiste anzeigen",
+  "The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.": "Der Kibitz-Eintrag in der linken Navigation von chess.com. Wirkt sofort in geöffneten chess.com-Tabs.",
+  "More analysed games mean more key moments here.": "Je mehr Partien analysiert sind, desto mehr Schlüsselmomente erscheinen hier.",
+  "Number of games": "Anzahl der Partien",
+  "Latest {n}": "Letzte {n}",
+  "All {n} unanalysed": "Alle {n} nicht analysierten",
+  "{n} games not analysed yet.": "{n} Partien noch nicht analysiert.",
+  "All games are analysed.": "Alle Partien sind analysiert.",
+  "Analyse {n} games? This can take a long time. You can cancel at any time; games that are finished are kept.": "{n} Partien analysieren? Das kann lange dauern. Du kannst jederzeit abbrechen; fertige Partien bleiben erhalten."
 };

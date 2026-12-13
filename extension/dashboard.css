@@ -180,3 +180,9 @@ nav a.active::after { animation: grow-x .25s ease-out; }
 .foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .foot a:hover { color: var(--text); }
 @media (max-width: 1180px) { #kofiBtn span:last-child { display: none; } #syncStatus { display: none; } }
+
+/* Analyse games panel */
+.batch-panel { min-height: 76px; }
+.batch-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.batch-text { margin: 8px 0 0; font-size: 13px; }
+.batch-panel .btn.danger { margin-top: 8px; }
