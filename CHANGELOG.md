@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.2
+- Dashboard: "Your latest game" card with a button to analyse it (or view the analysis).
+- New blue look: shared palette with the web app, slowly drifting gradient background, gradient cards for profile and latest game.
+- Web app on computers: dedicated review layout (board in window height, side panel with moves, play/pause, keys: arrows, Space, F) with the dashboard header; analyses open in the same tab.
+
 ## 0.6.1
 - Fix (fair play): the analysis now ends as soon as the page is no longer the analysed game, for example after a rematch or a new game. Before, arrows and symbols of the old game could stay over a live game.
 - Fix: only one Kibitz review button in the game-over window.
