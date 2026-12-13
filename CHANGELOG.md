@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: "Set up for this computer" button (Settings > Performance) picks preset, depth and fast first pass from the reported cores and memory.
+- Maia setting renamed to "Enable Maia move estimation"; clearer explanation of the "decided from" threshold (advantage in pawns).
 
 ## 0.6.5
 - Fix: "Extension context invalidated" errors on chess.com tabs that were open while the extension was reloaded or updated; the orphaned script now stops quietly (and a click on the Kibitz entry reloads the tab).

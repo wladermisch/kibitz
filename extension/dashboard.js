@@ -667,7 +667,7 @@
         <div class="engbox" id="engBox"></div>
         <div class="hint">${t("Lite is small, starts instantly and is very strong on browser hardware. Full is a bigger network: slightly more accurate, but about twice as slow and it uses more memory (at most 3 engines run at once). It is downloaded once and stays in your browser.")}</div></div>
       ${`<div class="field"><label class="t">Maia 3 · ${t("human-like moves")}</label><div class="engbox" id="maiaBox"></div>
-        <div class="field switch" style="margin-top:8px"><div><b>${t("Show Maia move estimates")}</b><div class="hint">${t("Shows which moves players of the mover's rating would most likely have played, and how likely the played move was. Off: no box and no calculations. The download stays.")}</div></div><input type="checkbox" id="maiaOn" ${SET.maia !== false ? "checked" : ""}></div>
+        <div class="field switch" style="margin-top:8px"><div><b>${t("Enable Maia move estimation")}</b><div class="hint">${t("Calculates which moves players of the mover's rating would most likely have played, and shows them in the review. Off: nothing is calculated and nothing is shown. The download stays.")}</div></div><input type="checkbox" id="maiaOn" ${SET.maia !== false ? "checked" : ""}></div>
         <div class="hint">${t("Maia predicts which move players of your rating would choose. In the review it shows next to each move how likely a human would have played it. Optional download, runs fully in your browser.")}</div></div>`}
       <div class="field"><label class="t">${t("Analysis depth")}</label>
         <div class="range-row"><input type="range" id="depth" min="8" max="24" step="1" value="${SET.depth}"><div class="range-val" id="depthVal">${SET.depth}</div></div>
@@ -675,12 +675,14 @@
     </div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Performance")}</h2>
       <div class="modes" id="modes">${Object.entries(PRESETS).map(([k, m]) => `<div class="mode ${SET.preset === k ? "sel" : ""}" data-k="${k}"><div>${m.icon} <b>${m.name}</b></div><div class="w">${m.workers}×</div><small>${m.desc}</small></div>`).join("")}</div>
+      <div class="row-btns" style="margin:4px 0 10px"><button class="btn primary" id="autoTune">⚙ ${t("Set up for this computer")}</button></div>
+      <div class="hint" id="autoInfo">${t("Picks preset, analysis depth and fast first pass from your processor cores and memory, for a good balance of speed and load. Your engine model is kept unless it is too heavy for this computer.")}</div>
       <div class="hint">${t("Your computer reports {n} logical cores. “×” is the number of parallel engines, each analysing different positions.", { n: `<b>${CORES}</b>` })}</div>
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
       <div class="field switch"><div><b>${t("Fast first pass")}</b><div class="hint">${t("Every position is checked shallowly first. If it is already clearly decided, it is not analysed deeper – saves a lot of time.")}</div></div><input type="checkbox" id="quick" ${SET.quick ? "checked" : ""}></div>
       <div class="field" style="max-width:520px"><label class="t">${t("Counts as “decided” from")}</label>
         <div class="range-row"><input type="range" id="decisive" min="300" max="1500" step="50" value="${SET.decisive}"><div class="range-val" id="decVal" style="font-size:16px">±${(SET.decisive / 100).toFixed(1)}</div></div>
-        <div class="hint">${t("Pawn units of advantage. Lower = faster, but less accurate in narrowly winning positions.")}</div></div>
+        <div class="hint">${t("Advantage in pawns: +1.0 is about one pawn ahead, a knight or bishop is worth about 3, a queen about 9. From this advantage on, a position counts as decided and is not analysed deeper. Lower = faster, but less accurate in narrowly winning positions.")}</div></div>
     </div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Data")}</h2>
       <p>${t("Stored: {hist} games in history · {games} deep analyses · {cache} cached positions. Everything stays local in your browser.", { hist: `<b>${Object.keys(HIST).length}</b>`, games: `<b>${Object.keys(GAMES).length}</b>`, cache: `<b>${CACHE_N}</b>` })}</p>
@@ -697,6 +699,22 @@
     const mb = $("#maiaBox");
     if (mb) KBEngines.box("maia", mb, { t, toast });
   }
+  // Chooses settings from the hardware the browser reports (cores, memory) – a balance of speed and load, not the maximum
+  async function autoTune() {
+    const cores = CORES, mem = navigator.deviceMemory || 4; // deviceMemory is capped at 8 by the browser
+    const weak = cores <= 2 || mem <= 2, strong = cores >= 8 && mem >= 8;
+    SET.preset = cores <= 3 ? "eco" : "balanced";
+    SET.depth = weak ? 12 : strong ? 16 : 14;
+    SET.quick = true; SET.quickDepth = 8;
+    SET.decisive = weak ? 700 : 900;
+    let note = "";
+    if (SET.model === "full" && (cores < 6 || mem < 8)) { SET.model = "lite"; note = " " + t("Switched to Stockfish Lite, because Full is too heavy for this computer."); }
+    await saveSet();
+    toast(t("Settings adjusted"));
+    render("settings");
+    const info = $("#autoInfo");
+    if (info) info.innerHTML = `<b>${t("Detected {c} cores and about {m} GB memory.", { c: cores, m: navigator.deviceMemory ? (mem >= 8 ? "8+" : mem) : "?" })}</b> ${t("Set: {preset} preset, depth {d}, fast first pass on (decided from ±{x}).", { preset: PRESETS[SET.preset].name, d: SET.depth, x: (SET.decisive / 100).toFixed(1) })}${note}`;
+  }
   function bindSettings() {
     const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
     on("#showKofi", "change", (e) => { SET.showKofi = e.target.checked; saveSet(); applyPrefs(); toast(t("Saved")); });
@@ -704,6 +722,7 @@
     on("#lang", "change", async (e) => { SET.lang = e.target.value; KB_I18N.setLang(SET.lang); await saveSet(); applyLang(); route(); });
     on("#depth", "input", (e) => { SET.depth = +e.target.value; $("#depthVal").textContent = SET.depth; $("#depthInfo").textContent = depthInfo(SET.depth); });
     on("#depth", "change", () => { saveSet(); toast(t("Depth saved")); });
+    on("#autoTune", "click", autoTune);
     on("#hideEngineRow", "change", (e) => { SET.hideEngineRow = e.target.checked; saveSet(); toast(t("Saved")); });
     on("#maiaOn", "change", (e) => { SET.maia = e.target.checked; saveSet(); toast(t("Saved")); });
     on("#model", "change", async (e) => {
