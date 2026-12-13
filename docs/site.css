@@ -250,3 +250,5 @@ details p { margin: 0 0 18px; }
 .inst-switch { grid-column: 1 / -1; }
 .inst-switch .btn { background: transparent; color: var(--ivory); border: 1px solid var(--line); cursor: pointer; font: inherit; font-size: 14px; }
 .inst-switch .btn:hover { border-color: var(--indigo); }
+.foot-count b { color: var(--ivory); font-family: var(--display); font-size: 18px; }
+.foot-count[hidden] { display: none; }

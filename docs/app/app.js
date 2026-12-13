@@ -87,6 +87,11 @@
     document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === name));
     window.scrollTo(0, 0);
   }
+  // Desktop browsers get the dashboard (dash.html, the extension's dashboard) instead of the phone layout
+  const qv = new URLSearchParams(location.search).get("view");
+  if (qv === "mobile" || qv === "desktop") { localStorage.setItem("kb-view", qv); history.replaceState(null, "", location.pathname + location.hash); }
+  const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) && matchMedia("(hover: hover) and (pointer: fine)").matches && innerWidth >= 900;
+  const wantDash = () => isDesktop() && localStorage.getItem("kb-view") !== "mobile";
   function route() {
     const h = location.hash;
     if (!USER) { stopRun(); show("onboard"); return; }
@@ -98,6 +103,7 @@
       return;
     }
     stopRun();
+    if (wantDash() && !/[?&](url|text|title)=/.test(location.search)) { location.replace("dash.html"); return; }
     if (h === "#/settings") { show("settings"); renderSettings(); }
     else if (h === "#/games") { show("games"); renderGamesView(); }
     else { show("home"); renderHome(); }
@@ -300,8 +306,8 @@
       }
       const m = /chess\.com\/.*?(?:game\/)?(?:live|daily)\/(\d+)/i.exec(text) || /(\d{7,})/.exec(text);
       if (!m) throw new Error(t("This is neither a PGN nor a chess.com game link."));
-      const item = await findById(m[1]);
-      startGame(item);
+      const known = await dbGet(m[1]);
+      startGame(known ? { id: m[1] } : await findById(m[1]));
     } catch (e) { err.textContent = e.message; }
   }
 
@@ -335,6 +341,7 @@
       ]);
       const rec = { id: g.id, kind: g.kind || "live", ts: Date.now(), depth: SET.depth, ...r };
       await dbPut(rec);
+      deskPush([rec]).catch(() => {});
       if (EXT && numericId(rec.id)) ask("push", { games: { [rec.id]: toExt(rec) }, reviews: { [rec.id]: packRec(rec) } });
       if (run === my) { run = null; $("#progress").hidden = true; openRecord(rec); }
     } catch (e) {
@@ -577,6 +584,7 @@
     $("#sDepth").value = SET.depth; $("#sDepthV").textContent = SET.depth;
     $("#sSpeed").value = SET.speed;
     renderExtNote();
+    $("#deskRow").hidden = !(isDesktop() && localStorage.getItem("kb-view") === "mobile");
     $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto; $("#sSound").checked = SET.sound !== false;
     const n = (await dbAll()).length;
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
@@ -604,6 +612,39 @@
       plies: r.plies, acc: r.acc, cnt: r.cnt, depth: r.depth, preset: "web", model: "lite", ts: r.ts, graph: r.graph, moments: r.moments, phase: r.phase };
   };
   const fromExt = (g, rv) => ({ ...g, headers: rv.headers || { White: g.white, Black: g.black, Result: g.result, Date: g.date }, cls: rv.cls, fens: rv.fens, moves: rv.moves, pos: rv.pos });
+  // ---------- Shared storage with the desktop dashboard (dash.html uses the same IndexedDB "kibitz-desk") ----------
+  const DESK = new Promise((res) => {
+    try {
+      const r = indexedDB.open("kibitz-desk", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch { res(null); }
+  });
+  const dreq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  async function deskPush(recs) {
+    const db = await DESK; recs = recs.filter((r) => numericId(r.id));
+    if (!db || !recs.length) return;
+    const games = (await dreq(db.transaction("kv").objectStore("kv").get("games"))) || {};
+    const tx = db.transaction("kv", "readwrite"), s = tx.objectStore("kv");
+    recs.forEach((r) => { games[r.id] = toExt(r); s.put(packRec(r), "rv:" + r.id); });
+    s.put(games, "games");
+    await new Promise((res) => (tx.oncomplete = res));
+  }
+  async function deskPull() {
+    const db = await DESK; if (!db) return false;
+    const s = db.transaction("kv").objectStore("kv");
+    const games = (await dreq(s.get("games"))) || {}, local = await dbAll(), have = new Set(local.map((r) => r.id));
+    let pulled = false;
+    for (const id of Object.keys(games)) {
+      if (have.has(id)) continue;
+      const rv = await dreq(db.transaction("kv").objectStore("kv").get("rv:" + id));
+      if (rv && rv.fens) { await dbPut(fromExt(games[id], rv)); pulled = true; }
+    }
+    const missing = local.filter((r) => numericId(r.id) && !games[r.id]);
+    if (missing.length) await deskPush(missing);
+    return pulled;
+  }
   function renderExtNote() {
     const e = $("#extNote"); if (!e) return;
     e.textContent = EXT ? t("Connected to the Kibitz extension (version {v}). Analyses and your username are shared both ways.", { v: EXT })
@@ -722,8 +763,7 @@
     const text = ["text", "url", "title"].map((k) => q.get(k)).filter(Boolean).join("\n").trim();
     if (!text) return;
     history.replaceState(null, "", location.pathname + location.hash);
-    if (USER) { history.replaceState(null, "", "#/games"); route(); }
-    if (USER) { history.replaceState(null, "", "#/games"); route(); }
+    if (USER && !wantDash()) { history.replaceState(null, "", "#/games"); route(); }
     $("#importText").value = text; $("#importer").open = true;
     if (/\[|1\./.test(text) || USER) runImport();
   }
@@ -733,7 +773,7 @@
     KB_I18N.applyDom();
     bind();
     renderChip();
-    syncExt().finally(() => {
+    deskPull().catch(() => {}).then(() => syncExt()).finally(() => {
       route(); handleLaunch();
       if (USER) refresh();
     });

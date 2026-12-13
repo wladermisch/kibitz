@@ -24,6 +24,8 @@
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
   const DEFAULTS = { lang: "en", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", quick: true, quickDepth: 8, decisive: 900, username: "", historyMonths: 12 };
 
+  // In the web app, links open the game inside the app instead of on chess.com
+  const gameUrl = (kind, id, move) => (window.KB_GAME_URL ? window.KB_GAME_URL(kind, id, move) : `https://www.chess.com/game/${kind || "live"}/${id}?fgr=auto${move ? "&move=" + move : ""}`);
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -553,7 +555,7 @@
         ${boardSvg(m.fen, m.color === "b", bad && !open ? [] : [from, to], open && bad ? m.best : null)}
         <div class="mtext">${bad ? (open ? `${t("You")}: <b>${esc(m.san)}</b> <span class="muted">(${t("−{n}% win chance", { n: m.loss })})</span><br>${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b>` : `<span class="muted">${t("Find the better move to")}</span> <b>${esc(m.san)}</b>`) : `<b>${esc(m.san)}</b> <span class="muted">${t("was {cls}", { cls: info.name.toLowerCase() })}</span>`}</div>
         <div class="mfoot"><span class="muted">${t("vs {opp}", { opp: esc(m.opp || "?") })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}</span>
-          <span class="actions">${bad && !open ? `<button class="btn sm" data-reveal="${key}">${t("Solution")}</button>` : ""}<a class="btn sm" target="_blank" rel="noopener" href="https://www.chess.com/game/${m.g.kind || "live"}/${m.g.id}?fgr=auto&move=${m.p}">${t("Open")}</a></span></div></div>`;
+          <span class="actions">${bad && !open ? `<button class="btn sm" data-reveal="${key}">${t("Solution")}</button>` : ""}<a class="btn sm" target="_blank" rel="noopener" href="${gameUrl(m.g.kind, m.g.id, m.p)}">${t("Open")}</a></span></div></div>`;
     }).join("");
     el.querySelectorAll("[data-reveal]").forEach((b) => (b.onclick = () => { revealed.add(b.dataset.reveal); renderMoments(); }));
   }
@@ -593,7 +595,7 @@
       <td><span class="acc-n">${f1(accOf(g))}</span>${cc ? ` <span class="muted">/ ${f1(g.acc[1])}</span>` : ""}<div class="muted">${cc ? "chess.com" : a ? t("local") : ""}</div></td>
       <td>${a ? `<span style="color:#fa412d">${an.blunder || 0}</span> · <span style="color:#ffa459">${an.mistake || 0}</span> · <span style="color:#ff7769">${an.miss || 0}</span>` : `<span class="muted">–</span>`}</td>
       <td>${a ? spark(a.graph) : ""}</td>
-      <td class="actions"><a class="btn sm" target="_blank" rel="noopener" href="https://www.chess.com/game/${g.k}/${g.id}?fgr=auto">${a ? t("View") : t("Analyse")}</a></td></tr>`;
+      <td class="actions"><a class="btn sm" target="_blank" rel="noopener" href="${gameUrl(g.k, g.id)}">${a ? t("View") : t("Analyse")}</a></td></tr>`;
     }).join("");
     $("#gamesTable").innerHTML = `<table><thead><tr><th>${t("Opponent")}</th><th>${t("Result")}</th><th>${t("Rating")}</th><th>${t("Accuracy")}</th><th title="${t("Blunders · Mistakes · Misses")}">${t("Errors")}</th><th>${t("Trend")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       ${L.length > shown ? `<div style="text-align:center;margin-top:14px"><button class="btn" id="more">${t("Show more ({n})", { n: L.length - shown })}</button></div>` : ""}`;
@@ -735,6 +737,7 @@
 
   // ---------- Update notice (looks at the latest GitHub release, at most every 12 h) ----------
   async function checkUpdate() {
+    if (window.KB_WEB) return;
     const cur = chrome.runtime.getManifest().version, num = (v) => String(v).replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
     const newer = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
     const { upd } = await chrome.storage.local.get("upd");

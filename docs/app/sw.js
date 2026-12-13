@@ -1,8 +1,9 @@
 // Offline shell for the Kibitz web app. Bump VERSION when files change.
-const VERSION = "kibitz-app-v11";
+const VERSION = "kibitz-app-v12";
 const FILES = [
   "./", "index.html", "app.css", "app.js", "web-engine.js", "core.js", "i18n.js", "locales/de.js", "locales/app-de.js",
   "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm",
+  "dash.html", "dashboard.js", "dashboard.css", "desk-shim.js", "desk-boot.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "../fonts/display.woff2", "../fonts/body.woff2", "../logo.svg", "../favicon.png",
 ];

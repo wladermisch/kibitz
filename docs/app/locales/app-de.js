@@ -1,5 +1,7 @@
 // German strings that are only used by the web app (the shared ones live in locales/de.js).
 Object.assign((window.KB_LOCALES = window.KB_LOCALES || {
+  "Switch to the desktop layout": "Zur Desktop-Ansicht wechseln",
+  "Switch to the phone layout": "Zur Handy-Ansicht wechseln",
   "Move sounds": "Zugtöne",
   "Your statistics": "Deine Statistiken",
   "Last {n} games": "Letzte {n} Partien",

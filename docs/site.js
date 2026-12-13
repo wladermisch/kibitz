@@ -13,7 +13,15 @@
   let saved = null; try { saved = localStorage.getItem("kb-lang"); } catch {}
   const start = saved || ((navigator.language || "").toLowerCase().startsWith("de") ? "de" : "en");
   const L = () => document.documentElement.lang;
+  function userCount() {
+    const box = document.getElementById("userCount");
+    if (!box) return;
+    fetch("https://kibitz-users.ermisch-wlad.workers.dev/stats").then((r) => r.json()).then((d) => {
+      if (d && d.users > 0) { document.getElementById("ucN").textContent = d.users.toLocaleString(); box.hidden = false; }
+    }).catch(() => {});
+  }
   function initPage() {
+    userCount();
     // ---------- install section: pick extension or web app by device ----------
     const inst = document.getElementById("install");
     if (inst) {

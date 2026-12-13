@@ -4,6 +4,7 @@
 
 <p align="center">
 Partieanalyse für chess.com, die auf deinem eigenen Rechner läuft, plus Dashboard für dein Konto.<br>
+<img alt="Web-App-Nutzer" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fkibitz-users.ermisch-wlad.workers.dev%2Fstats&query=%24.users&label=Web-App-Nutzer&color=7a88ff"><br>
 <a href="https://wladermisch.github.io/kibitz/">Webseite</a> · <a href="https://wladermisch.github.io/kibitz/app/">Web-App</a> · <a href="README.md">English version</a>
 </p>
 
