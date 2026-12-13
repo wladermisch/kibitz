@@ -159,7 +159,9 @@
     const u = user();
     $("#accText").textContent = u ? u : t("Not connected");
     const av = (PROFILE && lc(PROFILE.username) === lc(u) && PROFILE.player && PROFILE.player.avatar) || (ACCOUNT && lc(ACCOUNT.username) === lc(u) && ACCOUNT.avatar) || "";
-    $("#accAv").innerHTML = av ? `<img src="${esc(av)}" alt="" onerror="this.remove()">` : esc((u || "?")[0].toUpperCase());
+    const letter = esc((u || "?")[0].toUpperCase());
+    $("#accAv").innerHTML = av ? `<img src="${esc(av)}" alt="">` : letter;
+    const avImg = $("#accAv img"); if (avImg) avImg.addEventListener("error", () => { $("#accAv").textContent = (u || "?")[0].toUpperCase(); });
     renderAccountMenu();
     $("#accChip").title = u ? (ACCOUNT && ACCOUNT.username === u ? t("Detected automatically from chess.com") : t("Entered manually")) : t("Sign in on chess.com or enter your username in the settings");
   }
