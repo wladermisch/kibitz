@@ -189,6 +189,7 @@
     $("#chipAv").innerHTML = av ? `<img src="${esc(av)}" alt="">` : esc(USER[0].toUpperCase());
     const img = $("#chipAv img"); if (img) img.addEventListener("error", () => ($("#chipAv").textContent = USER[0].toUpperCase()));
     $("#chipName").textContent = USER;
+    $("#dName").textContent = USER; $("#dAv").innerHTML = $("#chipAv").innerHTML;
   }
   const ago = (ts) => {
     const s = Math.max(0, (Date.now() - ts) / 1000), rtf = new Intl.RelativeTimeFormat(KB_I18N.locale(), { numeric: "auto" });
