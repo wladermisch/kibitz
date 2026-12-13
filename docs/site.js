@@ -17,7 +17,7 @@
     const boxes = document.querySelectorAll(".uc-box");
     if (!boxes.length) return;
     fetch("https://kibitz-users.ermisch-wlad.workers.dev/stats").then((r) => r.json()).then((d) => {
-      if (!d || !(d.users > 0)) return;
+      if (!d || !(d.users >= 10)) return;
       document.querySelectorAll(".uc-n").forEach((n) => (n.textContent = d.users.toLocaleString()));
       boxes.forEach((b) => (b.hidden = false));
     }).catch(() => {});

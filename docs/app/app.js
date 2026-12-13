@@ -88,10 +88,11 @@
     window.scrollTo(0, 0);
   }
   // Desktop browsers get the dashboard (dash.html, the extension's dashboard) instead of the phone layout
+  localStorage.removeItem("kb-view"); // older versions kept the choice forever; now it only lasts for the visit
   const qv = new URLSearchParams(location.search).get("view");
-  if (qv === "mobile" || qv === "desktop") { localStorage.setItem("kb-view", qv); history.replaceState(null, "", location.pathname + location.hash); }
+  if (qv === "mobile" || qv === "desktop") { sessionStorage.setItem("kb-view", qv); history.replaceState(null, "", location.pathname + location.hash); }
   const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) && matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const wantDash = () => isDesktop() && localStorage.getItem("kb-view") !== "mobile";
+  const wantDash = () => isDesktop() && sessionStorage.getItem("kb-view") !== "mobile";
   function route() {
     const h = location.hash;
     if (!USER) { stopRun(); show("onboard"); return; }
@@ -584,7 +585,7 @@
     $("#sDepth").value = SET.depth; $("#sDepthV").textContent = SET.depth;
     $("#sSpeed").value = SET.speed;
     renderExtNote();
-    $("#deskRow").hidden = !(isDesktop() && localStorage.getItem("kb-view") === "mobile");
+    $("#deskRow").hidden = !(isDesktop() && sessionStorage.getItem("kb-view") === "mobile");
     $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto; $("#sSound").checked = SET.sound !== false;
     const n = (await dbAll()).length;
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
