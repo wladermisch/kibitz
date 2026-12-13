@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.6.4
 - Fix: after a test move on the chess.com analysis board the board no longer stays veiled (chess.com's `analysis-overlay`), and the arrow/symbols of the main line no longer stay over your own variation.
 - Maia box keeps a fixed height and its last content while the next position is computed (no more jumping sidebar); the played move and Stockfish's best move are marked. Maia can be switched off in Settings without deleting the download.
 - Option "Hide chess.com's own engine row" (on by default) while Kibitz is open.
