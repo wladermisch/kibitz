@@ -1,5 +1,6 @@
 // German strings that are only used by the web app (the shared ones live in locales/de.js).
 Object.assign((window.KB_LOCALES = window.KB_LOCALES || {
+  "Move sounds": "Zugtöne",
   "Your statistics": "Deine Statistiken",
   "Last {n} games": "Letzte {n} Partien",
   "Wins / draws / losses": "Siege / Remis / Niederlagen",

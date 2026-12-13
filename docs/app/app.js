@@ -362,7 +362,7 @@
     const { rec, flipped } = V, H = rec.headers || {};
     const side = (c) => {
       const name = c === "w" ? H.White : H.Black, elo = c === "w" ? H.WhiteElo : H.BlackElo, acc = rec.acc[c];
-      return `<span class="sw ${c}"></span><b class="pn">${esc(name || (c === "w" ? t("White") : t("Black")))}</b>${elo ? `<small>(${esc(elo)})</small>` : ""}<span class="pacc"><small>${t("Accuracy")}</small> ${f1(acc)}</span>`;
+      return `<span class="sw ${c}"></span><b class="pn">${esc(name || (c === "w" ? t("White") : t("Black")))}</b>${elo ? `<small>(${esc(elo)})</small>` : ""}<span class="pacc" data-c="${c}"><small>${t("Accuracy")}</small> <b>${f1(acc)}</b></span>`;
     };
     $("#pbTop").innerHTML = side(flipped ? "w" : "b");
     $("#pbBot").innerHTML = side(flipped ? "b" : "w");
@@ -424,12 +424,58 @@
     document.querySelectorAll("#review [data-ply]").forEach((b) => (b.onclick = () => { go(+b.dataset.ply); document.body.classList.remove("sheet-open"); }));
     $("#board").classList.toggle("flipped", V.flipped);
   }
+  // accuracy up to the current move (same formula as the core), so the number moves with the game
+  function runAcc(rec) {
+    if (rec._run) return rec._run;
+    const run = { w: [], b: [] }, per = { w: [], b: [] }, out = [{ w: null, b: null }];
+    try {
+      rec.moves.forEach((m, i) => {
+        const wpB = FGRCore.wpStm(rec.pos, i), wpA = 1 - FGRCore.wpStm(rec.pos, i + 1), d = Math.max(0, (wpB - wpA) * 100);
+        const col = m.color || (i % 2 ? "b" : "w");
+        per[col].push(Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.1112 * Math.pow(d, 0.8)) - 3.1669)));
+        const mean = (arr) => arr.length ? (arr.reduce((x, y) => x + y, 0) / arr.length + arr.length / arr.reduce((s, x) => s + 1 / Math.max(x, 1), 0)) / 2 : null;
+        out.push({ w: mean(per.w), b: mean(per.b) });
+      });
+    } catch { return (rec._run = null); }
+    return (rec._run = out);
+  }
   function go(p) {
     if (!V) return;
+    const from = V.ply;
     V.ply = Math.max(0, Math.min(V.rec.moves.length, p));
-    renderBoard(); renderInfo();
+    const step = V.ply - from;
+    renderBoard(Math.abs(step) === 1 ? step : 0); renderInfo();
+    if (Math.abs(step) === 1) playSound(step > 0 ? V.rec.moves[V.ply - 1] : V.rec.moves[from - 1], V.ply === V.rec.moves.length && step > 0);
   }
-  function renderBoard() {
+  // ---------- Sounds (synthesised, no audio files) ----------
+  let AC = null;
+  function tone(freq, dur, type, gain, delay = 0, slide = 0) {
+    const t0 = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+    g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  function click(dur, gain, cutoff, delay = 0) {
+    const n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t0 = AC.currentTime + delay;
+    s.buffer = buf; f.type = "lowpass"; f.frequency.value = cutoff; g.gain.value = gain;
+    s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0);
+  }
+  function playSound(m, last) {
+    if (SET.sound === false || !m) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === "suspended") AC.resume();
+      const san = m.san || "";
+      if (last && /#/.test(san)) { tone(520, 0.18, "triangle", 0.18); tone(390, 0.3, "triangle", 0.18, 0.14); return; }
+      if (/^O-O/.test(san)) { click(0.06, 0.8, 1800); click(0.06, 0.9, 1400, 0.11); return; }
+      if (/\+/.test(san)) { click(0.05, 0.7, 2200); tone(880, 0.12, "sine", 0.1, 0.03); return; }
+      if (/x/.test(san)) { click(0.09, 1.2, 1200); tone(140, 0.08, "sine", 0.25, 0, -60); return; }
+      click(0.05, 0.8, 1600); tone(260, 0.05, "sine", 0.12, 0, -90);
+    } catch { /* audio unavailable */ }
+  }
+  function renderBoard(step) {
     const { rec, ply, flipped } = V, fen = rec.fens[ply];
     const grid = {};
     fen.split(" ")[0].split("/").forEach((row, i) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } grid["abcdefgh"[f] + (8 - i)] = ch; f++; } });
@@ -443,7 +489,7 @@
     }
     // best-move arrow for the move that was just played
     let arrow = "";
-    if (V.best && mv && BAD.includes(c)) {
+    if (V.best && mv) {
       const best = rec.pos[ply - 1].lines[0], played = mv.from + mv.to + (mv.promotion || "");
       if (best && best.uci !== played) {
         const pt = (q) => { const f = q.charCodeAt(0) - 97, r = +q[1] - 1; return [(flipped ? 7 - f : f) + 0.5, flipped ? r + 0.5 : 7.5 - r]; };
@@ -453,6 +499,25 @@
       }
     }
     $("#board").innerHTML = h + arrow;
+    if (step && mv !== undefined) slide(step);
+  }
+  // slide the moved piece from its old square (forward) or back to where it came from (backward)
+  function slide(step) {
+    const { rec, ply, flipped } = V, m = step > 0 ? rec.moves[ply - 1] : rec.moves[ply];
+    if (!m) return;
+    const board = $("#board"), sqs = board.querySelectorAll(".sq");
+    const idx = (sq) => { const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1; return (flipped ? r : 7 - r) * 8 + (flipped ? 7 - f : f); };
+    const dest = step > 0 ? m.to : m.from, src = step > 0 ? m.from : m.to;
+    const sd = sqs[idx(dest)], pc = sd && sd.querySelector(".pc");
+    if (!pc || !board.animate) return;
+    const di = idx(dest), si = idx(src), dx = (si % 8) - (di % 8), dy = Math.floor(si / 8) - Math.floor(di / 8);
+    const fly = document.createElement("div");
+    fly.className = "fly"; fly.style.cssText = `left:${(di % 8) * 12.5}%;top:${Math.floor(di / 8) * 12.5}%`;
+    fly.innerHTML = pc.outerHTML; pc.style.visibility = "hidden";
+    board.appendChild(fly);
+    const an = fly.animate([{ transform: `translate(${dx * 100}%, ${dy * 100}%)` }, { transform: "none" }], { duration: 140, easing: "ease-out" });
+    const done = () => { fly.remove(); pc.style.visibility = ""; };
+    an.onfinish = an.oncancel = done; setTimeout(done, 400);
   }
   function renderInfo() {
     const { rec, ply } = V, mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
@@ -472,7 +537,7 @@
       const info = c ? CLS[c] : null;
       let sub = "";
       const best = rec.pos[ply - 1].lines[0], played = mv.from + mv.to + (mv.promotion || "");
-      if (c && BAD.includes(c) && best && best.uci !== played) sub = `<div class="sub">${t("Better was {move}", { move: `<b>${esc(sanOf(rec.fens[ply - 1], best.uci))}</b>` })}</div>`;
+      if (best && best.uci !== played) sub = `<div class="sub">${t("Better was {move}", { move: `<b>${esc(sanOf(rec.fens[ply - 1], best.uci))}</b>` })}</div>`;
       html = `<div><b>${esc(mv.san)}</b>${info ? ` <span class="tag" style="background:${info.col}">${info.name}</span>` : ""}${txt ? ` <span class="pill">${esc(txt.replace("+", ""))}</span>` : ""}</div>${sub}`;
       if (ply === rec.moves.length && (rec.headers || {}).Result) html += `<div class="sub muted">${esc(rec.headers.Result)}</div>`;
     }
@@ -484,9 +549,13 @@
     const hb = $(".hbar"); hb.classList.toggle("flipped", V.flipped);
     $("#hFill").style.width = (w * 100).toFixed(1) + "%";
     $("#hTxt").textContent = txt.replace("+", "");
-    $("#hTxt").className = w >= 0.5 !== V.flipped ? "left" : "right";
+    // text sits on the larger side; dark on the light fill, light on the dark rest
+    const fillLeft = !V.flipped, onFill = w >= 0.5, txtLeft = onFill === fillLeft;
+    $("#hTxt").className = (txtLeft ? "left " : "right ") + (onFill ? "on-light" : "on-dark");
     const so = $("#strip .mv.on"), sb = $("#strip");
     if (so) sb.scrollLeft = so.offsetLeft - sb.clientWidth / 2 + so.clientWidth / 2;
+    const ra = runAcc(rec);
+    document.querySelectorAll(".pacc[data-c]").forEach((e) => { const v = ra ? ra[ply][e.dataset.c] : rec.acc[e.dataset.c]; e.querySelector("b").textContent = v == null ? "–" : f1(v); });
     $("#aPrev").disabled = ply === 0; $("#aNext").disabled = ply === rec.moves.length;
     const on = $("#moves .mv.on"), box = $("#moves");
     if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2 + on.clientHeight / 2;
@@ -501,7 +570,7 @@
     $("#sDepth").value = SET.depth; $("#sDepthV").textContent = SET.depth;
     $("#sSpeed").value = SET.speed;
     renderExtNote();
-    $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto;
+    $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto; $("#sSound").checked = SET.sound !== false;
     const n = (await dbAll()).length;
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
   }
@@ -574,6 +643,7 @@
       localStorage.removeItem("kb-user"); localStorage.removeItem("kb-profile"); localStorage.removeItem("kb-games");
       renderChip(); history.replaceState(null, "", "#/"); route();
     };
+    $("#sSound").onchange = (e) => { SET.sound = e.target.checked; saveSet(); if (SET.sound) playSound({ san: "Nf3" }); };
     $("#sAuto").onchange = (e) => { SET.auto = e.target.checked; saveSet(); toast(t("Saved")); };
     $("#moreBtn").onclick = async () => {
       $("#moreBtn").disabled = true;
