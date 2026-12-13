@@ -267,3 +267,4 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 .badge svg { width: 66%; height: 66%; display: block; } .badge { letter-spacing: -.04em; }
 .fly { position: absolute; width: 12.5%; height: 12.5%; display: grid; place-items: center; z-index: 4; pointer-events: none; }
 .pacc b { font-weight: 800; }
+.deskhint { text-align: center; font-size: 12px; margin: 18px 0 0; } .deskhint a { color: var(--mute); text-decoration: none; opacity: .7; } .deskhint a:hover { opacity: 1; text-decoration: underline; }

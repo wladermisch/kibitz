@@ -91,7 +91,8 @@
   localStorage.removeItem("kb-view"); // older versions kept the choice forever; now it only lasts for the visit
   const qv = new URLSearchParams(location.search).get("view");
   if (qv === "mobile" || qv === "desktop") { sessionStorage.setItem("kb-view", qv); history.replaceState(null, "", location.pathname + location.hash); }
-  const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) && matchMedia("(hover: hover) and (pointer: fine)").matches;
+  // by device type only: touch screens on Windows laptops report a coarse pointer, so pointer media queries are not reliable
+  const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   const wantDash = () => isDesktop() && sessionStorage.getItem("kb-view") !== "mobile";
   function route() {
     const h = location.hash;
@@ -224,6 +225,7 @@
       box.querySelector("[data-latest]").onclick = () => startGame(g);
     }
     renderStats();
+    $("#deskHome").hidden = !isDesktop();
   }
 
   async function renderStats() {
@@ -585,7 +587,7 @@
     $("#sDepth").value = SET.depth; $("#sDepthV").textContent = SET.depth;
     $("#sSpeed").value = SET.speed;
     renderExtNote();
-    $("#deskRow").hidden = !(isDesktop() && sessionStorage.getItem("kb-view") === "mobile");
+    $("#deskRow").hidden = !isDesktop();
     $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto; $("#sSound").checked = SET.sound !== false;
     const n = (await dbAll()).length;
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
