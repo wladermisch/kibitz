@@ -4,6 +4,7 @@
 
 <p align="center">
 Post-game analysis for chess.com that runs on your own machine, plus a dashboard for your account.<br>
+<br>
 <img alt="Web app users" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fkibitz-users.ermisch-wlad.workers.dev%2Fstats&query=%24.users&label=web%20app%20users&color=7a88ff"><br>
 <a href="https://wladermisch.github.io/kibitz/">Website</a> · <a href="https://wladermisch.github.io/kibitz/app/">Web app</a> · <a href="README.de.md">Deutsche Version</a>
 </p>
