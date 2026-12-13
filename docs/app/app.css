@@ -147,3 +147,52 @@ input[type=range] { width: 100%; accent-color: var(--indigo); margin: 4px 0 12px
 @supports (font-size: 1cqw) { .pc { font-size: 11.2cqw; } .badge { font-size: 4.2cqw; } }
 @media (min-width: 760px) { .pc { font-size: 64px; } .badge { font-size: 22px; } }
 .ib svg { display: block; }
+
+/* Signed-in shell */
+.bar-end { display: flex; align-items: center; gap: 6px; }
+.chip { display: flex; align-items: center; gap: 8px; text-decoration: none; padding: 4px 12px 4px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); max-width: 46vw; }
+.chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.av { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--indigo); color: #0d1020; font-weight: 700; overflow: hidden; }
+.av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av.big { width: 64px; height: 64px; font-size: 26px; }
+button.ib { background: none; border: 0; cursor: pointer; }
+body.refreshing #refreshBtn svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+body.onboarding .bar-end, body.onboarding .tabs { display: none; }
+.onboard { display: grid; gap: 16px; justify-items: start; max-width: 460px; margin: 4vh auto 0; }
+.onboard .lede { margin: 0; }
+.onboard .user-form, .onboard .install { width: 100%; display: grid; gap: 10px; }
+.onboard .install { grid-template-columns: 1fr; }
+.user-form input { margin-bottom: 2px; }
+.btn.big { min-height: 54px; font-size: 17px; width: 100%; }
+.profile { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.profile h1 { font-size: clamp(24px, 6vw, 34px); max-width: none; }
+.profile p { margin: 2px 0 0; font-size: 14px; }
+.title-badge { background: #b33; color: #fff; font-size: 13px; padding: 1px 7px; border-radius: 6px; vertical-align: 3px; }
+.ratings { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.rate { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; }
+.rate small { color: var(--mute); }
+.rate b { font-family: var(--display); font-size: 26px; }
+.latest-card { position: relative; display: grid; gap: 12px; padding: 18px; border-radius: 18px; background: linear-gradient(160deg, #232a5c, #181d3c 70%); border: 1px solid var(--indigo); margin-bottom: 8px; }
+.latest-card.done { border-color: var(--line); background: var(--surface); }
+.latest-card > small { color: var(--mute); }
+.l-main { display: flex; align-items: center; gap: 12px; }
+.l-main b { font-family: var(--display); font-size: 20px; }
+.l-main .sub { display: block; color: var(--mute); font-size: 13px; }
+.dot-new { position: absolute; top: 16px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px rgba(111,220,140,.2); }
+.h-page { font-size: 30px; margin-bottom: 14px; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 10px 0 14px; font-weight: 400 !important; }
+.switch-row input { width: 22px; height: 22px; accent-color: var(--indigo); }
+a.btn.more { margin-top: 12px; width: 100%; }
+
+/* Tab bar: bottom on phones, top on wide screens */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(13,16,32,.94); backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs a { display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; text-decoration: none; color: var(--mute); font-size: 12px; }
+.tabs a.on { color: var(--indigo); }
+main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+@media (min-width: 760px) {
+  .tabs { position: sticky; top: 61px; bottom: auto; border-top: 0; border-bottom: 1px solid var(--line); grid-template-columns: repeat(3, 120px); justify-content: center; padding-bottom: 0; z-index: 4; }
+  .tabs a { grid-auto-flow: column; justify-content: center; gap: 8px; font-size: 14px; padding: 12px 0; }
+  .tabs svg { width: 20px; height: 20px; }
+  main { padding-bottom: 64px; }
+}

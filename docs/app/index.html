@@ -20,28 +20,48 @@
 <header class="bar">
   <a class="brand" href="#/" aria-label="Kibitz"><img src="../logo.svg" alt="" width="28" height="28"><b>Kibitz</b></a>
   <div class="bar-end">
-    <a class="ib" href="#/settings" data-i18n-label="Settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+    <button class="ib" id="refreshBtn" type="button" data-i18n-label="Refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg></button>
+    <a class="chip" id="chip" href="#/settings" hidden><span class="av" id="chipAv"></span><span id="chipName"></span></a>
   </div>
 </header>
 
 <main id="main">
 
-  <!-- HOME -->
-  <section id="v-home" class="view">
-    <h1 data-i18n="Review your games, privately.">Review your games, privately.</h1>
-    <p class="lede" data-i18n="Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.">Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.</p>
-
-    <form id="userForm" class="card user-form">
-      <label for="user" data-i18n="chess.com username">chess.com username</label>
-      <div class="row"><input id="user" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. hikaru" data-i18n-placeholder="e.g. hikaru"><button class="btn primary" data-i18n="Load games">Load games</button></div>
-      <p class="hint" id="userHint"></p>
-    </form>
-
-    <div id="installBox" class="card install" hidden>
-      <div><b data-i18n="Install Kibitz">Install Kibitz</b><p data-i18n="Add it to your home screen to open it like an app, also offline.">Add it to your home screen to open it like an app, also offline.</p></div>
-      <button class="btn" id="installBtn" data-i18n="Install">Install</button>
+  <!-- ONBOARDING -->
+  <section id="v-onboard" class="view" hidden>
+    <div class="onboard">
+      <img src="../logo.svg" alt="" width="56" height="56">
+      <h1 data-i18n="Review your games, privately.">Review your games, privately.</h1>
+      <p class="lede" data-i18n="Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.">Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.</p>
+      <form id="userForm" class="card user-form">
+        <label for="user" data-i18n="chess.com username">chess.com username</label>
+        <input id="user" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. hikaru" data-i18n-placeholder="e.g. hikaru">
+        <button class="btn primary big" data-i18n="Continue">Continue</button>
+        <p class="hint" data-i18n="Only public data is loaded. No password needed.">Only public data is loaded. No password needed.</p>
+        <p class="err" id="userErr" role="alert"></p>
+      </form>
     </div>
+  </section>
 
+  <!-- HOME -->
+  <section id="v-home" class="view" hidden>
+    <div class="profile" id="profile"></div>
+    <div class="ratings" id="ratings"></div>
+    <div id="latest"></div>
+    <div id="recentWrap" hidden>
+      <h2 data-i18n="Recent games">Recent games</h2>
+      <ul class="list" id="recent"></ul>
+      <a class="btn more" href="#/games" data-i18n="All games">All games</a>
+    </div>
+    <div id="installBox" class="card install" hidden>
+        <div><b data-i18n="Install Kibitz">Install Kibitz</b><p data-i18n="Add it to your home screen to open it like an app, also offline.">Add it to your home screen to open it like an app, also offline.</p></div>
+        <button class="btn" id="installBtn" data-i18n="Install">Install</button>
+      </div>
+  </section>
+
+  <!-- GAMES -->
+  <section id="v-games" class="view" hidden>
+    <h1 class="h-page" data-i18n="Games">Games</h1>
     <details class="card importer" id="importer">
       <summary data-i18n="Analyse a PGN or a game link">Analyse a PGN or a game link</summary>
       <p class="hint" data-i18n="Paste a PGN or a chess.com game link (for example from the Share button in the chess.com app), or pick a .pgn file. Links need your username above.">Paste a PGN or a chess.com game link (for example from the Share button in the chess.com app), or pick a .pgn file. Links need your username above.</p>
@@ -49,18 +69,14 @@
       <div class="row wrap"><button class="btn primary" id="importGo" data-i18n="Analyse">Analyse</button><label class="btn file"><span data-i18n="Choose .pgn file">Choose .pgn file</span><input type="file" id="importFile" accept=".pgn,text/plain" hidden></label></div>
       <p class="err" id="importErr" role="alert"></p>
     </details>
-
     <div id="savedWrap" hidden>
       <h2 data-i18n="Saved analyses">Saved analyses</h2>
       <ul class="list" id="saved"></ul>
     </div>
-
-    <div id="gamesWrap" hidden>
-      <h2 data-i18n="Your games">Your games</h2>
-      <p class="status" id="gamesStatus" role="status"></p>
-      <ul class="list" id="games"></ul>
-      <button class="btn more" id="moreBtn" hidden data-i18n="Load older games">Load older games</button>
-    </div>
+    <h2 data-i18n="Your games">Your games</h2>
+    <p class="status" id="gamesStatus" role="status"></p>
+    <ul class="list" id="games"></ul>
+    <button class="btn more" id="moreBtn" hidden data-i18n="Load older games">Load older games</button>
   </section>
 
   <!-- ANALYSIS -->
@@ -114,6 +130,12 @@
     <div class="view-head"><a class="btn small" href="#/">← <span data-i18n="Back">Back</span></a><div class="title"><b data-i18n="Settings">Settings</b></div></div>
 
     <div class="card form">
+      <b data-i18n="Account">Account</b>
+      <p class="hint"><span data-i18n="Signed in as">Signed in as</span> <b id="acctName"></b></p>
+      <label class="switch-row" for="sAuto"><span data-i18n="Analyse my latest game when I open Kibitz">Analyse my latest game when I open Kibitz</span><input type="checkbox" id="sAuto"></label>
+      <button class="btn danger" id="signOut" type="button" data-i18n="Switch account">Switch account</button>
+    </div>
+    <div class="card form">
       <label for="sLang" data-i18n="Interface language">Interface language</label>
       <select id="sLang"></select>
       <p class="hint" data-i18n="More languages are welcome as pull requests on GitHub.">More languages are welcome as pull requests on GitHub.</p>
@@ -141,6 +163,12 @@
     </div>
   </section>
 </main>
+
+<nav class="tabs" aria-label="Main">
+  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10"/></svg><span data-i18n="Home">Home</span></a>
+  <a href="#/games" data-tab="games"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span data-i18n="Games">Games</span></a>
+  <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-i18n="Settings">Settings</span></a>
+</nav>
 
 <div id="toast" class="toast" hidden></div>
 

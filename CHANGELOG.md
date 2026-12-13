@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Web app: signed-in feel. Username is asked once, then the app opens on a dashboard (profile, ratings, "Your latest game" card, recent games) with tabs Home / Games / Settings. Data refreshes every time the app opens or comes back to the foreground; optional automatic analysis of the latest game.
+
 ## 0.6.0
 - New: Kibitz web app at /app for phones and tablets (PWA): load games by username, analyse PGNs and game links, review with the same move categories, installable, works offline, Android Share target.
 - The extension and the web app share analyses and the username when both are in the same browser (new content script `bridge.js` that only runs on the app page; full review data is stored per game under `rv:<id>`).

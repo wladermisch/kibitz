@@ -80,12 +80,14 @@
   let current = "home";
   function show(name) {
     current = name;
-    ["home", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
+    ["onboard", "home", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
+    document.body.classList.toggle("onboarding", name === "onboard");
+    document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === name));
     window.scrollTo(0, 0);
   }
   function route() {
     const h = location.hash;
-    if (h === "#/settings") { stopRun(); show("settings"); renderSettings(); return; }
+    if (!USER) { stopRun(); show("onboard"); return; }
     const m = /^#\/game\/(.+)$/.exec(h);
     if (m) {
       const id = decodeURIComponent(m[1]);
@@ -93,11 +95,16 @@
       dbGet(id).then((rec) => { if (rec) openRecord(rec); else { history.replaceState(null, "", "#/"); route(); } });
       return;
     }
-    stopRun(); show("home"); renderHome();
+    stopRun();
+    if (h === "#/settings") { show("settings"); renderSettings(); }
+    else if (h === "#/games") { show("games"); renderGamesView(); }
+    else { show("home"); renderHome(); }
   }
 
-  // ---------- Home: games of an account ----------
-  let ARCH = [], AIDX = 0, LIST = [], loadingGames = false, shown = 30;
+  // ---------- Account data (cached, refreshed every time the app opens) ----------
+  let PROFILE = LS.get("kb-profile", null), LIST = LS.get("kb-games", []);
+  let ARCH = [], AIDX = 0, shown = 30, refreshing = false, lastRefresh = 0, refreshErr = "";
+  const savedIds = async () => new Set((await dbAll()).map((r) => r.id));
   function toItem(g) {
     if (!g || !g.white || !g.black || g.rules !== "chess" || !g.pgn) return null;
     const u = USER.toLowerCase();
@@ -113,42 +120,106 @@
     };
   }
   async function loadGames(reset) {
-    if (loadingGames || !USER) return;
-    loadingGames = true;
-    const status = $("#gamesStatus");
-    $("#gamesWrap").hidden = false;
-    try {
-      if (reset) {
-        LIST = []; AIDX = 0; shown = 30; $("#games").innerHTML = ""; $("#moreBtn").hidden = true;
-        status.textContent = t("Loading games …");
-        const a = await getJson(`https://api.chess.com/pub/player/${apiUser()}/games/archives`);
-        if (!a) throw new Error(t("Account “{u}” not found", { u: USER }));
-        ARCH = (a.archives || []).slice().reverse();
-      }
-      let added = 0, months = 0;
-      while (AIDX < ARCH.length && added < 12 && months < 4) {
-        const data = await getJson(ARCH[AIDX++]);
-        months++;
-        const items = ((data && data.games) || []).map(toItem).filter(Boolean).sort((x, y) => y.ts - x.ts);
-        LIST.push(...items); added += items.length;
-      }
-      status.textContent = LIST.length ? "" : t("No games found for this account.");
-      renderGames();
-    } catch (e) {
-      status.textContent = e.message || t("Could not load games. Check your connection.");
+    if (reset) {
+      const a = await getJson(`https://api.chess.com/pub/player/${apiUser()}/games/archives`);
+      if (!a) throw new Error(t("Account “{u}” not found", { u: USER }));
+      ARCH = (a.archives || []).slice().reverse(); AIDX = 0; shown = 30;
     }
-    loadingGames = false;
+    const fresh = [];
+    let added = 0, months = 0;
+    while (AIDX < ARCH.length && added < 12 && months < 4) {
+      const data = await getJson(ARCH[AIDX++]);
+      months++;
+      const items = ((data && data.games) || []).map(toItem).filter(Boolean).sort((x, y) => y.ts - x.ts);
+      fresh.push(...items); added += items.length;
+    }
+    if (reset) { LIST = fresh; LS.set("kb-games", LIST.slice(0, 30)); } else LIST.push(...fresh);
   }
-  async function renderGames() {
-    const saved = new Set((await dbAll()).map((r) => r.id));
-    $("#games").innerHTML = LIST.slice(0, shown).map((g, i) => {
+  async function refresh(manual) {
+    if (!USER || refreshing) return;
+    refreshing = true; refreshErr = "";
+    document.body.classList.add("refreshing");
+    try {
+      const u = apiUser();
+      const [player, stats] = await Promise.all([getJson(`https://api.chess.com/pub/player/${u}`), getJson(`https://api.chess.com/pub/player/${u}/stats`)]);
+      if (!player) throw new Error(t("Account “{u}” not found", { u: USER }));
+      const ratings = {};
+      ["rapid", "blitz", "bullet", "daily"].forEach((k) => { const s = stats && stats["chess_" + k]; if (s && s.last) ratings[k] = s.last.rating; });
+      PROFILE = { username: player.username || USER, avatar: player.avatar || "", title: player.title || "", ratings };
+      LS.set("kb-profile", PROFILE);
+      await loadGames(true);
+      lastRefresh = Date.now();
+      if (manual) toast(t("Up to date"));
+    } catch (e) {
+      refreshErr = e instanceof TypeError ? t("Could not load games. Check your connection.") : e.message;
+    }
+    refreshing = false;
+    document.body.classList.remove("refreshing");
+    renderChip();
+    if (current === "home") renderHome();
+    if (current === "games") renderGamesView();
+    // optional: analyse the newest game on its own
+    if (SET.auto && !refreshErr && LIST[0] && !run && current !== "view" && !(await savedIds()).has(LIST[0].id)) startGame(LIST[0]);
+  }
+  function renderChip() {
+    const c = $("#chip"); c.hidden = !USER;
+    if (!USER) return;
+    const av = PROFILE && PROFILE.avatar;
+    $("#chipAv").innerHTML = av ? `<img src="${esc(av)}" alt="">` : esc(USER[0].toUpperCase());
+    const img = $("#chipAv img"); if (img) img.addEventListener("error", () => ($("#chipAv").textContent = USER[0].toUpperCase()));
+    $("#chipName").textContent = USER;
+  }
+  const ago = (ts) => {
+    const s = Math.max(0, (Date.now() - ts) / 1000), rtf = new Intl.RelativeTimeFormat(KB_I18N.locale(), { numeric: "auto" });
+    if (s < 3600) return rtf.format(-Math.max(1, Math.round(s / 60)), "minute");
+    if (s < 86400) return rtf.format(-Math.round(s / 3600), "hour");
+    return rtf.format(-Math.round(s / 86400), "day");
+  };
+  const RES = () => ({ w: t("Win"), l: t("Loss"), d: t("Draw") });
+  function itemHtml(g, i, saved) {
+    const done = saved.has(g.id);
+    return `<li><button class="item" data-i="${i}"><span class="res ${g.res}">${RES()[g.res]}</span>
+      <span class="main"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small><small class="sub">${esc(g.tc)} · ${ago(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t("chess.com accuracy {n}", { n: f1(g.acc) }) : ""}</small></span>
+      <span class="go${done ? " done" : ""}">${done ? t("View") : t("Analyse")}</span></button></li>`;
+  }
+  const bindItems = (root) => root.querySelectorAll(".item[data-i]").forEach((b) => (b.onclick = () => startGame(LIST[+b.dataset.i])));
+
+  // ---------- Home ----------
+  async function renderHome() {
+    renderChip();
+    const saved = await savedIds();
+    const P = PROFILE || {};
+    $("#profile").innerHTML = `<span class="av big">${P.avatar ? `<img src="${esc(P.avatar)}" alt="">` : esc(USER[0].toUpperCase())}</span>
+      <div><h1>${P.title ? `<span class="title-badge">${esc(P.title)}</span> ` : ""}${esc(P.username || USER)}</h1>
+      <p class="muted">${refreshing ? t("Updating …") : refreshErr ? esc(refreshErr) : lastRefresh ? t("Up to date") : ""}</p></div>`;
+    const pi = $("#profile img"); if (pi) pi.addEventListener("error", () => pi.remove());
+    const names = { rapid: t("Rapid"), blitz: t("Blitz"), bullet: t("Bullet"), daily: t("Daily") };
+    const rt = P.ratings || {};
+    $("#ratings").innerHTML = Object.keys(names).filter((k) => rt[k]).map((k) => `<div class="rate"><small>${names[k]}</small><b>${rt[k]}</b></div>`).join("");
+    // latest game: the thing you most likely opened the app for
+    const g = LIST[0], box = $("#latest");
+    if (!g) { box.innerHTML = refreshing ? `<p class="muted">${t("Loading your games …")}</p>` : ""; }
+    else {
       const done = saved.has(g.id);
-      return `<li><button class="item" data-i="${i}"><span class="res ${g.res}">${{ w: t("Win"), l: t("Loss"), d: t("Draw") }[g.res]}</span>
-        <span class="main"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small><small class="sub">${esc(g.tc)} · ${fmtDate(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t("chess.com accuracy {n}", { n: f1(g.acc) }) : ""}</small></span>
-        <span class="go${done ? " done" : ""}">${done ? t("View") : t("Analyse")}</span></button></li>`;
-    }).join("");
-    $("#games").querySelectorAll(".item").forEach((b) => (b.onclick = () => startGame(LIST[+b.dataset.i])));
+      box.innerHTML = `<div class="latest-card${done ? " done" : ""}"><span class="dot-new" ${done ? "hidden" : ""}></span>
+        <small>${t("Your latest game")}</small>
+        <div class="l-main"><span class="res ${g.res}">${RES()[g.res]}</span><div><b>${t("vs {opp}", { opp: esc(g.opp) })}</b> <small>(${g.oR || "?"})</small><small class="sub">${esc(g.tc)} · ${ago(g.ts)}</small></div></div>
+        <button class="btn primary big" data-latest>${done ? t("View analysis") : t("Analyse now")}</button></div>`;
+      box.querySelector("[data-latest]").onclick = () => startGame(g);
+    }
+    $("#recent").innerHTML = LIST.slice(1, 6).map((x, i) => itemHtml(x, i + 1, saved)).join("");
+    bindItems($("#recent"));
+    $("#recentWrap").hidden = LIST.length < 2;
+  }
+
+  // ---------- Games tab ----------
+  async function renderGamesView() {
+    const saved = await savedIds();
+    $("#gamesStatus").textContent = refreshErr || (LIST.length || refreshing ? (refreshing && !LIST.length ? t("Loading games …") : "") : t("No games found for this account."));
+    $("#games").innerHTML = LIST.slice(0, shown).map((g, i) => itemHtml(g, i, saved)).join("");
+    bindItems($("#games"));
     $("#moreBtn").hidden = !LIST.length || (shown >= LIST.length && AIDX >= ARCH.length);
+    renderSaved();
   }
   async function renderSaved() {
     const rows = await dbAll();
@@ -160,13 +231,7 @@
         <button class="x" data-del="${esc(r.id)}" aria-label="${t("Delete")}">×</button></li>`;
     }).join("");
     $("#saved").querySelectorAll(".item").forEach((b) => (b.onclick = () => { history.pushState(null, "", "#/game/" + encodeURIComponent(b.dataset.id)); route(); }));
-    $("#saved").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { await dbDel(b.dataset.del); renderSaved(); renderGames(); toast(t("Deleted")); }));
-  }
-  function renderHome() {
-    $("#user").value = USER;
-    $("#userHint").textContent = USER ? "" : t("Only public data is loaded. No password needed.");
-    renderSaved();
-    if (LIST.length) renderGames();
+    $("#saved").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { await dbDel(b.dataset.del); renderGamesView(); toast(t("Deleted")); }));
   }
 
   // ---------- Import (PGN or link) ----------
@@ -174,7 +239,7 @@
     try { const c = new Chess(); c.loadPgn(pgn); return c.history().length > 0; } catch { return false; }
   }
   async function findById(id) {
-    if (!USER) throw new Error(t("Enter your username above first."));
+    if (!USER) throw new Error(t("Sign in first."));
     if (!ARCH.length) {
       const a = await getJson(`https://api.chess.com/pub/player/${apiUser()}/games/archives`);
       if (!a) throw new Error(t("Account “{u}” not found", { u: USER }));
@@ -377,6 +442,7 @@
     $("#sDepth").value = SET.depth; $("#sDepthV").textContent = SET.depth;
     $("#sSpeed").value = SET.speed;
     renderExtNote();
+    $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto;
     const n = (await dbAll()).length;
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
   }
@@ -423,24 +489,37 @@
     const games = {}, reviews = {};
     local.forEach((r) => { if (numericId(r.id) && !p.games[r.id]) { games[r.id] = toExt(r); reviews[r.id] = packRec(r); } });
     if (Object.keys(games).length) await ask("push", { games, reviews });
-    if (pulled && current === "home") { renderSaved(); if (LIST.length) renderGames(); }
+    if (pulled) { if (current === "home") renderHome(); if (current === "games") renderGamesView(); }
     renderExtNote();
   }
 
   // ---------- Wiring ----------
   function bind() {
-    $("#userForm").addEventListener("submit", (e) => {
+    $("#userForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const v = $("#user").value.trim();
+      const v = $("#user").value.trim(), err = $("#userErr"), btn = $("#userForm button");
       if (!v) return;
-      USER = v; LS.set("kb-user", USER); ARCH = [];
-      loadGames(true);
+      err.textContent = ""; btn.disabled = true;
+      try {
+        const p = await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(v.toLowerCase())}`);
+        if (!p) throw new Error(t("Account “{u}” not found", { u: v }));
+        USER = p.username || v; LS.set("kb-user", USER);
+        PROFILE = null; LIST = []; ARCH = []; history.replaceState(null, "", "#/"); route(); refresh();
+      } catch (ex) { err.textContent = ex instanceof TypeError ? t("Could not load games. Check your connection.") : ex.message; }
+      btn.disabled = false;
     });
+    $("#refreshBtn").onclick = () => refresh(true);
+    $("#signOut").onclick = () => {
+      if (!confirm(t("Switch account? Saved analyses stay on this device."))) return;
+      USER = ""; PROFILE = null; LIST = []; ARCH = [];
+      localStorage.removeItem("kb-user"); localStorage.removeItem("kb-profile"); localStorage.removeItem("kb-games");
+      renderChip(); history.replaceState(null, "", "#/"); route();
+    };
+    $("#sAuto").onchange = (e) => { SET.auto = e.target.checked; saveSet(); toast(t("Saved")); };
     $("#moreBtn").onclick = async () => {
       $("#moreBtn").disabled = true;
-      if (shown >= LIST.length) await loadGames(false);
-      shown += 30; renderGames();
-      $("#moreBtn").disabled = false;
+      try { if (shown >= LIST.length) await loadGames(false); shown += 30; } catch { toast(t("Could not load games. Check your connection.")); }
+      renderGamesView(); $("#moreBtn").disabled = false;
     };
     $("#importGo").onclick = runImport;
     $("#importFile").onchange = async (e) => { const f = e.target.files[0]; if (f) { $("#importText").value = await f.text(); runImport(); } e.target.value = ""; };
@@ -493,6 +572,7 @@
     if (current === "settings") renderSettings();
     else if (current === "view" && V && !run) renderReview(), go(V.ply);
     else if (current === "home") renderHome();
+    else if (current === "games") renderGamesView();
   }
 
   // Share target / pasted link when opened from another app
@@ -501,6 +581,8 @@
     const text = ["text", "url", "title"].map((k) => q.get(k)).filter(Boolean).join("\n").trim();
     if (!text) return;
     history.replaceState(null, "", location.pathname + location.hash);
+    if (USER) { history.replaceState(null, "", "#/games"); route(); }
+    if (USER) { history.replaceState(null, "", "#/games"); route(); }
     $("#importText").value = text; $("#importer").open = true;
     if (/\[|1\./.test(text) || USER) runImport();
   }
@@ -509,8 +591,16 @@
     if (localStorage.getItem("kb-lang") == null && /^de/i.test(navigator.language || "") && window.KB_LOCALES.de) KB_I18N.setLang("de");
     KB_I18N.applyDom();
     bind();
-    syncExt().finally(() => { route(); handleLaunch(); if (USER && current === "home" && !LIST.length) loadGames(true); });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncExt(); });
+    renderChip();
+    syncExt().finally(() => {
+      route(); handleLaunch();
+      if (USER) refresh();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      syncExt();
+      if (USER && Date.now() - lastRefresh > 30000) refresh();
+    });
   });
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
