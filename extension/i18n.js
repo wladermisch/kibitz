@@ -35,14 +35,19 @@
   const listeners = [];
   const ready = (async () => {
     try {
-      const r = await chrome.storage.local.get("settings");
-      setLang(r.settings && r.settings.lang);
-      chrome.storage.onChanged.addListener((ch) => {
-        if (!ch.settings) return;
-        const next = (ch.settings.newValue || {}).lang || "en";
-        if (next !== lang) { setLang(next); listeners.forEach((f) => f(lang)); }
-      });
-    } catch { /* not in an extension context */ }
+      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+        const r = await chrome.storage.local.get("settings");
+        setLang(r.settings && r.settings.lang);
+        chrome.storage.onChanged.addListener((ch) => {
+          if (!ch.settings) return;
+          const next = (ch.settings.newValue || {}).lang || "en";
+          if (next !== lang) { setLang(next); listeners.forEach((f) => f(lang)); }
+        });
+      } else {
+        // Web-App: Sprache aus dem Browser-Speicher
+        setLang(localStorage.getItem("kb-lang") || "en");
+      }
+    } catch { /* kein Speicher verfügbar */ }
   })();
 
   Object.assign(window, { t, tmap });

@@ -234,3 +234,10 @@ details p { margin: 0 0 18px; }
 .alt:hover { color: var(--ivory); }
 @media (max-width: 1060px) { .topics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .topics { grid-template-columns: 1fr; } }
+
+/* Web app section */
+.appsec { padding: clamp(56px, 9vw, 110px) var(--pad); border-top: 1px solid var(--line); }
+.appsec-text { max-width: 62ch; }
+.appsec-text h2 { margin: 0 0 16px; }
+.appsec-text ul.plain { margin: 18px 0 24px; padding-left: 1.1em; display: grid; gap: 8px; color: var(--mute); }
+.appsec-text .cta { display: flex; gap: 12px; flex-wrap: wrap; }

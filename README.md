@@ -4,7 +4,7 @@
 
 <p align="center">
 Post-game analysis for chess.com that runs on your own machine, plus a dashboard for your account.<br>
-<a href="https://wladermisch.github.io/kibitz/">Website</a> · <a href="README.de.md">Deutsche Version</a>
+<a href="https://wladermisch.github.io/kibitz/">Website</a> · <a href="https://wladermisch.github.io/kibitz/app/">Web app</a> · <a href="README.de.md">Deutsche Version</a>
 </p>
 
 <p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a></p>
@@ -26,6 +26,10 @@ Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *G
   - Quick switch between several chess.com accounts.
 - **English and German interface.** English is the default, switch to German in the settings. More languages are welcome as pull requests, see [Translations](CONTRIBUTING.md#translations).
 - **Fair play by design.** Kibitz only works on finished games. It never shows evaluations or suggestions during a live game.
+
+## Web app
+
+No extension needed on phones and tablets: **[wladermisch.github.io/kibitz/app](https://wladermisch.github.io/kibitz/app/)**. Enter your chess.com name, pick a game (or paste a PGN or game link), and Stockfish runs on your device. It can be installed to the home screen, works offline, and on Android appears in the Share menu. The source is in [`docs/app`](docs/app); code shared with the extension (`core.js`, `i18n.js`, the translations and Stockfish) is copied from `extension/` by `node scripts/sync-app.mjs`, so run that after changing those files.
 
 ## Install
 

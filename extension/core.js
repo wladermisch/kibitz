@@ -162,6 +162,10 @@
     return {
       headers, plies: moves.length, acc, cnt: counts(moves, cls), moments: moments(moves, pos, cls), phase: phases(moves, fens),
       graph: pos.map((_, i) => Math.round(wpWhite(fens, pos, i) * 100)),
+      // Für die Web-App: komplette Daten zum erneuten Öffnen ohne Neuberechnung
+      cls, fens,
+      moves: moves.map((m) => ({ san: m.san, from: m.from, to: m.to, promotion: m.promotion || "", color: m.color })),
+      pos: pos.map((p) => ({ terminal: p.terminal, mate: p.mate, lines: p.lines.map((l) => ({ uci: l.uci, cp: l.cp, mate: l.mate })) })),
     };
   }
 

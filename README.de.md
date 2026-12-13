@@ -4,7 +4,7 @@
 
 <p align="center">
 Partieanalyse für chess.com, die auf deinem eigenen Rechner läuft, plus Dashboard für dein Konto.<br>
-<a href="https://wladermisch.github.io/kibitz/">Webseite</a> · <a href="README.md">English version</a>
+<a href="https://wladermisch.github.io/kibitz/">Webseite</a> · <a href="https://wladermisch.github.io/kibitz/app/">Web-App</a> · <a href="README.md">English version</a>
 </p>
 
 <p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Unterstütze mich auf Ko-fi"></a></p>
@@ -27,6 +27,10 @@ Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetz
 - **Oberfläche auf Englisch und Deutsch.** Standard ist Englisch, in den Einstellungen wechselst du auf Deutsch. Weitere Sprachen sind als Pull Request willkommen, siehe [Übersetzungen](CONTRIBUTING.md#translations).
 - **Oberfläche auf Englisch und Deutsch.** Standard ist Englisch, in den Einstellungen wechselst du auf Deutsch. Weitere Sprachen sind als Pull Request willkommen, siehe [Übersetzungen](CONTRIBUTING.md#translations) (auf Englisch).
 - **Fair Play von Anfang an.** Kibitz funktioniert nur bei beendeten Partien und zeigt nie Bewertungen oder Vorschläge während einer laufenden Partie.
+
+## Web-App
+
+Auf Handy und Tablet brauchst du keine Erweiterung: **[wladermisch.github.io/kibitz/app](https://wladermisch.github.io/kibitz/app/)**. Chess.com-Namen eingeben, Partie wählen (oder PGN bzw. Partie-Link einfügen), und Stockfish rechnet auf deinem Gerät. Sie lässt sich zum Startbildschirm hinzufügen, läuft offline und erscheint auf Android im Teilen-Menü. Der Quellcode liegt in [`docs/app`](docs/app); gemeinsamer Code mit der Erweiterung (`core.js`, `i18n.js`, die Übersetzungen und Stockfish) wird mit `node scripts/sync-app.mjs` aus `extension/` kopiert. Führe das nach Änderungen an diesen Dateien aus.
 
 ## Installation
 

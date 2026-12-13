@@ -1,0 +1,25 @@
+// Offline shell for the Kibitz web app. Bump VERSION when files change.
+const VERSION = "kibitz-app-v1";
+const FILES = [
+  "./", "index.html", "app.css", "app.js", "web-engine.js", "core.js", "i18n.js", "locales/de.js", "locales/app-de.js",
+  "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm",
+  "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png",
+  "../fonts/display.woff2", "../fonts/body.woff2", "../logo.svg", "../favicon.png",
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// Same-origin files: cache first, refreshed in the background. Everything else (chess.com API) goes to the network.
+self.addEventListener("fetch", (e) => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin) return;
+  e.respondWith(caches.open(VERSION).then(async (c) => {
+    const hit = await c.match(req, { ignoreSearch: true });
+    const net = fetch(req).then((r) => { if (r.ok) c.put(req.mode === "navigate" ? new Request(url.origin + url.pathname) : req, r.clone()); return r; }).catch(() => null);
+    return hit || (await net) || new Response("Offline", { status: 503 });
+  }));
+});

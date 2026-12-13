@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- New: Kibitz web app at /app for phones and tablets (PWA): load games by username, analyse PGNs and game links, review with the same move categories, installable, works offline, Android Share target.
+- `core.js` now returns the full analysis data so results can be saved and reopened; `i18n.js` also works outside the extension.
+
 ## 0.5.1
 - Fix: dashboard no longer triggers a Content Security Policy error (inline image error handler removed).
 

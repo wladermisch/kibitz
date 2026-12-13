@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kibitz app – free local game review for chess.com</title>
+<meta name="description" content="Kibitz as a web app: review your finished chess.com games with Stockfish running on your own device. Works on phones, installable, no upload.">
+<meta name="theme-color" content="#0d1020">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kibitz">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="#/" aria-label="Kibitz"><img src="../logo.svg" alt="" width="28" height="28"><b>Kibitz</b></a>
+  <div class="bar-end">
+    <a class="ib" href="#/settings" data-i18n-label="Settings" aria-label="Settings" title="Settings">⚙</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- HOME -->
+  <section id="v-home" class="view">
+    <h1 data-i18n="Review your games, privately.">Review your games, privately.</h1>
+    <p class="lede" data-i18n="Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.">Stockfish runs on your device. Your games are loaded from chess.com's public data and nothing is uploaded.</p>
+
+    <form id="userForm" class="card user-form">
+      <label for="user" data-i18n="chess.com username">chess.com username</label>
+      <div class="row"><input id="user" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. hikaru" data-i18n-placeholder="e.g. hikaru"><button class="btn primary" data-i18n="Load games">Load games</button></div>
+      <p class="hint" id="userHint"></p>
+    </form>
+
+    <div id="installBox" class="card install" hidden>
+      <div><b data-i18n="Install Kibitz">Install Kibitz</b><p data-i18n="Add it to your home screen to open it like an app, also offline.">Add it to your home screen to open it like an app, also offline.</p></div>
+      <button class="btn" id="installBtn" data-i18n="Install">Install</button>
+    </div>
+
+    <details class="card importer" id="importer">
+      <summary data-i18n="Analyse a PGN or a game link">Analyse a PGN or a game link</summary>
+      <p class="hint" data-i18n="Paste a PGN or a chess.com game link (for example from the Share button in the chess.com app), or pick a .pgn file. Links need your username above.">Paste a PGN or a chess.com game link (for example from the Share button in the chess.com app), or pick a .pgn file. Links need your username above.</p>
+      <textarea id="importText" rows="5" spellcheck="false" placeholder="https://www.chess.com/game/live/…  or  [Event …] 1. e4 e5 …"></textarea>
+      <div class="row wrap"><button class="btn primary" id="importGo" data-i18n="Analyse">Analyse</button><label class="btn file"><span data-i18n="Choose .pgn file">Choose .pgn file</span><input type="file" id="importFile" accept=".pgn,text/plain" hidden></label></div>
+      <p class="err" id="importErr" role="alert"></p>
+    </details>
+
+    <div id="savedWrap" hidden>
+      <h2 data-i18n="Saved analyses">Saved analyses</h2>
+      <ul class="list" id="saved"></ul>
+    </div>
+
+    <div id="gamesWrap" hidden>
+      <h2 data-i18n="Your games">Your games</h2>
+      <p class="status" id="gamesStatus" role="status"></p>
+      <ul class="list" id="games"></ul>
+      <button class="btn more" id="moreBtn" hidden data-i18n="Load older games">Load older games</button>
+    </div>
+  </section>
+
+  <!-- ANALYSIS -->
+  <section id="v-view" class="view" hidden>
+    <div class="view-head">
+      <a class="btn small" href="#/" id="backBtn">← <span data-i18n="Back">Back</span></a>
+      <div class="title"><b id="vTitle"></b><small id="vSub"></small></div>
+    </div>
+
+    <div id="progress" class="card prog-card" hidden>
+      <p id="progText" role="status"></p>
+      <div class="prog"><div id="progBar"></div></div>
+      <button class="btn small" id="cancelBtn" data-i18n="Cancel">Cancel</button>
+    </div>
+    <p class="err" id="viewErr" role="alert"></p>
+
+    <div id="review" hidden>
+      <div class="review-grid">
+        <div class="board-col">
+          <div class="board-wrap">
+            <div class="evalbar" aria-hidden="true"><i id="evalFill"></i><span id="evalTxt"></span></div>
+            <div class="board" id="board" role="img" aria-label="Chess board"></div>
+          </div>
+          <div class="ctrls">
+            <button id="cFirst" aria-label="Start" data-i18n-label="Start">⏮</button>
+            <button id="cPrev" aria-label="Previous move" data-i18n-label="Previous move">◀</button>
+            <button id="cNext" aria-label="Next move" data-i18n-label="Next move">▶</button>
+            <button id="cLast" aria-label="End" data-i18n-label="End">⏭</button>
+            <span class="sep"></span>
+            <button id="cFlip" aria-label="Flip board" data-i18n-label="Flip board">⇅</button>
+            <button id="cBest" class="tog on" aria-pressed="true" data-i18n="★ Best move">★ Best move</button>
+          </div>
+        </div>
+
+        <aside class="info-col">
+          <div class="coach"><div class="avatar" aria-hidden="true">♞︎</div><div class="bubble" id="bubble" aria-live="polite"></div></div>
+          <div class="acc"><div class="w"><small id="nameW"></small><b id="accW">–</b></div><div class="b"><small id="nameB"></small><b id="accB">–</b></div></div>
+          <svg class="graph" id="graph" viewBox="0 0 400 60" preserveAspectRatio="none" aria-label="Evaluation graph"><rect width="400" height="60" fill="#2a2f4c"/><polygon id="gArea" fill="#e9e5da"/><line x1="0" x2="400" y1="30" y2="30" stroke="#6b7194" stroke-width=".6"/><line id="gCur" y1="0" y2="60" stroke="#7a88ff" stroke-width="2"/></svg>
+          <div class="chips" id="chips"></div>
+          <h3 data-i18n="Key moments">Key moments</h3>
+          <ul class="moments" id="moments"></ul>
+          <h3 data-i18n="Moves">Moves</h3>
+          <ol class="moves" id="moves"></ol>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-settings" class="view" hidden>
+    <div class="view-head"><a class="btn small" href="#/">← <span data-i18n="Back">Back</span></a><div class="title"><b data-i18n="Settings">Settings</b></div></div>
+
+    <div class="card form">
+      <label for="sLang" data-i18n="Interface language">Interface language</label>
+      <select id="sLang"></select>
+      <p class="hint" data-i18n="More languages are welcome as pull requests on GitHub.">More languages are welcome as pull requests on GitHub.</p>
+    </div>
+    <div class="card form">
+      <label for="sDepth"><span data-i18n="Analysis depth">Analysis depth</span> <b id="sDepthV"></b></label>
+      <input type="range" id="sDepth" min="8" max="18" step="1">
+      <p class="hint" data-i18n="12 is a good default. Higher is more accurate but slower, especially on phones.">12 is a good default. Higher is more accurate but slower, especially on phones.</p>
+      <label for="sSpeed" data-i18n="Speed">Speed</label>
+      <select id="sSpeed"><option value="light" data-i18n="Light (1 engine, gentle on battery)">Light (1 engine, gentle on battery)</option><option value="balanced" data-i18n="Balanced">Balanced</option><option value="fast" data-i18n="Fast (all cores but one)">Fast (all cores but one)</option></select>
+    </div>
+    <div class="card form">
+      <b data-i18n="Data on this device">Data on this device</b>
+      <p class="hint" id="dataInfo"></p>
+      <button class="btn danger" id="clearBtn" data-i18n="Delete saved analyses">Delete saved analyses</button>
+    </div>
+    <div class="card form">
+      <b data-i18n="About">About</b>
+      <p class="hint" data-i18n="Kibitz is free and open source (GPL-3.0) and not affiliated with chess.com. Analysis runs with Stockfish 19 Lite in your browser.">Kibitz is free and open source (GPL-3.0) and not affiliated with chess.com. Analysis runs with Stockfish 19 Lite in your browser.</p>
+      <div class="row wrap"><a class="btn small" href="../">Website</a><a class="btn small" href="https://github.com/wladermisch/kibitz" rel="noopener">GitHub</a><a class="btn small kofi" href="https://ko-fi.com/wladermisch" rel="noopener">☕ Ko-fi</a></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="i18n.js"></script>
+<script src="locales/de.js"></script>
+<script src="locales/app-de.js"></script>
+<script src="lib/chess.global.js"></script>
+<script src="core.js"></script>
+<script src="web-engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

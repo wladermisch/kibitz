@@ -20,6 +20,7 @@
   <nav aria-label="Main">
     <a href="../#features" data-de="Funktionen">Features</a>
     <a href="../#categories" data-de="Kategorien">Categories</a>
+    <a href="../app/" data-de="App">App</a>
     <a href="../#install" data-de="Installation">Install</a>
     <a href="./" aria-current="page" data-de="Dokumentation">Docs</a>
   </nav>
@@ -34,7 +35,7 @@
 <section class="docs page" id="docs">
   <h1 data-de="Dokumentation">Documentation</h1>
   <div class="docs-grid">
-    <nav class="toc" aria-label="Documentation"><a href="#how" data-de="So funktioniert es">How it works</a><a href="#accuracy" data-de="Genauigkeit und Grenzen">Accuracy and limits</a><a href="#settings" data-de="Einstellungen">Settings</a><a href="#fair" data-de="Fair Play">Fair play</a><a href="#privacy" data-de="Datenschutz">Privacy</a><a href="#translate" data-de="Übersetzen und mitmachen">Translate and contribute</a><a href="#faq" data-de="Häufige Fragen">FAQ</a></nav>
+    <nav class="toc" aria-label="Documentation"><a href="#how" data-de="So funktioniert es">How it works</a><a href="#accuracy" data-de="Genauigkeit und Grenzen">Accuracy and limits</a><a href="#settings" data-de="Einstellungen">Settings</a><a href="#app" data-de="Web-App">Web app</a><a href="#fair" data-de="Fair Play">Fair play</a><a href="#privacy" data-de="Datenschutz">Privacy</a><a href="#translate" data-de="Übersetzen und mitmachen">Translate and contribute</a><a href="#faq" data-de="Häufige Fragen">FAQ</a></nav>
     <div class="docs-body">
 
       <section id="how">
@@ -66,6 +67,21 @@
         </dl>
       </section>
 
+      <section id="app">
+        <h3 data-de="Web-App (Handy und Tablet)">Web app (phone and tablet)</h3>
+        <p data-de="Unter <a href='../app/'>/app</a> läuft Kibitz ohne Erweiterung. Du gibst deinen chess.com-Namen ein, die Partien kommen aus dem öffentlichen Archiv, und Stockfish 19 Lite rechnet per WebAssembly auf deinem Gerät. Bewertungsleiste, Zugsymbole, Pfeil für den besten Zug, Schlüsselmomente und Verlaufskurve funktionieren wie in der Erweiterung.">At <a href="../app/">/app</a>, Kibitz runs without an extension. You enter your chess.com name, the games come from the public archive, and Stockfish 19 Lite calculates with WebAssembly on your device. Evaluation bar, move symbols, best-move arrow, key moments and the evaluation graph work as in the extension.</p>
+        <ul class="plain">
+          <li data-de="<b>Installieren:</b> Auf Android bietet Chrome „App installieren“ an, auf iOS wählst du in Safari „Teilen“ und „Zum Home-Bildschirm“. Danach öffnet sich Kibitz wie eine App, auch offline.">
+            <b>Install:</b> on Android, Chrome offers “Install app”; on iOS, choose Share and “Add to Home Screen” in Safari. Kibitz then opens like an app, also offline.</li>
+          <li data-de="<b>Aus der chess.com-App teilen:</b> Auf Android erscheint die installierte App im Teilen-Menü. Teile den Partie-Link, Kibitz sucht die Partie in deinem Archiv und analysiert sie. Auf iOS fügst du den Link in das Feld „PGN oder Partie-Link“ ein.">
+            <b>Share from the chess.com app:</b> on Android, the installed app appears in the Share menu. Share the game link and Kibitz finds the game in your archive and analyses it. On iOS, paste the link into the “Analyse a PGN or a game link” box.</li>
+          <li data-de="<b>Akku und Tempo:</b> Auf dem Handy ist Tiefe 12 mit „Ausgewogen“ ein guter Start. „Sparsam“ nutzt nur eine Engine und schont den Akku.">
+            <b>Battery and speed:</b> on a phone, depth 12 with “Balanced” is a good start. “Light” uses a single engine and is gentler on the battery.</li>
+          <li data-de="<b>Daten:</b> Gespeicherte Analysen liegen im Speicher deines Browsers (IndexedDB) und lassen sich in den Einstellungen löschen. Die App hat kein Dashboard mit Kontostatistik, dafür ist die Erweiterung da.">
+            <b>Data:</b> saved analyses live in your browser's storage (IndexedDB) and can be deleted in the settings. The app has no account-statistics dashboard; that is what the extension is for.</li>
+        </ul>
+      </section>
+
       <section id="fair">
         <h3 data-de="Fair Play">Fair play</h3>
         <p data-de="Bewertungen oder Zugvorschläge während einer laufenden Partie sind auf chess.com verboten. Kibitz arbeitet deshalb nur bei beendeten Partien und prüft das mehrfach. Es zeigt nie etwas in einer laufenden Partie an.">Showing evaluations or move suggestions during a live game is against chess.com's rules. Kibitz therefore only works on finished games and checks this more than once. It never shows anything during a live game.</p>
@@ -92,6 +108,7 @@
         <details><summary data-de="Kostet Kibitz etwas?">Does Kibitz cost anything?</summary><p data-de="Nein. Es ist kostenlos und Open Source (GPL-3.0). Spenden helfen nur, die Gebühr für den Chrome Web Store zu decken.">No. It is free and open source (GPL-3.0). Donations only help cover the Chrome Web Store fee.</p></details>
         <details><summary data-de="Werden meine Partien hochgeladen?">Are my games uploaded anywhere?</summary><p data-de="Nein. Die Analyse läuft in deinem Browser. Es gibt nur Abfragen an chess.com, um die Partie und deine öffentlichen Statistiken zu laden.">No. The analysis runs in your browser. The only requests go to chess.com, to load the game and your public statistics.</p></details>
         <details><summary data-de="Warum weichen die Zahlen von chess.com ab?">Why do the numbers differ from chess.com's?</summary><p data-de="Chess.com nutzt eine andere Engine-Konfiguration und eigene Schwellen. Kibitz nähert sie an, kann sie aber nicht exakt reproduzieren.">chess.com uses a different engine setup and its own thresholds. Kibitz approximates them but cannot reproduce them exactly.</p></details>
+        <details><summary data-de="Gibt es Kibitz als App für Android oder iOS?">Is there a Kibitz app for Android or iOS?</summary><p data-de="Ja, als Web-App: <a href='../app/'>Kibitz öffnen</a> und „Zum Startbildschirm hinzufügen“ wählen. Sie läuft offline und ist kein Store-Download. Eine native App ist möglich, wenn genug Interesse da ist.">Yes, as a web app: <a href="../app/">open Kibitz</a> and choose “Add to home screen”. It works offline and is not a store download. A native app is possible if there is enough interest.</p></details>
         <details><summary data-de="Funktioniert es mit Lichess?">Does it work with Lichess?</summary><p data-de="Nein, Kibitz ist für chess.com gebaut.">No. Kibitz is built for chess.com.</p></details>
         <details><summary data-de="Ist es mit chess.com verbunden?">Is it affiliated with chess.com?</summary><p data-de="Nein. Kibitz ist ein unabhängiges Hobbyprojekt. „Chess.com“ ist eine Marke des jeweiligen Inhabers.">No. Kibitz is an independent hobby project. “Chess.com” is a trademark of its owner.</p></details>
       </section>
