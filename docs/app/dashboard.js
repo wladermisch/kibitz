@@ -35,7 +35,7 @@
   const f1 = (v) => (v == null ? "–" : v.toFixed(1));
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
-  let SET = { ...DEFAULTS }, GAMES = {}, HIST = {}, PROFILE = null, SYNC = { months: {} }, ACCOUNT = null, CACHE_N = 0;
+  let SET = { ...DEFAULTS }, GAMES = {}, HIST = {}, PROFILE = null, SYNC = { months: {} }, ACCOUNT = null;
   let filt = { period: "90", mode: "all" }, syncing = false, batch = null;
 
   const TITLES = {
@@ -49,11 +49,10 @@
 
   // ---------- Daten ----------
   async function load() {
-    const r = await chrome.storage.local.get(["settings", "games", "hist", "profile", "sync", "account", "fgr-poscache"]);
+    const r = await chrome.storage.local.get(["settings", "games", "hist", "profile", "sync", "account"]);
     await TRAINING.load();
     SET = { ...DEFAULTS, ...(r.settings || {}) };
     GAMES = r.games || {}; HIST = r.hist || {}; PROFILE = r.profile || null; SYNC = r.sync || { months: {} }; ACCOUNT = r.account || null;
-    CACHE_N = Object.keys(r["fgr-poscache"] || {}).length;
     const legacy = SYNC.user || (ACCOUNT && ACCOUNT.username) || SET.username || "";
     Object.values(HIST).forEach((h) => { if (!h.u && legacy) h.u = legacy; });
     if (SYNC.months) Object.keys(SYNC.months).forEach((k) => { if (!k.includes(":") && legacy) { SYNC.months[lc(legacy) + ":" + k] = SYNC.months[k]; delete SYNC.months[k]; } });
@@ -82,11 +81,18 @@
 
   // ---------- chess.com-Schnittstelle (öffentlich) ----------
   async function api(path) {
-    const r = await fetch("https://api.chess.com/pub" + path);
+    return getJson("https://api.chess.com/pub" + path);
+  }
+  async function getJson(url) {
+    const r = await fetch(url);
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error("chess.com antwortet mit " + r.status);
+    if (!r.ok) throw new Error(t("chess.com answered with error {n}", { n: r.status }));
     return r.json();
   }
+  const enc = (u) => encodeURIComponent(lc(u));
+  // Which side did the current user play in an analysed game? null = a game of another account
+  const sideOf = (g) => { const u = lc(user()); return u && lc(g.black) === u ? "b" : u && lc(g.white) === u ? "w" : null; };
+  const myGames = () => Object.values(GAMES).filter((g) => g && g.cnt && sideOf(g));
   function compact(g, u) {
     const isW = (g.white.username || "").toLowerCase() === u.toLowerCase();
     const me = isW ? g.white : g.black, opp = isW ? g.black : g.white;
@@ -94,13 +100,13 @@
     const res = me.result === "win" ? "w" : DRAWS.includes(me.result) ? "d" : "l";
     const how = res === "w" ? opp.result : me.result;
     const slug = (/\[ECOUrl "([^"]+)"\]/.exec(g.pgn || "") || [])[1];
-    let op = "Unbekannt";
+    let op = "";
     if (slug) {
       const words = slug.split("/").pop().split("-");
       const cut = words.findIndex((w) => /\d/.test(w));
       const w = (cut >= 0 ? words.slice(0, cut) : words).slice(0, 3);
       while (w.length > 1 && /^(with|and|for|the|in)$/i.test(w[w.length - 1])) w.pop();
-      op = w.join(" ") || "Unbekannt";
+      op = w.join(" ");
     }
     const mv = Math.max(0, ...[...(g.pgn || "").matchAll(/\b(\d+)\.(?=\s)/g)].map((m) => +m[1]));
     const url = String(g.url);
@@ -115,10 +121,10 @@
     if (!u || syncing) return;
     syncing = true; setSync(t("Loading profile …"));
     try {
-      const [player, stats] = await Promise.all([api(`/player/${u}`), api(`/player/${u}/stats`)]);
+      const [player, stats] = await Promise.all([api(`/player/${enc(u)}`), api(`/player/${enc(u)}/stats`)]);
       if (!player) throw new Error(t("Account “{u}” not found", { u }));
       PROFILE = { username: player.username || u, player, stats, fetchedAt: Date.now() };
-      const arc = await api(`/player/${u}/games/archives`);
+      const arc = await api(`/player/${enc(u)}/games/archives`);
       let urls = (arc && arc.archives) || [];
       if (SET.historyMonths > 0) urls = urls.slice(-SET.historyMonths);
       const months = SYNC.months || {};
@@ -129,7 +135,7 @@
         const recent = i <= 2; // aktueller und letzter Monat ändern sich noch
         if (months[key] && !recent && !force) continue;
         setSync(t("Loading games {month} ({i}/{n}) …", { month: key.split(":")[1], i, n: urls.length }));
-        const data = await (await fetch(url)).json();
+        const data = (await getJson(url)) || {}; // an error ends the sync here, so the month is not marked as loaded
         (data.games || []).forEach((g) => { if (g.white && g.black) { const c = compact(g, u); if (c) HIST[c.id] = c; } });
         months[key] = Date.now();
         if (i % 4 === 0) await chrome.storage.local.set({ hist: HIST, sync: { months } });
@@ -141,7 +147,7 @@
       setSync(t("Error: {msg}", { msg: e.message }));
     }
     syncing = false;
-    if (location.hash !== "#settings") route(); else updateChip();
+    if (!location.hash.startsWith("#settings")) route(); else updateChip();
     renderAccountMenu();
   }
   function setSync(t) { $("#syncStatus").textContent = t; }
@@ -182,8 +188,8 @@
   function localOf(id) {
     const g = GAMES[id];
     if (!g || !g.acc) return null;
-    const mine = g.black && g.black.toLowerCase() === user().toLowerCase() ? g.acc.b : g.acc.w;
-    return mine;
+    const c = sideOf(g);
+    return c ? g.acc[c] : null;
   }
   const accOf = (h) => (h.acc && h.acc[0] != null ? h.acc[0] : localOf(h.id));
 
@@ -284,7 +290,7 @@
     const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}</select>`;
     return `<div class="filters"><span class="muted">${t("Period")}</span>${sel("fPeriod", [["30", t("30 days")], ["90", t("90 days")], ["365", t("12 months")], ["all", t("All time")]], filt.period)}
       <span class="muted">${t("Mode")}</span>${sel("fMode", [["all", t("All")], ...Object.entries(MODES)], filt.mode)}
-      <span class="muted" style="margin-left:auto">${t("{n} games in history", { n: Object.keys(HIST).length })}</span><button class="btn sm" id="custBtn">${t("Customise")}</button></div>`;
+      <span class="muted" style="margin-left:auto">${t("{n} games in history", { n: hist().length })}</span><button class="btn sm" id="custBtn">${t("Customise")}</button></div>`;
   }
   function ratingCards() {
     const st = (PROFILE && PROFILE.stats) || {};
@@ -326,7 +332,7 @@
     // Eröffnungen
     const ops = {};
     list.forEach((g) => { const o = (ops[g.op] = ops[g.op] || { n: 0, w: 0, d: 0 }); o.n++; if (g.res === "w") o.w++; if (g.res === "d") o.d++; });
-    const opRows = Object.entries(ops).sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, o]) => `<tr><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n"><div class="mini-bar"><i style="width:${pct(o.w, o.n)}%"></i></div></td><td class="n"><b>${pct(o.w, o.n)}%</b></td></tr>`).join("");
+    const opRows = Object.entries(ops).sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, o]) => `<tr><td>${esc(k && k !== "Unbekannt" ? k : t("Unknown"))}</td><td class="n">${o.n}</td><td class="n"><div class="mini-bar"><i style="width:${pct(o.w, o.n)}%"></i></div></td><td class="n"><b>${pct(o.w, o.n)}%</b></td></tr>`).join("");
     const longGames = avg(list.map((g) => g.mv).filter(Boolean));
     return {
       kpis: { full: 1, html: `<div class="grid kpis" style="margin:0">
@@ -415,7 +421,7 @@
   async function monthArchive(u, t, cache) {
     const d = new Date(t * 1000);
     const key = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-    if (!cache[key]) cache[key] = ((await api(`/player/${u}/games/${key}`)) || {}).games || [];
+    if (!cache[key]) cache[key] = ((await api(`/player/${enc(u)}/games/${key}`)) || {}).games || [];
     return cache[key];
   }
   const BATCH_SIZES = [3, 5, 10, 20, 50, 100];
@@ -459,16 +465,18 @@
     batch = { running: true, progress: 0, text: t("Starting engine …"), cancel: false };
     refreshAnalysis();
     // "Maximum speed" is for this run only: all cores instead of the chosen preset
-    const cfg = { workers: SET.batchMax ? Math.max(2, CORES) : PRESETS[SET.preset].workers, model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive };
-    const engine = await FGRCore.openEngine(cfg);
+    const cfg = { workers: SET.batchMax ? Math.max(2, CORES) : (PRESETS[SET.preset] || PRESETS.balanced).workers, model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive };
+    let engine = null, failed = "";
     const store = await chrome.storage.local.get("fgr-poscache");
     const cache = store["fgr-poscache"] || {};
     const monthCache = {};
     let ok = 0;
     try {
+      engine = await FGRCore.openEngine(cfg);
       for (let i = 0; i < ids.length; i++) {
         if (batch.cancel) break;
         const h = HIST[ids[i]];
+        if (!h) continue;
         batch.text = t("Game {i} of {n}: vs {opp} …", { i: i + 1, n: ids.length, opp: h.opp });
         updateBatchBar();
         const games = await monthArchive(u, h.t, monthCache);
@@ -476,35 +484,32 @@
         if (!g || !g.pgn) continue;
         try {
           const r = await FGRCore.analyseGame({
-            pgn: g.pgn, engine, depth: SET.depth, cache, isCancelled: () => batch.cancel,
+            pgn: g.pgn, engine, depth: SET.depth, model: SET.model, cache, isCancelled: () => batch.cancel,
             onProgress: (p) => { batch.progress = (i + p) / ids.length; updateBatchBar(); },
           });
           const H = r.headers;
+          GAMES = (await chrome.storage.local.get("games")).games || {}; // another tab may have saved a game in the meantime
           GAMES[h.id] = { id: h.id, kind: h.k, white: H.White, black: H.Black, result: H.Result, date: H.Date, tc: H.TimeControl, eco: H.ECO,
             plies: r.plies, acc: r.acc, cnt: r.cnt, depth: SET.depth, preset: SET.preset, model: SET.model, ts: Date.now(), graph: r.graph, moments: r.moments, phase: r.phase };
           await chrome.storage.local.set({ games: GAMES, ["rv:" + h.id]: FGRCore.packReview(r) });
           ok++;
-        } catch (e) { if (batch.cancel) break; }
+        } catch (e) { if (batch.cancel) break; if (/^engine:/.test(e.message)) throw e; } // a game that cannot be read is skipped, a broken engine ends the run
       }
-    } finally {
-      engine.close();
-      const keys = Object.keys(cache);
-      if (keys.length > 4000) keys.slice(0, keys.length - 4000).forEach((k) => delete cache[k]);
-      await chrome.storage.local.set({ "fgr-poscache": cache });
+    } catch (e) { failed = e.message; } finally {
+      if (engine) engine.close();
+      await chrome.storage.local.set({ "fgr-poscache": FGRCore.cacheTrim(cache) });
     }
-    batch = { running: false, done: true, text: batch.cancel ? t("Cancelled – {n} games saved.", { n: ok }) : t("Done: {n} games analysed.", { n: ok }) };
+    batch = { running: false, done: true, text: failed ? t("Stopped after {n} games: {msg}", { n: ok, msg: failed }) : batch.cancel ? t("Cancelled – {n} games saved.", { n: ok }) : t("Done: {n} games analysed.", { n: ok }) };
     refreshAnalysis();
     await load(); route(); // erst zum Schluss die Seite neu zeichnen
   }
 
   // ---------- Leistung (Schlüsselmomente) ----------
-  
   const boardSvg = KBBoard.svg;
   function myMoments() {
-    const out = [], u = user().toLowerCase(), acc = { o: [], m: [], e: [] };
-    Object.values(GAMES).forEach((g) => {
-      if (!g.cnt) return;
-      const color = (g.black || "").toLowerCase() === u ? "b" : "w";
+    const out = [], acc = { o: [], m: [], e: [] };
+    myGames().forEach((g) => {
+      const color = sideOf(g);
       const h = HIST[g.id];
       if (g.phase && g.phase[color]) ["o", "m", "e"].forEach((k) => g.phase[color][k] != null && acc[k].push(g.phase[color][k]));
       (g.moments || []).filter((m) => m.c === color).forEach((m) => out.push({ ...m, g, color, opp: color === "w" ? g.black : g.white, ts: (h && h.t) || g.ts / 1000 }));
@@ -514,10 +519,10 @@
   function viewPerformance() {
     if (!user()) return noAccount();
     const { moments, phases } = myMoments();
-    const n = Object.values(GAMES).filter((g) => g.cnt).length;
+    const n = myGames().length;
     if (!n) return `<div class="card empty"><div class="big">◎</div><h2>${t("No analysed games yet")}</h2><p>${t("Your blunders, mistakes and brilliant moves appear here with a board view once games are analysed.")}</p>
       <div style="max-width:360px;margin:12px auto 0">${batchPanel()}</div></div>`;
-    const stale = Object.values(GAMES).filter((g) => g.cnt && !g.moments && HIST[g.id]).map((g) => g.id);
+    const stale = myGames().filter((g) => !g.moments && HIST[g.id]).map((g) => g.id);
     const cnt = (...k) => moments.filter((m) => k.includes(m.cls)).length;
     const bad = cnt("blunder", "mistake", "miss"), good = cnt("brilliant", "great");
     const phaseItems = [[t("Opening"), phases.o], [t("Middlegame"), phases.m], [t("Endgame"), phases.e]].map(([l, v]) => ({ l, v: v == null ? null : Math.round(v), c: v == null ? "#444" : v >= 75 ? "#81b64c" : v >= 55 ? "#f7c631" : "#fa412d" }));
@@ -540,16 +545,14 @@
   }
   // Move quality over all analysed games (your moves only)
   function qualityCard() {
-    const u = user().toLowerCase(), tot = {}; let n = 0;
-    Object.values(GAMES).forEach((g) => { if (!g.cnt) return; const col = (g.black || "").toLowerCase() === u ? "b" : "w", c = g.cnt[col] || {}; Object.keys(c).forEach((k) => { tot[k] = (tot[k] || 0) + c[k]; n += c[k]; }); });
-    const items = ORDER.map((k) => ({ l: CLS[k].name, v: n ? Math.round(((tot[k] || 0) / n) * 100) : 0, c: CLS[k].col, title: `${tot[k] || 0}` })).filter((i) => i.v > 0 || ["best", "blunder"].includes(i.l));
+    const tot = {}; let n = 0;
+    myGames().forEach((g) => { const c = g.cnt[sideOf(g)] || {}; Object.keys(c).forEach((k) => { tot[k] = (tot[k] || 0) + c[k]; n += c[k]; }); });
     return `<div class="card"><h2>${t("Your moves by quality")}</h2>${bars(ORDER.map((k) => ({ l: CLS[k].sym, v: n ? Math.round(((tot[k] || 0) / n) * 100) : 0, c: CLS[k].col, title: `${CLS[k].name}: ${tot[k] || 0}` })), { suffix: "%" })}
       <p class="muted" style="margin:10px 0 0">${t("Share of your moves in each category, over {n} moves.", { n })}</p></div>`;
   }
   // Accuracy of your last analysed games
   function trendCard() {
-    const u = user().toLowerCase();
-    const L = Object.values(GAMES).filter((g) => g.cnt && g.acc).map((g) => { const col = (g.black || "").toLowerCase() === u ? "b" : "w", h = HIST[g.id]; return { v: g.acc[col] == null ? null : Math.round(g.acc[col]), ts: (h && h.t) || g.ts / 1000 }; }).filter((x) => x.v != null).sort((a, b) => a.ts - b.ts).slice(-12);
+    const L = myGames().filter((g) => g.acc).map((g) => { const col = sideOf(g), h = HIST[g.id]; return { v: g.acc[col] == null ? null : Math.round(g.acc[col]), ts: (h && h.t) || g.ts / 1000 }; }).filter((x) => x.v != null).sort((a, b) => a.ts - b.ts).slice(-12);
     return `<div class="card"><h2>${t("Accuracy of your latest games")}</h2>${bars(L.map((x) => ({ l: new Date(x.ts * 1000).toLocaleDateString(KB_I18N.locale(), { day: "numeric", month: "numeric" }), v: x.v, c: x.v >= 75 ? "#81b64c" : x.v >= 55 ? "#f7c631" : "#fa412d" })), { suffix: "" })}
       <p class="muted" style="margin:10px 0 0">${t("Oldest on the left. The average of the shown games is {n}.", { n: L.length ? Math.round(L.reduce((s, x) => s + x.v, 0) / L.length) : "–" })}</p></div>`;
   }
@@ -573,7 +576,7 @@
   function bindPerformance() {
     if ($("#momentGridBad")) renderMoments();
     const rs = $("#reStale"); if (rs) rs.onclick = async () => {
-      const ids = Object.values(GAMES).filter((g) => g.cnt && !g.moments && HIST[g.id]).map((g) => g.id);
+      const ids = myGames().filter((g) => !g.moments && HIST[g.id]).map((g) => g.id);
       rs.disabled = true; rs.textContent = t("Analysing …"); toast(t("Analysis running – this takes a moment"));
       await runBatch(ids); route();
     };
@@ -600,7 +603,7 @@
       <span style="flex:1"></span><button class="btn" id="exportBtn">${t("Export (JSON)")}</button></div><div id="gamesTable"></div></div>`;
   }
   function renderGamesTable() {
-    let L = hist().filter((g) => g.r === "chess" || true);
+    let L = hist();
     const q = query.trim().toLowerCase();
     if (q) L = L.filter((g) => [g.opp, g.op, g.tc].join(" ").toLowerCase().includes(q));
     if (sortKey === "acc") L.sort((a, b) => (accOf(b) ?? -1) - (accOf(a) ?? -1));
@@ -628,7 +631,7 @@
     $("#exportBtn").onclick = () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify({ history: hist(), analyses: Object.values(GAMES) }, null, 2)], { type: "application/json" }));
-      a.download = "kibitz-export.json"; a.click();
+      a.download = "kibitz-export.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     };
     renderGamesTable();
   }
@@ -699,7 +702,7 @@
       <div class="row-btns"><button class="btn primary" id="syncNow">⟳ ${t("Sync now")}</button><button class="btn" id="syncFull">${t("Reload everything")}</button></div>
     </div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Data")}</h2>
-      <p>${t("Stored: {hist} games in history · {games} deep analyses · {cache} cached positions. Everything stays local in your browser.", { hist: `<b>${Object.keys(HIST).length}</b>`, games: `<b>${Object.keys(GAMES).length}</b>`, cache: `<b>${CACHE_N}</b>` })}</p>
+      <p>${t("Stored: {hist} games in history · {games} deep analyses · {cache} cached positions. Everything stays local in your browser.", { hist: `<b>${Object.keys(HIST).length}</b>`, games: `<b>${Object.keys(GAMES).length}</b>`, cache: `<b id="cacheN">…</b>` })}</p>
       <div class="row-btns"><button class="btn" id="clrCache">${t("Clear position cache")}</button><button class="btn danger" id="clrGames">${t("Delete deep analyses")}</button><button class="btn danger" id="clrHist">${t("Delete history")}</button><button class="btn" id="reset">${t("Reset settings")}</button></div></div>`,
     };
     return `<div class="trn-tabs" role="tablist">${Object.keys(SET_TABS).map((k) => `<button role="tab" aria-selected="${k === setTab}" class="${k === setTab ? "on" : ""}" data-settab="${k}">${t(SET_TABS[k])}</button>`).join("")}</div>
@@ -734,6 +737,7 @@
   function bindSettings() {
     const on = (id, ev, fn) => { const e = $(id); if (e) e.addEventListener(ev, fn); }; // only the open tab is in the page
     document.querySelectorAll("[data-settab]").forEach((b) => (b.onclick = () => { location.hash = "#settings/" + b.dataset.settab; }));
+    if ($("#cacheN")) chrome.storage.local.get("fgr-poscache").then((r) => { const e = $("#cacheN"); if (e) e.textContent = Object.keys(r["fgr-poscache"] || {}).length; });
     if ($("#boardPrefs")) KBBoard.settings($("#boardPrefs"), toast);
     on("#showKofi", "change", (e) => { SET.showKofi = e.target.checked; saveSet(); applyPrefs(); toast(t("Saved")); });
     on("#showNav", "change", (e) => { SET.showNav = e.target.checked; saveSet(); toast(t("Saved")); });
@@ -762,8 +766,8 @@
       SET.preset = m.dataset.k; saveSet();
       document.querySelectorAll(".mode").forEach((x) => x.classList.toggle("sel", x === m)); toast(t("Performance: {name}", { name: PRESETS[SET.preset].name }));
     }));
-    on("#clrCache", "click", async () => { await chrome.storage.local.remove("fgr-poscache"); CACHE_N = 0; render("settings"); toast(t("Cache cleared")); });
-    on("#clrGames", "click", async () => { if (confirm(t("Delete all deep analyses?"))) { GAMES = {}; await chrome.storage.local.set({ games: {} }); await chrome.storage.local.remove(Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith("rv:"))); render("settings"); toast(t("Deleted")); } });
+    on("#clrCache", "click", async () => { await chrome.storage.local.remove("fgr-poscache"); render("settings"); toast(t("Cache cleared")); });
+    on("#clrGames", "click", async () => { if (confirm(t("Delete all deep analyses?"))) { await chrome.storage.local.set({ games: {}, deleted: Object.keys(GAMES).slice(-2000) }); GAMES = {}; await chrome.storage.local.remove(Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith("rv:"))); render("settings"); toast(t("Deleted")); } });
     on("#clrHist", "click", async () => { if (confirm(t("Delete the loaded history? It can be reloaded at any time."))) { HIST = {}; SYNC = { months: {} }; PROFILE = null; await chrome.storage.local.remove(["hist", "sync", "profile"]); render("settings"); toast(t("Deleted")); } });
     on("#reset", "click", async () => { SET = { ...DEFAULTS }; await saveSet(); render("settings"); toast(t("Reset")); });
   }
@@ -846,6 +850,7 @@
     if (user() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || SYNC.user !== user())) sync(SYNC.user !== user());
   });
   chrome.storage.onChanged.addListener(async (ch) => {
+    if (ch.settings && ch.settings.newValue) SET = { ...DEFAULTS, ...ch.settings.newValue }; // changed in the panel on chess.com
     if (batch && batch.running) return;
     if (ch.account || ch.games) { await load(); if (!location.hash.startsWith("#settings")) route(); }
   });

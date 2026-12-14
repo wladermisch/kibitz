@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kibitz app – free local game review for chess.com</title>
 <meta name="description" content="Kibitz as a web app: review your finished chess.com games with Stockfish running on your own device. Works on phones, installable, no upload.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self'; connect-src 'self' blob: data: https://api.chess.com https://kibitz-users.ermisch-wlad.workers.dev https://unpkg.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://*.huggingface.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#0d1020">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../favicon.png">
@@ -183,7 +184,7 @@
 
   <!-- SETTINGS -->
   <section id="v-settings" class="view" hidden>
-    <div class="view-head"><a class="btn small" href="#/">← <span data-i18n="Back">Back</span></a><div class="title"><b data-i18n="Settings">Settings</b></div></div>
+    <h1 class="h-page" data-i18n="Settings">Settings</h1>
 
     <div class="trn-tabs" id="setTabs" role="tablist">
       <button type="button" role="tab" data-settab="general" data-i18n="General">General</button>
@@ -251,6 +252,7 @@
 <script src="board.js"></script>
 <script src="engines.js"></script>
 <script src="maia.js"></script>
+<script src="pool.js"></script>
 <script src="web-engine.js"></script>
 <script src="puzzles.js"></script>
 <script src="lessons.js"></script>

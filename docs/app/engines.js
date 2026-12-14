@@ -18,6 +18,7 @@
       ],
     },
   };
+  // The cache is only written after the checksum was right, see install()
   const key = (id, k) => "https://kibitz.invalid/engine/" + id + "/" + k;
   const urls = {};
 
@@ -54,7 +55,7 @@
   async function remove(id) {
     const m = MODELS[id]; if (!m || m.bundled) return;
     const c = await open();
-    for (const f of m.files) { delete urls[id + f.k]; try { await c.delete(key(id, f.k)); } catch {} }
+    for (const f of m.files) { if (urls[id + f.k]) URL.revokeObjectURL(urls[id + f.k]); delete urls[id + f.k]; try { await c.delete(key(id, f.k)); } catch {} }
   }
   // blob: URL of a downloaded file (one per page)
   async function fileUrl(id, k) {

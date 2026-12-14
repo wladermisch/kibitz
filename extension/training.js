@@ -57,7 +57,11 @@ window.KBTraining = (() => {
     // ---------- Progress: streak, solved puzzles, finished lessons ----------
     const EMPTY = () => ({ days: {}, solved: {}, total: { done: 0, first: 0 }, dailies: {}, lessons: {} });
     let P = EMPTY();
-    const load = async () => { P = { ...EMPTY(), ...((await env.storage.get()) || {}) }; };
+    const load = async () => {
+      const v = await env.storage.get().catch(() => null);
+      P = { ...EMPTY(), ...(v && typeof v === "object" ? v : {}) };
+      const d = EMPTY(); Object.keys(d).forEach((k) => { if (!P[k] || typeof P[k] !== "object") P[k] = d[k]; });
+    };
     const has = (k) => !!(P.days[k] && P.days[k].done > 0);
     function streak() {
       const at = (n) => dayKey(ago(n));
@@ -193,7 +197,7 @@ window.KBTraining = (() => {
       document.addEventListener("keydown", (e) => {
         if (!T || e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase(), hit = (id) => { const b = $(id); if (b) { e.preventDefault(); b.click(); } };
-        if (k === "escape") close(); else if (k === "h") hit("#trHint"); else if (k === "r") hit("#trRetry"); else if (k === "n") hit("#trNext");
+        if (k === "escape") close(); else if (k === "h") hit("#trHint"); else if (k === "r") { hit("#trRetry"); hit("#trLook"); } else if (k === "n") hit("#trNext");
       });
     }
     const soundBtn = () => { const b = $("#trSnd"); b.textContent = KBBoard.soundOn() ? "🔊" : "🔇"; b.title = KBBoard.soundOn() ? t("Sound on") : t("Sound off"); b.setAttribute("aria-label", b.title); };
@@ -228,7 +232,7 @@ window.KBTraining = (() => {
 
     async function loadJob() {
       const job = T.jobs[T.i], id = ++run;
-      Object.assign(T, { job, ch: new Chess(job.fen), state: "intro", fails: 0, hints: 0, log: [], fail: null, note: "", ply: 0, showSol: false, own: 0 });
+      Object.assign(T, { job, ch: new Chess(job.fen), state: "intro", fails: 0, hints: 0, log: [], fail: null, offer: null, asked: new Set(), note: "", ply: 0, showSol: false, own: 0 });
       T.max = job.type === "puzzle" ? job.moves.length >> 1 : job.type === "opening" ? job.o.moves.filter(Array.isArray).length : job.type === "mistake" ? 3 : 0;
       board.setFlipped(job.side === "b"); board.setPosition(job.fen); board.clearMarks();
       const who = (el, name, side) => { $(el).innerHTML = `<span class="trn-pc ${side}"></span><b>${esc(name)}</b>`; };
@@ -261,7 +265,8 @@ window.KBTraining = (() => {
       if (cache[k]) return cache[k];
       const cfg = env.engine();
       if (!engineP) engineP = env.open({ workers: 1, model: cfg.model, quick: false, quickDepth: 8, decisive: 3000 });
-      const lines = await (await engineP).analyse(fen, Math.min(cfg.depth || 14, 14));
+      let lines;
+      try { lines = await (await engineP).analyse(fen, Math.min(cfg.depth || 14, 14)); } catch (e) { engineP = null; throw e; } // the next move starts a fresh engine
       if (!lines || !lines.length) throw new Error("no line");
       return (cache[k] = lines);
     }
@@ -311,11 +316,32 @@ window.KBTraining = (() => {
       if (same || !["best", "excellent", "good"].includes(e.cls)) {
         return wrong(e, `${same ? t("That is the move from your game.") : t("This costs {n}% win chance.", { n: Math.round(e.loss * 100) })} ${e.after ? replyText(T.ch.fen(), e.after[0]) : ""} ${e.after ? evalText(e) : ""}`);
       }
+      // a decent move, but a clearly better one exists: say so once and let the player decide
+      if (!isBest && betterExists(e) && !T.asked.has(e.fen)) {
+        T.asked.add(e.fen); T.offer = e; T.state = "better"; board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); KBBoard.sound("correct");
+        return panel();
+      }
+      accept(id, e);
+    }
+    // Worth another look: at least 3% win chance more, or a forced mate that was missed. Tiny differences are only engine noise.
+    function betterExists(e) {
+      const top = e.before[0], mine = e.after && e.after[0];
+      if (e.over) return false;
+      return e.loss >= 0.03 || (top.mate > 0 && top.mate <= 4 && !(mine && mine.mate < 0));
+    }
+    async function accept(id, e) {
       good(e, whyMove(e.fen, e.uci, e.uci === e.before[0].uci ? e.before[0] : null));
       if (e.over || T.log.length >= T.max || e.win >= 0.93) return finish();
-      KBBoard.sound("correct");
-      if (await opponent(id, e.after[0].uci)) ready();
+      if (T.state !== "better") KBBoard.sound("correct");
+      T.offer = null;
+      if (await opponent(id, e.after[0].uci)) { if (T.ch.isGameOver()) finish(); else ready(); }
     }
+    async function lookAgain() {
+      const e = T && T.offer, id = run; if (!e) return;
+      T.state = "wait"; T.offer = null; T.hintShown = false; T.ch.undo();
+      await board.undoMove(e.mv); if (alive(id)) ready();
+    }
+    const takeIt = () => { if (T && T.offer) accept(run, T.offer); };
     async function puzzleMove(id, e) {
       const { job, ch } = T, want = job.moves[T.ply];
       if (e.uci === want || ch.isCheckmate()) {
@@ -328,7 +354,14 @@ window.KBTraining = (() => {
       e.cls = "mistake"; e.best = want; wrong(e, t("There is something better."));
       // explain why, as soon as the engine has looked at it
       const f = T.fail, fen = ch.fen();
-      if (!ch.isGameOver()) analyse(fen).then((l) => { if (alive(id) && T.fail === f) { f.text = `${t("There is something better.")} ${replyText(fen, l[0])}`; panel(); } }).catch(() => {});
+      if (!ch.isGameOver()) Promise.all([analyse(e.fen), analyse(fen)]).then(([b, a]) => {
+        if (!alive(id) || T.fail !== f) return;
+        const loss = winOf(b[0]) - (1 - winOf(a[0]));
+        if (loss <= 0.05) { // not the solution, but no mistake either
+          T.fails--; f.cls = "good"; f.ok = true; f.text = t("A good move. The puzzle is looking for an even better one."); board.setBadge(e.mv.to, CLS.good.sym, CLS.good.col);
+        } else f.text = `${t("There is something better.")} ${replyText(fen, a[0])}`;
+        panel();
+      }).catch(() => {});
     }
 
     // ----- openings: guided first, then from memory -----
@@ -440,9 +473,13 @@ window.KBTraining = (() => {
         if (job.type !== "opening" || job.recall) btn("trHint", t("Hint"));
         if (job.type === "mistake" && !T.log.length) btn("trReplay", `<span class="trn-long">${t("Show my move again")}</span><span class="trn-short">${t("My move")}</span>`);
         if (more) btn("trNext", t("Skip"));
+      } else if (state === "better") {
+        const e = T.offer, n = Math.round(e.loss * 100);
+        h += row(e.cls, e.title, `${t("A good move. But there is an even better one here.")} ${n >= 1 ? t("It would bring {n}% more win chance.", { n }) : t("There is a forced checkmate.")}`, "ok");
+        btn("trLook", t("Look for it"), true); btn("trTake", t("Keep my move"));
       } else if (state === "check") say1(t("Checking your move …"));
       else if (state === "fail") {
-        if (T.fail) h += row(T.fail.cls, T.fail.title, T.fail.text, "no"); else say1(t("The game is drawn, so the win is gone."));
+        if (T.fail) h += row(T.fail.cls, T.fail.title, T.fail.text, T.fail.ok ? "ok" : "no"); else say1(t("The game is drawn, so the win is gone."));
         btn("trRetry", t("Retry"), true); if (T.fail && job.type !== "opening") btn("trSol", t("Show solution")); if (more) btn("trNext", t("Skip"));
       } else if (state === "shown") {
         h += row("best", T.fail.sol.title, T.fail.sol.text, "ok"); btn("trAgain", t("Play it yourself"), true); if (more) btn("trNext", t("Skip"));
@@ -453,7 +490,7 @@ window.KBTraining = (() => {
       }
       $("#trRes").innerHTML = h; $("#trBtns").innerHTML = B.join("");
       const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-      on("#trHint", hint); on("#trReplay", replay); on("#trNext", next); on("#trRetry", retry); on("#trSol", solution); on("#trAgain", afterSolution); on("#trDone", close); on("#trOver", loadJob);
+      on("#trHint", hint); on("#trReplay", replay); on("#trNext", next); on("#trRetry", retry); on("#trSol", solution); on("#trAgain", afterSolution); on("#trDone", close); on("#trOver", loadJob); on("#trLook", lookAgain); on("#trTake", takeIt);
       on("#trRecall", () => { T.jobs[T.i] = openingJob(job.o, true); loadJob(); });
       const last = [...$("#trRes").querySelectorAll(".trn-verdict")].pop(); // start of the newest card, not its end
       $("#trRes").scrollTop = last ? last.offsetTop - $("#trRes").offsetTop : 0;

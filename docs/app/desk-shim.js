@@ -42,6 +42,8 @@
         if (v.username && v.username !== lsUser()) localStorage.setItem("kb-user", JSON.stringify(v.username));
       }
     }
+    const back = Object.keys(obj).filter((k) => k.startsWith("rv:")).map((k) => k.slice(3)); // analysed again after it was deleted
+    if (back.length) try { localStorage.setItem("kb-deleted", JSON.stringify(JSON.parse(localStorage.getItem("kb-deleted") || "[]").filter((id) => !back.includes(id)))); } catch { /* storage unavailable */ }
     if (!db) Object.assign(mem, obj);
     else {
       const t = db.transaction("kv", "readwrite"), s = t.objectStore("kv");
@@ -50,6 +52,17 @@
     }
     listeners.forEach((f) => f(ch));
   }
+  // The phone layout keeps its own copy of every analysis (database "kibitz") and would sync it back
+  async function dropReviews(ids) {
+    try { localStorage.setItem("kb-deleted", JSON.stringify([...new Set([...JSON.parse(localStorage.getItem("kb-deleted") || "[]"), ...ids])].slice(-2000))); } catch { /* storage unavailable */ }
+    const db = await new Promise((res, rej) => {
+      const r = indexedDB.open("kibitz", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("games", { keyPath: "id" });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    const t = db.transaction("games", "readwrite"); ids.forEach((id) => t.objectStore("games").delete(id));
+    await new Promise((res) => (t.oncomplete = t.onerror = res)); db.close();
+  }
   async function remove(keys) {
     const list = typeof keys === "string" ? [keys] : keys, db = await DB;
     if (!db) list.forEach((k) => delete mem[k]);
@@ -57,6 +70,8 @@
       const t = db.transaction("kv", "readwrite"), s = t.objectStore("kv");
       list.forEach((k) => s.delete(k));
       await new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); });
+      const ids = list.filter((k) => k.startsWith("rv:")).map((k) => k.slice(3));
+      if (ids.length) await dropReviews(ids).catch(() => {});
     }
   }
   window.chrome = window.chrome || {};

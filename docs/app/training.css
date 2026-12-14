@@ -58,7 +58,7 @@ body.trn-open { overflow: hidden; }
   .trn-side { width: 100%; max-width: 620px; height: auto; flex: 1; min-height: 0; border-radius: 12px 12px 0 0; border-bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
   .trn-task h2 { font-size: 17px; margin: 0; } .trn-task p { margin-top: 2px; font-size: 14px; } .trn-task .trn-played { font-size: 16px; }
   /* only what matters now: after a mistake or at the end the card replaces the task, tips go once you have moved */
-  .trn-full:is([data-state="fail"], [data-state="shown"], [data-state="solved"], [data-state="learned"]) .trn-task, .trn-full[data-moves="some"] .trn-tip { display: none; }
+  .trn-full:is([data-state="fail"], [data-state="better"], [data-state="shown"], [data-state="solved"], [data-state="learned"]) .trn-task, .trn-full[data-moves="some"] .trn-tip { display: none; }
   .trn-res > .trn-verdict:has(~ .trn-verdict) { display: none; }
   .trn-res .trn-prompt { margin: 0; font-size: 14px; } .trn-verdict { padding: 9px 10px; margin-bottom: 6px; } .trn-verdict > div > div { line-height: 1.38; }
   .trn-btns { gap: 6px; } .trn-btns .trn-btn { flex: 1 1 auto; padding: 6px 9px; font-size: 14px; white-space: nowrap; }

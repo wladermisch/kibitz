@@ -52,12 +52,16 @@
   }
   const dbPut = async (rec) => { MEM.set(rec.id, rec); await store("readwrite", (s) => s.put(rec)); };
   const dbGet = async (id) => (await store("readonly", (s) => s.get(id))) || MEM.get(id) || null;
-  const dbDel = async (id) => { MEM.delete(id); await store("readwrite", (s) => s.delete(id)); };
+  // Deleted analyses are remembered, otherwise the desktop dashboard or the extension would bring them back at the next sync
+  const gone = () => new Set(LS.get("kb-deleted", []));
+  const setGone = (s) => LS.set("kb-deleted", [...s].slice(-2000));
+  const forget = async (ids) => { const s = gone(); ids.forEach((id) => s.add(String(id))); setGone(s); await deskDel(ids).catch(() => {}); };
+  const dbDel = async (id) => { MEM.delete(id); await store("readwrite", (s) => s.delete(id)); await forget([id]); };
   const dbAll = async () => {
     const rows = (await store("readonly", (s) => s.getAll())) || [...MEM.values()];
     return rows.sort((a, b) => b.ts - a.ts);
   };
-  const dbClear = async () => { MEM.clear(); await store("readwrite", (s) => s.clear()); };
+  const dbClear = async () => { const ids = (await dbAll()).map((r) => r.id); MEM.clear(); await store("readwrite", (s) => s.clear()); await forget(ids); };
 
   // ---------- Small helpers ----------
   let toastTimer;
@@ -103,9 +107,9 @@
     if (!USER) { stopRun(); show("onboard"); return; }
     const m = /^#\/game\/(.+)$/.exec(h);
     if (m) {
-      const id = decodeURIComponent(m[1]);
+      let id; try { id = decodeURIComponent(m[1]); } catch { id = m[1]; }
       if (run && run.id === id) { show("view"); return; }
-      dbGet(id).then((rec) => { if (rec) openRecord(rec); else { history.replaceState(null, "", "#/"); route(); } });
+      dbGet(id).then((rec) => { if (location.hash !== h) return; if (rec) openRecord(rec); else { history.replaceState(null, "", "#/"); route(); } });
       return;
     }
     stopRun();
@@ -356,7 +360,7 @@
   function engineCfg() {
     const c = navigator.hardwareConcurrency || 4;
     const workers = SET.speed === "light" ? 1 : SET.speed === "fast" ? Math.max(1, Math.min(8, c - 1)) : Math.max(1, Math.min(4, Math.ceil(c / 2)));
-    return { workers, model: isDesktop() ? localStorage.getItem("kb-model") || "lite" : "lite", quick: true, quickDepth: 8, decisive: 900 };
+    return { workers, model: isDesktop() ? localStorage.getItem("kb-model") || "lite" : "lite", quick: true, quickDepth: 8, decisive: 1500 };
   }
   function stopRun() { if (run) { run.cancel = true; run.abort && run.abort(); run = null; } }
   async function startGame(g) {
@@ -372,13 +376,16 @@
     $("#progress").hidden = false; setProgress(0);
     let engine;
     try {
-      engine = await openWebEngine(engineCfg());
+      const cfg = engineCfg();
+      engine = await openWebEngine(cfg);
+      if (my.cancel) return; // left while the engine was starting
       const cancelled = new Promise((_, rej) => (my.abort = () => rej(new Error("cancel"))));
       const r = await Promise.race([
-        FGRCore.analyseGame({ pgn: g.pgn, engine, depth: SET.depth, cache: CACHE, isCancelled: () => my.cancel, onProgress: (p) => !my.cancel && setProgress(p) }),
+        FGRCore.analyseGame({ pgn: g.pgn, engine, depth: SET.depth, model: cfg.model, cache: CACHE, isCancelled: () => my.cancel, onProgress: (p) => !my.cancel && setProgress(p) }),
         cancelled,
       ]);
       const rec = { id: g.id, kind: g.kind || "live", ts: Date.now(), depth: SET.depth, ...r };
+      const s = gone(); if (s.delete(String(g.id))) setGone(s); // analysed again after it was deleted
       await dbPut(rec);
       deskPush([rec]).catch(() => {});
       if (EXT && numericId(rec.id)) ask("push", { games: { [rec.id]: toExt(rec) }, reviews: { [rec.id]: packRec(rec) } });
@@ -666,10 +673,18 @@
     s.put(games, "games");
     await new Promise((res) => (tx.oncomplete = res));
   }
+  async function deskDel(ids) {
+    const db = await DESK; if (!db || !ids.length) return;
+    const games = (await dreq(db.transaction("kv").objectStore("kv").get("games"))) || {};
+    const tx = db.transaction("kv", "readwrite"), s = tx.objectStore("kv");
+    ids.forEach((id) => { delete games[id]; s.delete("rv:" + id); });
+    s.put(games, "games");
+    await new Promise((res) => (tx.oncomplete = tx.onerror = res));
+  }
   async function deskPull() {
     const db = await DESK; if (!db) return false;
     const s = db.transaction("kv").objectStore("kv");
-    const games = (await dreq(s.get("games"))) || {}, local = await dbAll(), have = new Set(local.map((r) => r.id));
+    const games = (await dreq(s.get("games"))) || {}, local = await dbAll(), have = new Set([...local.map((r) => r.id), ...gone()]);
     let pulled = false;
     for (const id of Object.keys(games)) {
       if (have.has(id)) continue;
@@ -688,10 +703,10 @@
   async function syncExt() {
     EXT = document.documentElement.dataset.kibitzExt || null;
     if (!EXT) return;
-    const p = await ask("pull");
+    const local = await dbAll(), have = new Set([...local.map((r) => r.id), ...gone()]);
+    const p = await ask("pull", { have: [...have] });
     if (!p || !p.ok) return;
     if (!USER && p.username) { USER = p.username; LS.set("kb-user", USER); }
-    const local = await dbAll(), have = new Set(local.map((r) => r.id));
     let pulled = 0;
     for (const [id, rv] of Object.entries(p.reviews || {})) {
       if (have.has(id) || !p.games[id] || !rv.fens) continue;

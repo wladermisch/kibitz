@@ -3,7 +3,6 @@
 // Position mit und legen Bewertungsleiste, Zug-Symbole, Pfeil und ein Panel in der Seitenleiste darüber.
 (() => {
   const Chess = window.__Chess;
-  const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const cls = (name, sym, col) => ({ get name() { return t(name); }, sym, col });
   const CLS = {
     brilliant: cls("Brilliant", "!!", "#26c2a3"),
@@ -19,7 +18,7 @@
   };
   const ORDER = ["brilliant", "great", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
 
-  const S = { active: false, moves: [], fens: [], headers: {}, pos: [], cls: [], acc: {}, cur: -1, token: 0, depth: 14, status: "" };
+  const S = { active: false, moves: [], fens: [], headers: {}, pos: [], cls: [], acc: {}, cur: -1, token: 0, run: 0, depth: 14, status: "" };
   let ui = null; // { host, shadow, overlay, ... }
   let engine = null;
   let timer = null;
@@ -32,8 +31,7 @@
     if (!r || !r.ok) throw new Error((r && r.error) || t("Network error"));
     return r.data;
   }
-  const effCp = (l) => (l.mate !== undefined ? (l.mate > 0 ? 10000 - l.mate : -10000 - l.mate) : l.cp);
-  const wp = (cp) => 1 / (1 + Math.exp(-0.00368208 * cp));
+  const { effCp, wp, cacheGet, cachePut, cacheTrim, needDepth } = FGRCore;
   const stm = (fen) => fen.split(" ")[1];
   function wpStm(i) {
     const p = S.pos[i];
@@ -136,12 +134,17 @@
   }
   // chess.com's engine switch: on the game page, and (only while Kibitz is open) on the analysis page
   const ENGINE_ROW = ".evaluation-settings-component,body.fgr-open .engine-lines-with-options-component{display:none!important}";
-  const saveSettings = () => chrome.storage.local.set({ settings: SET });
+  // writes only what was changed here, everything else (widgets, accounts …) may have changed in the dashboard meanwhile
+  async function saveSettings(change) {
+    Object.assign(SET, change);
+    const { settings = {} } = await chrome.storage.local.get("settings");
+    await chrome.storage.local.set({ settings: { ...settings, ...change } });
+  }
   // switches in the dashboard take effect right away
   chrome.storage.onChanged.addListener((ch) => {
     if (!ch.settings || !ch.settings.newValue) return;
     const n = ch.settings.newValue;
-    SET.maia = n.maia; SET.hideEngineRow = n.hideEngineRow;
+    Object.assign(SET, n);
     const st = document.getElementById("fgr-style");
     if (st) st.textContent = st.textContent.replace(ENGINE_ROW, "") + (SET.hideEngineRow !== false ? ENGINE_ROW : "");
     if (SET.maia === false && MAIA.port) { try { MAIA.port.disconnect(); } catch {} MAIA.port = null; MAIA.ok = null; } // frees the Maia worker
@@ -190,57 +193,43 @@
     } catch { if (my === MAIA.seq && ui) box.hidden = true; }
   }
 
-  async function openEngine() {
-    await bg({ type: "ensure-offscreen" });
-    const port = chrome.runtime.connect({ name: "engine" });
-    const pending = new Map();
-    let n = 0;
-    port.onMessage.addListener((m) => { const r = pending.get(m.id); if (r) { pending.delete(m.id); r(m.lines); } });
-    port.postMessage({ t: "config", workers: PRESETS[getPreset()].workers(), model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive });
-    return {
-      analyse: (fen, depth) => new Promise((res) => { const id = ++n; pending.set(id, res); port.postMessage({ t: "analyse", id, fen, depth }); }),
-      close: () => { try { port.disconnect(); } catch {} },
-    };
-  }
+  const openEngine = () => FGRCore.openEngine({ workers: PRESETS[getPreset()].workers(), model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive });
 
   // Positions-Cache (über Partien hinweg; Eröffnungsstellungen wiederholen sich)
   const CACHE_KEY = "fgr-poscache";
-  const fenKey = (fen) => fen.split(" ").slice(0, 4).join(" ");
   const loadCache = async () => (await chrome.storage.local.get(CACHE_KEY))[CACHE_KEY] || {};
-  function saveCache(c) {
-    const keys = Object.keys(c);
-    if (keys.length > 4000) keys.slice(0, keys.length - 4000).forEach((k) => delete c[k]);
-    chrome.storage.local.set({ [CACHE_KEY]: c });
-  }
+  const saveCache = (c) => chrome.storage.local.set({ [CACHE_KEY]: cacheTrim(c) });
 
   async function runAnalysis() {
-    const token = ++S.token;
+    const token = ++S.token, depth = S.depth, model = SET.model;
     if (engine) engine.close();
     engine = null;
     S.cls = []; S.acc = {};
     S.pos.forEach((p) => (p.lines = []));
     const cache = await loadCache();
+    if (token !== S.token) return;
     const todo = [];
     S.pos.forEach((p, i) => {
       if (p.terminal) return;
-      const hit = cache[fenKey(p.fen)];
-      if (hit && hit.d >= S.depth) p.lines = hit.l;
-      else todo.push(i);
+      const d = needDepth(p.fen, depth), hit = cacheGet(cache, p.fen, d, model);
+      if (hit) p.lines = hit; else todo.push([i, d]);
     });
     const total = S.pos.length;
     let done = total - todo.length;
     S.status = todo.length ? t("Starting engine …") : ""; S.progress = done / total; render();
     if (todo.length) {
-      engine = await openEngine();
-      if (token !== S.token) return;
-      await Promise.all(todo.map(async (i) => {
-        const p = S.pos[i];
-        // Erzwungene Züge brauchen nur eine flache Suche
-        const forced = new Chess(p.fen).moves().length === 1;
-        const lines = await engine.analyse(p.fen, forced ? 6 : S.depth);
-        if (token !== S.token) return;
+      const eng = await openEngine();
+      if (token !== S.token) return eng.close(); // closed or restarted while the engine was starting
+      engine = eng;
+      const pos = S.pos;
+      await Promise.all(todo.map(async ([i, d]) => {
+        const p = pos[i];
+        let lines;
+        try { lines = await eng.analyse(p.fen, d); } catch (e) { if (token === S.token) throw e; }
+        if (token !== S.token) return; // closed or started again
+        if (!lines || !lines.length) throw new Error("engine: no result");
         p.lines = lines;
-        cache[fenKey(p.fen)] = { d: forced ? 6 : S.depth, l: lines };
+        cachePut(cache, p.fen, d, model, lines);
         done++;
         S.status = t("Analysing … {done} / {total}", { done, total }); S.progress = done / total;
         render();
@@ -310,11 +299,11 @@
     const t = document.querySelector("wc-chess-board .coordinates text");
     return !!t && t.textContent.trim() === "1";
   };
-  const nativeBtn = (label) => document.querySelector(`#board-layout-sidebar button[aria-label="${label}"]`);
   // Zum Anfang: nativer Knopf (egal welche Beschriftung), sonst ersten Zug anklicken + Pfeil links
   function goStart() {
-    const btns = [...document.querySelectorAll("button[aria-label]")].filter((b) => !b.closest("#fgr-host"));
-    const first = btns.find((b) => /first|erst|anfang|start/i.test(b.getAttribute("aria-label")));
+    // only the arrow buttons below the move list: "start" or "new" elsewhere on the page could begin a game
+    const btns = [...document.querySelectorAll(".game-buttons-container-component button[aria-label], .game-controls-view-component button[aria-label]")];
+    const first = btns.find((b) => /first|^erst|anfang/i.test(b.getAttribute("aria-label")));
     if (first) { first.click(); if (readPly() === 0) return; }
     const n = moveNodes()[0];
     if (n) {
@@ -333,7 +322,6 @@
     const n = nodes[ply - 1];
     if (n) (n.querySelector(".node-highlight-content") || n).click();
   }
-  const flipBtn = () => nativeBtn("Flip Board");
 
   // ---------- UI: Karte in der nativen Seitenleiste (Zugliste & Navigation bleiben original) ----------
   const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#6c7bff"/><path d="M22 49V25h17" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 15.5 49 25 37 34.5z" fill="#fff"/><circle cx="22" cy="49" r="4.2" fill="#fff"/></svg>`;
@@ -473,19 +461,19 @@
   }
 
   function renderBody() {
-    const body = ui.$("#body");
+    const body = ui.$("#body"), old = body.querySelector("details"), open = old && old.open; // stays open while stepping through the game
     const prog = S.error || !S.status ? "" : `<div><div class="prog"><div style="width:${((S.progress || 0) * 100).toFixed(1)}%"></div></div><div class="sub2">${esc(S.status)}</div></div>`;
     body.innerHTML = `<div class="head"><b>${LOGO_SVG}Kibitz</b><span class="tip"><button class="tog ${S.showBest !== false ? "on" : ""}" id="bestBtn" aria-label="${t("Show best move as arrow")}">★ ${t("Best move")}</button><span class="tt">${t("Shows the engine's choice in this position as a green arrow on the board – only if your move differs.")}</span></span><button class="ib" id="dash" title="${t("Open dashboard")}">⚙</button><button class="ib" id="close" title="${t("Hide Kibitz")}">×</button></div>
       <div class="coach"><div class="avatar">♞</div><div class="bubble">${bubbleHtml()}</div></div><div class="maia" id="maia" hidden></div>${prog}${summaryHtml()}
-      <details><summary>${t("Analysis settings")}</summary><div class="set"><span>${t("Engine")}: <b style="color:#fff">${SET.model === "full" ? "Stockfish 19 Full" : "Stockfish 19 Lite"}</b> (${t("local")})</span><label>${t("Depth")} <select id="depth">${[8, 10, 12, 14, 16, 18, 20, 22, 24].map((d) => `<option value="${d}">${d}</option>`).join("")}</select></label><label>${t("Performance")} <select id="preset"><option value="eco">${t("Eco")}</option><option value="balanced">${t("Balanced")}</option><option value="max">${t("Maximum")}</option></select></label><button id="rerun">${t("Re-analyse")}</button></div></details>`;
+      <details${open ? " open" : ""}><summary>${t("Analysis settings")}</summary><div class="set"><span>${t("Engine")}: <b style="color:#fff">${SET.model === "full" ? "Stockfish 19 Full" : "Stockfish 19 Lite"}</b> (${t("local")})</span><label>${t("Depth")} <select id="depth">${[...new Set([8, 10, 12, 14, 16, 18, 20, 22, 24, S.depth])].sort((a, b) => a - b).map((d) => `<option value="${d}">${d}</option>`).join("")}</select></label><label>${t("Performance")} <select id="preset"><option value="eco">${t("Eco")}</option><option value="balanced">${t("Balanced")}</option><option value="max">${t("Maximum")}</option></select></label><button id="rerun">${t("Re-analyse")}</button></div></details>`;
     const $ = ui.$;
     maiaUpdate();
     $("#depth").value = String(S.depth);
     $("#preset").value = getPreset();
-    $("#preset").onchange = () => { SET.preset = $("#preset").value; saveSettings(); };
+    $("#preset").onchange = () => saveSettings({ preset: $("#preset").value });
     $("#dash").onclick = () => bg({ type: "open-dashboard" });
     $("#close").onclick = stop;
-    $("#rerun").onclick = () => { S.depth = SET.depth = +$("#depth").value; saveSettings(); runAnalysis(); };
+    $("#rerun").onclick = () => { S.depth = +$("#depth").value || S.depth; saveSettings({ depth: S.depth }); if (!S.moves.length) return start(S.gameId, S.gameKind); S.error = ""; runAnalysis().catch(failed); };
     $("#bestBtn").onclick = () => { S.showBest = S.showBest === false; S._okey = ""; renderBody(); syncOverlay(); };
     const g = $("#graph");
     if (g) g.onclick = (e) => {
@@ -502,7 +490,8 @@
       const c = LIST_CLS.includes(S.cls[i]) ? S.cls[i] : null;
       let b = n.querySelector(".fgr-mini");
       if (!c) { if (b) b.remove(); return; }
-      if (!b) { b = document.createElement("span"); b.className = "fgr-mini"; n.prepend(b); }
+      if (!b) { b = document.createElement("span"); b.className = "fgr-mini"; n.prepend(b); } else if (b.dataset.c === c) return; // runs on every tick: touch the page only if something changed
+      b.dataset.c = c;
       b.style.background = CLS[c].col;
       b.textContent = CLS[c].sym;
     });
@@ -601,7 +590,7 @@
   }
 
   function stop() {
-    S.active = false; S.token++;
+    S.active = false; S.token++; S.run++;
     clearInterval(timer); timer = null;
     if (engine) engine.close(); engine = null;
     if (MAIA.port) { try { MAIA.port.disconnect(); } catch {} MAIA.port = null; }
@@ -618,7 +607,7 @@
     }, 250);
   }
   async function start(id, kind, move, redirected) {
-    if (S.active && S.gameId === id) {
+    if (S.active && S.gameId === id && !S.error) {
       // Nochmal geklickt: zum Anfang springen und die Karte zeigen
       goStart();
       if (ui) {
@@ -629,7 +618,9 @@
       return;
     }
     if (S.active) stop();
+    const run = ++S.run;
     await loadSettings();
+    if (run !== S.run) return; // another game was opened meanwhile
     S.active = true; S.shortTicks = 0; S.gameId = id; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = t("Loading game …");
     S.headers = {}; S.moves = []; S.fens = []; S.pos = []; S.cls = []; S.acc = {};
     if (!mount()) {
@@ -644,18 +635,22 @@
     timer = setInterval(tick, 120);
     try {
       const pgn = await loadPgn(id, kind);
+      if (run !== S.run) return;
       // Sicherheitsnetz: nur beendete Partien analysieren (nie während einer laufenden Partie)
       if (/\[Result "\*"\]/.test(pgn)) throw new Error(t("The game is still in progress – analysis is only available after the game ends."));
       prepare(pgn);
       S.cur = -1;
       S.showBest = true;
       const target = +move || 0;
-      setTimeout(() => (target > 0 ? jump(Math.min(target, S.moves.length)) : goStart()), 300);
+      setTimeout(() => run === S.run && (target > 0 ? jump(Math.min(target, S.moves.length)) : goStart()), 300);
       await runAnalysis();
-    } catch (e) {
-      S.error = t("Error: {msg}", { msg: e.message }); S.status = S.error;
-      if (ui) render();
-    }
+    } catch (e) { if (run === S.run) failed(e); }
+  }
+  function failed(e) {
+    if (!S.active) return;
+    S.token++; if (engine) engine.close(); engine = null;
+    S.error = t("Error: {msg}", { msg: e.message }); S.status = S.error;
+    if (ui) render();
   }
 
   KB_I18N.onChange(() => { if (ui) render(); });

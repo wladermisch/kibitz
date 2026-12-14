@@ -35,6 +35,7 @@
     const [model, wasm] = [await KBEngines.fileUrl("maia", "model"), await KBEngines.fileUrl("maia", "ort")];
     if (!model || !wasm) throw new Error("not installed");
     worker = new Worker("lib/maia-worker.js");
+    worker.onerror = () => close("Maia could not be started");
     worker.onmessage = (e) => { const w = waits.get(e.data.id); if (!w) return; waits.delete(e.data.id); e.data.error ? w.rej(new Error(e.data.error)) : w.res(e.data); };
     const base = new URL(".", location.href).href;
     await send({ t: "init", base, model, wasm });
@@ -52,6 +53,6 @@
     const moves = legal.map((m, i) => ({ uci: m.from + m.to + (m.promotion || ""), san: m.san, p: ex[i] / sum })).sort((a, b) => b.p - a.p);
     return { moves, win: (ve[2] + 0.5 * ve[1]) / vs };
   }
-  function close() { if (worker) worker.terminate(); worker = null; ready = null; }
+  function close(why) { if (worker) worker.terminate(); worker = null; ready = null; waits.forEach((w) => w.rej(new Error(why || "closed"))); waits.clear(); }
   window.KBMaia = { predict, close, tokens, moveIndex };
 })();

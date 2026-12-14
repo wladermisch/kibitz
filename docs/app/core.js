@@ -109,25 +109,35 @@
     return cnt;
   }
 
-  // --- Engine-Zugriff über das Offscreen-Dokument (für das Dashboard) ---
-  const sendBg = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
+  // --- Engine in the offscreen document (extension only; the web app replaces this in desk-boot.js) ---
+  const sendBg = (msg) => new Promise((res) => { try { chrome.runtime.sendMessage(msg, (r) => { void chrome.runtime.lastError; res(r); }); } catch { res(undefined); } });
   async function openEngine(cfg) {
-    await sendBg({ type: "ensure-offscreen" });
+    const ok = await sendBg({ type: "ensure-offscreen" });
+    if (!ok || !ok.ok) throw new Error("engine: " + ((ok && ok.error) || "not available"));
     const port = chrome.runtime.connect({ name: "engine" });
     const pending = new Map();
-    let n = 0;
-    port.onMessage.addListener((m) => { const r = pending.get(m.id); if (r) { pending.delete(m.id); r(m.lines); } });
+    let n = 0, closed = false;
+    const failAll = () => { closed = true; pending.forEach((r) => r.rej(new Error("engine: closed"))); pending.clear(); };
+    port.onMessage.addListener((m) => { const r = pending.get(m.id); if (!r) return; pending.delete(m.id); m.error ? r.rej(new Error(m.error)) : r.res(m.lines); });
+    port.onDisconnect.addListener(failAll);
     port.postMessage({ t: "config", ...cfg });
     return {
-      analyse: (fen, depth) => new Promise((res) => { const id = ++n; pending.set(id, res); port.postMessage({ t: "analyse", id, fen, depth }); }),
-      close: () => { try { port.disconnect(); } catch {} },
+      analyse: (fen, depth) => new Promise((res, rej) => { if (closed) return rej(new Error("engine: closed")); const id = ++n; pending.set(id, { res, rej }); port.postMessage({ t: "analyse", id, fen, depth }); }),
+      close: () => { try { port.disconnect(); } catch {} failAll(); },
     };
   }
 
   const fenKey = (fen) => fen.split(" ").slice(0, 4).join(" ");
 
+  // Position cache: { d: depth, l: lines, m: model }. Entries without a model are from versions that only had Lite.
+  const FORCED_DEPTH = 6; // only one legal move: a shallow look is enough
+  const needDepth = (fen, depth) => (new Chess(fen).moves().length === 1 ? Math.min(FORCED_DEPTH, depth) : depth);
+  const cacheGet = (cache, fen, depth, model) => { const h = cache[fenKey(fen)]; return h && h.l && h.l.length && h.d >= depth && (h.m || "lite") === (model || "lite") ? h.l : null; };
+  const cachePut = (cache, fen, depth, model, lines) => { if (lines && lines.length) cache[fenKey(fen)] = { d: depth, l: lines.map((l) => ({ uci: l.uci, cp: l.cp, mate: l.mate })), m: model || "lite" }; };
+  function cacheTrim(cache, max = 4000) { const k = Object.keys(cache); k.slice(0, Math.max(0, k.length - max)).forEach((x) => delete cache[x]); return cache; }
+
   // Komplette Partie analysieren. cache: Objekt (wird ergänzt), cfg: Engine-Konfiguration.
-  async function analyseGame({ pgn, engine, depth, cache, onProgress, isCancelled }) {
+  async function analyseGame({ pgn, engine, depth, cache, model, onProgress, isCancelled }) {
     const c = new Chess();
     c.loadPgn(pgn);
     const headers = c.getHeaders();
@@ -141,23 +151,22 @@
     const todo = [];
     pos.forEach((p, i) => {
       if (p.terminal) return;
-      const hit = cache[fenKey(p.fen)];
-      if (hit && hit.d >= depth) p.lines = hit.l; else todo.push(i);
+      const d = needDepth(p.fen, depth), hit = cacheGet(cache, p.fen, d, model);
+      if (hit) p.lines = hit; else todo.push([i, d]);
     });
     let done = pos.length - todo.length;
     onProgress && onProgress(done / pos.length);
-    await Promise.all(todo.map(async (i) => {
+    await Promise.all(todo.map(async ([i, d]) => {
       const p = pos[i];
-      const forced = new Chess(p.fen).moves().length === 1;
-      const d = forced ? 6 : depth;
       const lines = await engine.analyse(p.fen, d);
       if (isCancelled && isCancelled()) return;
+      if (!lines || !lines.length) throw new Error("engine: no result");
       p.lines = lines;
-      cache[fenKey(p.fen)] = { d, l: lines };
+      cachePut(cache, p.fen, d, model, lines);
       done++;
       onProgress && onProgress(done / pos.length);
     }));
-    if (isCancelled && isCancelled()) throw new Error("abgebrochen");
+    if (isCancelled && isCancelled()) throw new Error("cancelled");
     const { cls, acc } = classify(moves, pos);
     return {
       headers, plies: moves.length, acc, cnt: counts(moves, cls), moments: moments(moves, pos, cls), phase: phases(moves, fens),
@@ -178,5 +187,5 @@
     };
   }
 
-  window.FGRCore = { classify, packReview, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey };
+  window.FGRCore = { classify, packReview, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
 })();

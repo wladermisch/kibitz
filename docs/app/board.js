@@ -219,15 +219,17 @@
     const colorOf = (e) => (e.shiftKey ? "#fa412d" : e.ctrlKey || e.altKey ? "#f7c631" : "#81b64c");
     const watch = () => { window.addEventListener("pointermove", onMove, sig); window.addEventListener("pointerup", onUp, sig); window.addEventListener("pointercancel", onCancel, sig); };
     const unwatch = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onCancel); };
-    function onCancel() {
+    function onCancel(e) {
+      if (!mine(e)) return;
       unwatch(); B.ar = null; drawOv();
       if (B.drag) { B.drag.ghost.remove(); B.drag.el.classList.remove("lifted"); B.drag = null; }
     }
     host.addEventListener("contextmenu", (e) => e.preventDefault(), sig);
     host.addEventListener("pointerdown", (e) => {
+      if (B.drag || B.ar) return; // a second finger must not start a second drag
       if (e.button === 2) {
         const q = at(e); if (!q) return;
-        B.ar = { from: q, to: q, color: colorOf(e) };
+        B.ar = { from: q, to: q, color: colorOf(e) }; B.pid = e.pointerId;
         watch();
         return;
       }
@@ -243,16 +245,20 @@
           const R = el.getBoundingClientRect(), ghost = el.cloneNode(false);
           ghost.className = "kbb-ghost"; ghost.style.cssText = `width:${R.width}px;height:${R.height}px;background-image:${el.style.backgroundImage};left:${e.clientX - R.width / 2}px;top:${e.clientY - R.height / 2}px`;
           document.body.appendChild(ghost); el.classList.add("lifted");
+          B.pid = e.pointerId;
           B.drag = { from: q, ghost, el, w: R.width };
           watch();
         }
       } else B.select(null);
     }, sig);
+    const mine = (e) => e.pointerId === B.pid;
     function onMove(e) {
+      if (!mine(e)) return;
       if (B.drag) { B.drag.ghost.style.left = e.clientX - B.drag.w / 2 + "px"; B.drag.ghost.style.top = e.clientY - B.drag.w / 2 + "px"; }
       if (B.ar) { B.ar.to = at(e) || B.ar.from; drawOv(); }
     }
     function onUp(e) {
+      if (!mine(e)) return;
       unwatch();
       if (B.drag) {
         const { from, ghost, el } = B.drag; B.drag = null; ghost.remove(); el.classList.remove("lifted");

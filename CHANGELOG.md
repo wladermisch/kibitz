@@ -1,6 +1,19 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: in Training a decent move is no longer simply accepted when a clearly better one exists (at least 3% win chance, or a forced mate). Kibitz says the move is good and asks whether you want to look for the better one. In puzzles a good alternative no longer counts as a mistake.
+- Changed: no back button in the settings of the phone layout.
+- Fix: a game of another account was counted as yours (as White) in Performance and Training.
+- Fix: a month that chess.com could not deliver was marked as loaded, its games were missing for good.
+- Fix: deleted analyses came back after the next sync between phone layout, desktop layout and extension.
+- Fix: a broken or missing engine left the analysis hanging forever. Now there is an error message and it can be started again. Batch analysis ends with a message as well.
+- Fix: closing Kibitz while the engine was starting left engines running in the background.
+- Fix: changing depth or performance in the panel could overwrite other settings. An odd depth (for example 13) was empty in the panel and turned into 0.
+- Fix: results of Stockfish Lite were reused after switching to Full.
+- Fix: a batch analysis could overwrite a game that another tab had just saved.
+- Fix: "jump to the start" only uses the arrow buttons below the move list, never another button of the page.
+- Faster: analysing a game again really needs no engine now (forced moves were always calculated again), less work on every move, less data when syncing with the web app.
+- Security: the extension only loads the chess.com addresses it needs, checks everything it takes over from the web app, and the web app has a content security policy.
 - Fix: on phones the text and buttons in Training were cut off and had to be scrolled. The panel now always has enough room, shows only what matters at the moment and keeps the buttons in one row.
 
 ## 0.7.2

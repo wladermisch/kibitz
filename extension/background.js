@@ -1,27 +1,32 @@
+// Only one offscreen document may exist; simultaneous requests share one creation
+let creating = null;
 async function ensureOffscreen() {
   const url = chrome.runtime.getURL("offscreen.html");
   const ctx = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"], documentUrls: [url] });
-  if (ctx.length) return;
-  await chrome.offscreen.createDocument({
+  if (ctx.length && !creating) return;
+  creating = creating || chrome.offscreen.createDocument({
     url: "offscreen.html",
     reasons: ["WORKERS"],
     justification: "Stockfish engine (WebAssembly workers) for local game analysis",
-  });
+  }).finally(() => (creating = null));
+  await creating;
 }
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg && msg.type === "ensure-offscreen") {
-    ensureOffscreen().then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, error: String(e) }));
-    return true;
-  }
-  if (msg && msg.type === "fetch-json") {
-    fetch(msg.url)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status + ""))))
-      .then((data) => sendResponse({ ok: true, data }), (e) => sendResponse({ ok: false, error: String(e) }));
-    return true;
-  }
-});
-
+// The content script may only load what it needs: a game and the public monthly archives
+const ALLOWED = [/^https:\/\/www\.chess\.com\/callback\/(live|daily)\/game\/\d+$/, /^https:\/\/api\.chess\.com\/pub\/player\/[\w%-]+\/games\/\d{4}\/\d{2}$/];
+async function fetchJson(url) {
+  if (!ALLOWED.some((re) => re.test(String(url)))) throw new Error("not allowed");
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
 const openDashboard = () => chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || sender.id !== chrome.runtime.id) return;
+  const answer = (p) => { p.then((data) => sendResponse({ ok: true, data }), (e) => sendResponse({ ok: false, error: String((e && e.message) || e) })); return true; };
+  if (msg.type === "ensure-offscreen") return answer(ensureOffscreen());
+  if (msg.type === "fetch-json") return answer(fetchJson(msg.url));
+  if (msg.type === "open-dashboard") return answer(openDashboard().then(() => true));
+});
 chrome.action.onClicked.addListener(openDashboard);
-chrome.runtime.onMessage.addListener((msg) => { if (msg && msg.type === "open-dashboard") openDashboard(); });

@@ -45,7 +45,7 @@ KB_I18N.ready.then(() => {
     }
     // Game-Over-Dialog schließen, falls der Klick von dort kam
     const modal = el && el.closest && el.closest(".board-modal-container-container, .board-modal-component");
-    const close = modal && modal.querySelector('button[aria-label="Close"]');
+    const close = modal && modal.querySelector('button[aria-label="Close"], button[aria-label="Schließen"]');
     if (close) close.click();
     window.__FGR.start(g.id, g.kind, curMove());
   }
