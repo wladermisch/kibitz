@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kibitz",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "description": "Free game review with local Stockfish right on chess.com – plus a dashboard with statistics for your account.",
   "permissions": [
     "offscreen",

@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.6.7
 - Fix: "PGN not found in the archive" right after a game. The chess.com archive lags a few minutes behind, so Kibitz now rebuilds the game from the game data itself when the archive does not have it yet.
 
 ## 0.6.6
