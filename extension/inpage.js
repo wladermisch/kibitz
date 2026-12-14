@@ -44,6 +44,26 @@
   const wpWhite = (i) => (stm(S.fens[i]) === "w" ? wpStm(i) : 1 - wpStm(i));
   const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
+  // chess.com's compact move list: two characters per move (from, to), promotions use codes above 63
+  function decodeMoveList(list) {
+    const ALPHA = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?{~}(^)[_]@#$,*+=";
+    const sq = (n) => "abcdefgh"[n % 8] + (Math.floor(n / 8) + 1);
+    const g = new Chess(), out = [];
+    for (let i = 0; i + 1 < list.length; i += 2) {
+      const f = ALPHA.indexOf(list[i]), t2 = ALPHA.indexOf(list[i + 1]);
+      if (f < 0 || t2 < 0) throw new Error("bad move list");
+      let to, promotion;
+      if (t2 > 63) {
+        const k = t2 - 64;
+        promotion = "qnrbkp"[Math.floor(k / 3)];
+        to = "abcdefgh"[(f % 8) + (k % 3) - 1] + (Math.floor(f / 8) === 6 ? "8" : "1");
+      } else to = sq(t2);
+      const m = g.move({ from: sq(f), to, promotion });
+      if (!m) throw new Error("illegal move");
+      out.push(m.san);
+    }
+    return out;
+  }
   // ---------- Partie laden ----------
   async function loadPgn(id, kind) {
     let info = null;
@@ -66,6 +86,19 @@
         const arc = await jget(`https://api.chess.com/pub/player/${name.toLowerCase()}/games/${yy}/${mm}`);
         const g = (arc.games || []).find((x) => String(x.url).endsWith("/" + id));
         if (g && g.pgn) return g.pgn;
+      } catch {}
+    }
+    // Archive lags behind for a just-finished game: rebuild the PGN from the game data itself
+    const g = info.game || {};
+    if (g.moveList && !g.initialSetup) {
+      try {
+        const san = decodeMoveList(g.moveList);
+        const res = h.Result || "*";
+        const tags = ["Event", "Site", "Date", "White", "Black", "Result", "WhiteElo", "BlackElo", "TimeControl", "Termination"]
+          .filter((k) => h[k] !== undefined).map((k) => `[${k} "${String(h[k]).replace(/"/g, "'")}"]`).join("\n");
+        let body = "";
+        san.forEach((m, i) => { body += (i % 2 ? "" : (i / 2 + 1) + ". ") + m + " "; });
+        return tags + "\n\n" + body + res;
       } catch {}
     }
     throw new Error(t("PGN not found in the archive"));

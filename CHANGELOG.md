@@ -1,6 +1,7 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: "PGN not found in the archive" right after a game. The chess.com archive lags a few minutes behind, so Kibitz now rebuilds the game from the game data itself when the archive does not have it yet.
 
 ## 0.6.6
 - "Counts as decided from" is much higher by default (±15) and in the computer setup (±12 to ±20, slider up to ±30), so mate scores (M3, M2 …) and accuracy near the end of a game are no longer cut short by the fast first pass.
