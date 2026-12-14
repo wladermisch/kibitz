@@ -1,6 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: training. Click a blunder, mistake or miss in Performance and a popup opens where you find the better move yourself by moving a piece. The move is rated with the usual badge, the result is shown at the side, with retry, solution and next.
+- New: Training tab (puzzles from all your analysed mistakes). The Explanations tab is gone, Settings has a button to the online documentation instead.
+- Fix: chess.com's own engine row is now hidden on every game page when the setting is on, not only after the Kibitz panel was opened.
 
 ## 0.6.7
 - Fix: "PGN not found in the archive" right after a game. The chess.com archive lags a few minutes behind, so Kibitz now rebuilds the game from the game data itself when the archive does not have it yet.

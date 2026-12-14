@@ -8,6 +8,7 @@
     miss: cls("Miss", "✕", "#ff7769"), blunder: cls("Blunder", "??", "#fa412d"),
   };
   const ORDER = Object.keys(CLS);
+  const Chess = window.__Chess;
   const CORES = navigator.hardwareConcurrency || 4;
   const preset = (name, icon, workers, desc) => ({ get name() { return t(name); }, icon, workers, get desc() { return t(desc); } });
   const PRESETS = {
@@ -42,7 +43,7 @@
     performance: ["Performance", "Your blunders, brilliant moves and game phases"],
     games: ["Games", "All games of your account"],
     settings: ["Settings", "Account, engine, depth and performance"],
-    help: ["Explanations", "How Kibitz works"],
+    training: ["Training", "Practise with your own mistakes"],
   };
   const titleOf = (v) => TITLES[v].map((s) => t(s));
 
@@ -497,7 +498,7 @@
   // ---------- Leistung (Schlüsselmomente) ----------
   const PIECE = (c, t) => `https://images.chesscomfiles.com/chess-themes/pieces/neo/150/${c}${t}.png`;
   let perfTab = "bad", perfSort = "recent", revealed = new Set();
-  function boardSvg(fen, flipped, hl, arrow) {
+  function boardSvg(fen, flipped, hl, arrow, extra, attrs) {
     const S = 40, rows = fen.split(" ")[0].split("/");
     const sq = (f, r) => [(flipped ? 7 - f : f) * S, (flipped ? r : 7 - r) * S];
     let s = "";
@@ -517,7 +518,8 @@
       const a = Math.atan2(y2 - y1, x2 - x1), hl2 = 14, ex = x2 - Math.cos(a) * hl2 * 0.8, ey = y2 - Math.sin(a) * hl2 * 0.8;
       s += `<g opacity=".85" fill="#81b64c" stroke="#81b64c"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke-width="6" stroke-linecap="round"/><polygon stroke="none" points="${x2},${y2} ${x2 - Math.cos(a - 0.45) * hl2},${y2 - Math.sin(a - 0.45) * hl2} ${x2 - Math.cos(a + 0.45) * hl2},${y2 - Math.sin(a + 0.45) * hl2}"/></g>`;
     }
-    return `<svg viewBox="0 0 320 320" width="100%">${s}</svg>`;
+    if (extra) s += extra((q) => { const [x, y] = sq(q.charCodeAt(0) - 97, +q[1] - 1); return [x, y]; }, S);
+    return `<svg viewBox="0 0 320 320" width="100%" ${attrs || ""}>${s}</svg>`;
   }
   function myMoments() {
     const out = [], u = user().toLowerCase(), acc = { o: [], m: [], e: [] };
@@ -565,13 +567,19 @@
     el.innerHTML = L.slice(0, 60).map((m) => {
       const key = m.g.id + ":" + m.p, bad = ["blunder", "mistake", "miss"].includes(m.cls), open = !bad || revealed.has(key);
       const info = CLS[m.cls], from = m.uci.slice(0, 2), to = m.uci.slice(2, 4);
-      return `<div class="card moment"><div class="mhead"><span class="badge" style="background:${info.col}">${info.sym}</span><b>${info.name}</b><span class="muted" style="margin-left:auto">${t("Move {n}", { n: Math.ceil(m.p / 2) })}</span></div>
+      return `<div class="card moment${bad ? " tryable" : ""}" ${bad ? `data-try="${esc(key)}" tabindex="0"` : ""}><div class="mhead"><span class="badge" style="background:${info.col}">${info.sym}</span><b>${info.name}</b><span class="muted" style="margin-left:auto">${t("Move {n}", { n: Math.ceil(m.p / 2) })}</span></div>
         ${boardSvg(m.fen, m.color === "b", bad && !open ? [] : [from, to], open && bad ? m.best : null)}
         <div class="mtext">${bad ? (open ? `${t("You")}: <b>${esc(m.san)}</b> <span class="muted">(${t("−{n}% win chance", { n: m.loss })})</span><br>${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b>` : `<span class="muted">${t("Find the better move to")}</span> <b>${esc(m.san)}</b>`) : `<b>${esc(m.san)}</b> <span class="muted">${t("was {cls}", { cls: info.name.toLowerCase() })}</span>`}</div>
         <div class="mfoot"><span class="muted">${t("vs {opp}", { opp: esc(m.opp || "?") })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}</span>
-          <span class="actions">${bad && !open ? `<button class="btn sm" data-reveal="${key}">${t("Solution")}</button>` : ""}<a class="btn sm" ${TARGET} href="${gameUrl(m.g.kind, m.g.id, m.p)}">${t("Open")}</a></span></div></div>`;
+          <span class="actions">${bad ? `<button class="btn sm primary" data-try="${esc(key)}">${t("Try")}</button>` : ""}<a class="btn sm" ${TARGET} href="${gameUrl(m.g.kind, m.g.id, m.p)}">${t("Open")}</a></span></div></div>`;
     }).join("");
-    el.querySelectorAll("[data-reveal]").forEach((b) => (b.onclick = () => { revealed.add(b.dataset.reveal); renderMoments(); }));
+    const badList = L.slice(0, 60).filter((m) => BAD.includes(m.cls));
+    const tryAt = (key) => { const i = badList.findIndex((m) => m.g.id + ":" + m.p === key); if (i >= 0) openTrainer(badList, i); };
+    el.querySelectorAll("button[data-try]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); tryAt(b.dataset.try); }));
+    el.querySelectorAll(".moment.tryable").forEach((c) => {
+      c.onclick = (e) => { if (!e.target.closest("a,button")) tryAt(c.dataset.try); };
+      c.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === c) { e.preventDefault(); tryAt(c.dataset.try); } };
+    });
   }
   function bindPerformance() {
     document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { perfTab = b.dataset.tab; render("performance"); }));
@@ -582,6 +590,146 @@
       rs.disabled = true; rs.textContent = t("Analysing …"); toast(t("Analysis running – this takes a moment"));
       await runBatch(ids); route();
     };
+  }
+
+
+  // ---------- Training: find the better move yourself ----------
+  const BAD = ["blunder", "mistake", "miss"];
+  let TR = null, trEngine = null; const trCache = {};
+  function trainList() { return myMoments().moments.filter((m) => BAD.includes(m.cls)).sort((a, b) => b.loss - a.loss); }
+  function viewTraining() {
+    if (!user()) return noAccount();
+    const L = trainList();
+    if (!L.length) return `<div class="card empty"><div class="big">♞</div><h2>${t("No puzzles yet")}</h2><p>${t("Your blunders, mistakes and misses become puzzles once games are analysed.")}</p>
+      <div style="max-width:360px;margin:12px auto 0">${batchPanel()}</div></div>`;
+    return `<div class="card"><h2>${t("Train with your mistakes")}</h2>
+      <p>${t("Kibitz turns your own blunders, mistakes and misses into puzzles. Find the better move yourself by moving a piece on the board.")}</p>
+      <p class="muted">${t("{n} puzzles ready", { n: L.length })}</p>
+      <button class="btn primary" id="trStart">${t("Start training")}</button></div>`;
+  }
+  function bindTraining() { const b = $("#trStart"); if (b) b.onclick = () => openTrainer(trainList(), 0); }
+
+  function trEnsureDom() {
+    if ($("#trov")) return;
+    const d = document.createElement("div");
+    d.id = "trov"; d.className = "trov"; d.hidden = true;
+    d.innerHTML = `<div class="trbox" role="dialog" aria-modal="true" aria-labelledby="trTitle">
+      <button class="trx" id="trX" aria-label="${t("Close")}">✕</button>
+      <div class="trhead"><span class="badge" id="trBadge"></span><b id="trTitle"></b><span class="muted" id="trMove"></span></div>
+      <div class="trmain"><div id="trBoard" class="trboard"></div>
+        <div class="trside"><div id="trTask" class="trtask"></div><div id="trRes" class="trres" aria-live="polite"></div><div id="trBtns" class="trbtns"></div><div id="trMeta" class="muted trmeta"></div></div></div></div>`;
+    document.body.appendChild(d);
+    d.addEventListener("click", (e) => { if (e.target === d) closeTrainer(); });
+    $("#trX").onclick = closeTrainer;
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && TR) closeTrainer(); });
+  }
+  function openTrainer(list, i) {
+    if (!list || !list.length) return;
+    trEnsureDom();
+    TR = { list, i };
+    $("#trov").hidden = false; document.body.classList.add("tr-open");
+    trLoad();
+  }
+  function closeTrainer() {
+    TR = null; const o = $("#trov"); if (o) o.hidden = true; document.body.classList.remove("tr-open");
+    if (trEngine) { trEngine.close(); trEngine = null; }
+  }
+  function trLoad() {
+    const m = TR.list[TR.i], info = CLS[m.cls];
+    Object.assign(TR, { m, ch: new Chess(m.fen), sel: null, state: "play", res: null, show: false });
+    const b = $("#trBadge"); b.textContent = info.sym; b.style.background = info.col;
+    $("#trTitle").textContent = info.name;
+    $("#trMove").textContent = t("Move {n}", { n: Math.ceil(m.p / 2) });
+    $("#trTask").innerHTML = `${t("Find the better move to")} <b>${esc(m.san)}</b>`;
+    $("#trMeta").textContent = `${t("vs {opp}", { opp: m.opp || "?" })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}` + (TR.list.length > 1 ? ` · ${t("Puzzle {i} of {n}", { i: TR.i + 1, n: TR.list.length })}` : "");
+    trDraw();
+  }
+  function trDraw() {
+    const { m, ch, sel, res, show } = TR, flipped = m.color === "b";
+    const hl = [];
+    if (sel) hl.push(sel);
+    if (res) hl.push(res.from, res.to);
+    const dots = sel && TR.state === "play" ? ch.moves({ square: sel, verbose: true }).map((x) => x.to) : [];
+    const fen = res ? res.fen : m.fen;
+    const extra = (xy, S) => {
+      let o = "";
+      dots.forEach((q) => { const [x, y] = xy(q); o += `<circle cx="${x + S / 2}" cy="${y + S / 2}" r="${ch.get(q) ? 17 : 6}" fill="${ch.get(q) ? "none" : "rgba(0,0,0,.28)"}" stroke="${ch.get(q) ? "rgba(0,0,0,.28)" : "none"}" stroke-width="4" pointer-events="none"/>`; });
+      if (res && res.cls) { const [x, y] = xy(res.to), c = CLS[res.cls]; o += `<g pointer-events="none"><circle cx="${x + S - 5}" cy="${y + 5}" r="10" fill="${c.col}" stroke="#fff" stroke-width="1.5"/><text x="${x + S - 5}" y="${y + 9}" text-anchor="middle" font-size="${c.sym.length > 1 ? 9 : 11}" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${c.sym}</text></g>`; }
+      return o;
+    };
+    $("#trBoard").innerHTML = boardSvg(fen, flipped, hl, show ? m.best : null, extra, 'class="trsvg"');
+    const svg = $("#trBoard svg");
+    const at = (e) => { const r = svg.getBoundingClientRect(), f = Math.min(7, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * 8))), k = Math.min(7, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * 8))); return "abcdefgh"[flipped ? 7 - f : f] + (flipped ? k + 1 : 8 - k); };
+    svg.onpointerdown = (e) => {
+      if (TR.state !== "play") return;
+      const q = at(e);
+      if (TR.sel && TR.sel !== q && ch.moves({ square: TR.sel, verbose: true }).some((x) => x.to === q)) { trMove(TR.sel, q); return; }
+      const p = ch.get(q);
+      TR.sel = p && p.color === ch.turn() ? q : null; TR.down = TR.sel; trDraw();
+    };
+    svg.onpointerup = (e) => {
+      if (TR.state !== "play" || !TR.sel || !TR.down) return;
+      const q = at(e);
+      if (q !== TR.down && ch.moves({ square: TR.sel, verbose: true }).some((x) => x.to === q)) trMove(TR.sel, q);
+      TR.down = null;
+    };
+    trPanel();
+  }
+  function trPanel() {
+    const { m, state, res } = TR, R = $("#trRes"), B = $("#trBtns");
+    const next = TR.i + 1 < TR.list.length;
+    if (state === "play") { R.innerHTML = `<span class="muted">${t("Move a piece to answer.")}</span>`; B.innerHTML = ""; return; }
+    if (state === "check") { R.innerHTML = `<span class="muted">${t("Checking your move …")}</span>`; B.innerHTML = ""; return; }
+    const c = CLS[res.cls];
+    const msg = res.same ? t("That is the move you played in the game.")
+      : res.ok ? (res.cls === "best" ? t("Best move!") : t("Correct! {san} works well.", { san: res.san }))
+      : t("Not quite. {san} loses {n}% win chance.", { san: res.san, n: res.loss });
+    R.innerHTML = `<div class="trverdict ${res.ok ? "ok" : "no"}"><span class="badge" style="background:${c.col}">${c.sym}</span><div><b>${esc(res.ok ? res.san + " – " + c.name : res.san + " – " + c.name)}</b><div>${esc(msg)}</div></div></div>`
+      + (TR.show ? `<div class="trsol">${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b></div>` : "");
+    B.innerHTML = (res.ok ? "" : `<button class="btn primary" id="trRetry">${t("Retry")}</button>${TR.show ? "" : `<button class="btn" id="trSol">${t("Show solution")}</button>`}`)
+      + (next ? `<button class="btn ${res.ok ? "primary" : ""}" id="trNext">${t("Next")}</button>` : (res.ok ? `<button class="btn primary" id="trDone">${t("Close")}</button>` : ""));
+    const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+    on("#trRetry", () => { Object.assign(TR, { ch: new Chess(m.fen), sel: null, state: "play", res: null }); trDraw(); });
+    on("#trSol", () => { TR.show = true; trDraw(); });
+    on("#trNext", () => { TR.i++; trLoad(); });
+    on("#trDone", closeTrainer);
+  }
+  const trLoss = (l) => (l <= 0.02 ? "excellent" : l <= 0.05 ? "good" : l <= 0.1 ? "inaccuracy" : l <= 0.2 ? "mistake" : "blunder");
+  async function trAnalyse(fen) {
+    const k = FGRCore.fenKey(fen);
+    if (!trCache[k]) {
+      if (!trEngine) trEngine = await FGRCore.openEngine({ workers: 1, model: SET.model, quick: false, quickDepth: 8, decisive: 1500 });
+      trCache[k] = await trEngine.analyse(fen, Math.min(SET.depth || 14, 14));
+    }
+    return trCache[k];
+  }
+  async function trMove(from, to) {
+    const { m, ch } = TR;
+    const piece = ch.get(from), promo = piece && piece.type === "p" && (to[1] === "8" || to[1] === "1") ? "q" : undefined;
+    const mv = ch.move({ from, to, promotion: promo });
+    if (!mv) return;
+    const uci = mv.from + mv.to + (mv.promotion || "");
+    const base = { from: mv.from, to: mv.to, san: mv.san, fen: ch.fen() };
+    TR.sel = null;
+    if (uci === m.uci) { TR.res = { ...base, cls: m.cls, ok: false, same: true, loss: m.loss }; TR.state = "done"; return trDraw(); }
+    if (uci === m.best) { TR.res = { ...base, cls: "best", ok: true }; TR.state = "done"; return trDraw(); }
+    TR.state = "check"; TR.res = base; trDraw();
+    const mine = TR;
+    try {
+      const before = await trAnalyse(m.fen);
+      const wpB = FGRCore.wp(FGRCore.effCp(before[0]));
+      let wpA;
+      if (ch.isCheckmate()) wpA = 1;
+      else if (ch.isGameOver()) wpA = 0.5;
+      else { const after = await trAnalyse(ch.fen()); wpA = 1 - FGRCore.wp(FGRCore.effCp(after[0])); }
+      if (TR !== mine) return;
+      const loss = Math.max(0, wpB - wpA), cls = before[0].uci === uci ? "best" : trLoss(loss);
+      TR.res = { ...base, cls, ok: ["best", "excellent", "good"].includes(cls), loss: Math.round(loss * 100) };
+    } catch (e) {
+      if (TR !== mine) return;
+      TR.res = { ...base, cls: "good", ok: false, loss: 0, err: true }; toast(t("The engine could not check this move."));
+    }
+    TR.state = "done"; trDraw();
   }
 
   // ---------- Partien ----------
@@ -643,6 +791,9 @@
       <div class="field"><label class="t" for="lang">${t("Interface language")}</label>
         <select id="lang">${langs.map((l) => `<option value="${l.code}" ${SET.lang === l.code ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>
         <div class="hint">${t("Your language is missing? Translations are welcome as a pull request on {link}.", { link: `<a href="https://github.com/wladermisch/kibitz/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener">GitHub</a>` })}</div></div></div>
+    <div class="card"><h2>${t("Documentation")}</h2>
+      <p>${t("How Kibitz works, what the settings do and how moves are rated: the documentation on our website explains it.")}</p>
+      <a class="btn" href="https://wladermisch.github.io/kibitz/documentation/" target="_blank" rel="noopener">📖 ${t("Open the documentation")}</a></div>
     <div class="card support"><h2>${t("Support Kibitz")}</h2>
       <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
       <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>
@@ -759,37 +910,6 @@
     inaccuracy: "Loses 5–10% win chance.", mistake: "Loses 10–20% win chance.",
     miss: "A mistake right after an opponent's mistake – the chance was not used.", blunder: "Loses more than 20% win chance.",
   });
-  function viewHelp() {
-    return `<div class="help-grid">
-    <div class="card full"><h2>${t("How it works")}</h2>
-      <p>${t("Kibitz replaces the analysis button on chess.com. On click, the extension loads the game (PGN) via the public chess.com interface and lets {sf} calculate every position {local} on your computer. chess.com's real board stays in place – animations and sounds are unchanged. Evaluation bar, move symbols, arrow and panel are laid on top.", { sf: "<b>Stockfish 19</b>", local: `<b>${t("locally")}</b>` })}</p>
-      <ul><li>${t("{b}Local & private:{/b} There are no servers of our own and no accounts. Analyses run in your browser.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Parallel:{/b} Several engines analyse different positions of the game at the same time.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Win chance:{/b} Evaluations are converted into a win probability; moves are classified by how much of it they lose.", { b: "<b>", "/b": "</b>" })}</li></ul></div>
-
-    <div class="card full"><h2>${t("Your account & the statistics")}</h2>
-      <p>${t("On chess.com the site signs in with your name itself – Kibitz only reads this {b}username{/b} (no passwords, no private data) and then fetches {b2}public{/b2} data via {api}: profile, ratings and your games of the last months.", { b: "<b>", "/b": "</b>", b2: "<b>", "/b2": "</b>", api: "<code>api.chess.com</code>" })}</p>
-      <ul><li>${t("{b}History:{/b} Only key figures are stored per game (result, rating, opponent, opening, length, accuracy from chess.com if available). That is small and handles thousands of games.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Deep analyses:{/b} Only for games you analyse or start via “Analyse latest games”. They provide move quality and mistake statistics.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Older games{/b} keep their result and key figures and still feed into win rate, rating history and openings.", { b: "<b>", "/b": "</b>" })}</li></ul></div>
-
-    <div class="card"><h2>${t("Performance levels")}</h2>
-      <ul>${Object.values(PRESETS).map((m) => `<li><b>${m.icon} ${m.name} (${m.workers}×):</b> ${m.desc}</li>`).join("")}</ul>
-      <div class="callout">${t("The total amount of computation is similar in all levels. More parallel engines only make it faster, at the cost of briefly higher processor load. On laptops, Eco or Balanced is usually the better choice.")}</div></div>
-
-    <div class="card"><h2>${t("Analysis depth")}</h2>
-      <p>${t("Depth is how many half-moves the engine looks ahead. Higher = more accurate, but the effort grows steeply.")}</p>
-      <ul><li><b>8–10:</b> ${t("Overview, very fast.")}</li><li><b>12–14:</b> ${t("Default, solid evaluations.")}</li><li><b>16–18:</b> ${t("For important games.")}</li><li><b>20+:</b> ${t("Hardly any gain, a lot of load.")}</li></ul></div>
-
-    <div class="card"><h2>${t("Fast first pass & cache")}</h2>
-      <ul><li>${t("{b}First pass:{/b} Clearly decided positions (e.g. ±9 pawns or mate in sight) are not analysed deeper.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Forced moves{/b} (only one legal move) are only checked shallowly.", { b: "<b>", "/b": "</b>" })}</li><li>${t("{b}Position cache:{/b} Positions already calculated are stored – openings repeat, so a second analysis of the same game finishes instantly.", { b: "<b>", "/b": "</b>" })}</li></ul></div>
-
-    <div class="card"><h2>${t("Accuracy & deviation from chess.com")}</h2>
-      <p>${t("chess.com uses Stockfish 18 with a large network on its servers and its own accuracy metric (CAPS2). The formula here was calibrated against real chess.com values (29 reviews, mean deviation ≈ {n} points). Where chess.com has published a value, the dashboard prefers it.", { n: "<b>5</b>" })}</p>
-      <div class="callout">${t("The {b}move categories{/b} (Brilliant, Great, Theory …) are our own approximations. chess.com does not publish them, so they can differ from there.", { b: "<b>", "/b": "</b>" })}</div></div>
-
-    <div class="card full"><h2>${t("Move categories")}</h2>${ORDER.map((k) => `<div class="cls-row"><div class="badge" style="background:${CLS[k].col}">${CLS[k].sym}</div><b>${CLS[k].name}</b><span class="muted">${RULES[k]}</span></div>`).join("")}</div>
-
-    <div class="card full"><h2>${t("Privacy")}</h2><p style="margin:0">${t("Only stored locally ({code}): settings, key figures of your games, deep analyses and the position cache. Network access goes exclusively to {hosts}.", { code: "<code>chrome.storage</code>", hosts: "<code>chess.com</code> / <code>api.chess.com</code>" })}</p></div>
-    </div>`;
-  }
-
   // ---------- Update notice (looks at the latest GitHub release, at most every 12 h) ----------
   async function checkUpdate() {
     if (window.KB_WEB) return;
@@ -816,10 +936,11 @@
     document.querySelectorAll(".view").forEach((s) => (s.hidden = s.id !== "view-" + v));
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
     const [ttl, sub] = titleOf(v); $("#pageTitle").textContent = ttl; $("#pageSub").textContent = sub;
-    $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, games: viewGames, settings: viewSettings, help: viewHelp }[v]();
+    $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, training: viewTraining, games: viewGames, settings: viewSettings }[v]();
     updateChip();
     if (v === "games") bindGames();
     if (v === "performance") bindPerformance();
+    if (v === "training") bindTraining();
     if (v === "settings") bindSettings();
     if (v === "overview") bindOverview();
     bindBatch();

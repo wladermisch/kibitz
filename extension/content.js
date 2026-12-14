@@ -83,6 +83,17 @@ KB_I18N.ready.then(() => {
     el.replaceWith(clone);
   }
 
+  // chess.com's own engine row (Analysis switch, engine name) – hidden on every game page, not only while the Kibitz panel is open
+  const rowStyle = (on) => {
+    let st = document.getElementById("kb-hide-row");
+    if (!on) { if (st) st.remove(); return; }
+    if (!st) { st = document.createElement("style"); st.id = "kb-hide-row"; (document.head || document.documentElement).appendChild(st); }
+    st.textContent = ".evaluation-settings-component{display:none!important}";
+  };
+  try {
+    chrome.storage.local.get("settings").then((r) => rowStyle(!(r.settings && r.settings.hideEngineRow === false)));
+    chrome.storage.onChanged.addListener((ch) => { if (ch.settings) rowStyle(!(ch.settings.newValue && ch.settings.newValue.hideEngineRow === false)); });
+  } catch {}
   // Kibitz-Eintrag in der linken Chess.com-Navigation → öffnet das Dashboard
   let showNav = true;
   chrome.storage.local.get("settings").then((r) => { showNav = !(r.settings && r.settings.showNav === false); if (!showNav) removeNav(); else addNavLink(); });
