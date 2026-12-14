@@ -42,8 +42,31 @@
   const setSound = (on) => { soundOn = !!on; try { localStorage.setItem("kb-sound", on ? "1" : "0"); } catch {} };
   const sndFor = (mv, inCheck) => (inCheck ? "check" : mv.promotion ? "promote" : /[kq]/.test(mv.flags) ? "castle" : mv.captured ? "capture" : "move");
 
+  // ---------- Static picture of a position ----------
+  function svg(fen, flipped, hl = [], arrow = null) {
+    const S = 40, rows = fen.split(" ")[0].split("/");
+    const sq = (f, r) => [(flipped ? 7 - f : f) * S, (flipped ? r : 7 - r) * S];
+    let s = "";
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const [x, y] = sq(f, r), dark = (f + r) % 2 === 0, on = hl.includes(FILES[f] + (r + 1));
+      s += `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${on ? (dark ? "#baca2b" : "#f6f669") : dark ? "#769656" : "#eeeed2"}"/>`;
+    }
+    rows.forEach((row, i) => { let f = 0; for (const ch of row) {
+      if (/\d/.test(ch)) { f += +ch; continue; }
+      const [x, y] = sq(f, 7 - i), c = ch === ch.toUpperCase() ? "w" : "b";
+      s += `<image href="${PIECE(c, ch.toLowerCase())}" x="${x}" y="${y}" width="${S}" height="${S}"/>`; f++;
+    } });
+    if (arrow) {
+      const c = (q) => { const [x, y] = sq(FILES.indexOf(q[0]), +q[1] - 1); return [x + S / 2, y + S / 2]; };
+      const [x1, y1] = c(arrow.slice(0, 2)), [x2, y2] = c(arrow.slice(2, 4)), a = Math.atan2(y2 - y1, x2 - x1), h = 14;
+      s += `<g opacity=".85" fill="#81b64c" stroke="#81b64c"><line x1="${x1}" y1="${y1}" x2="${x2 - Math.cos(a) * h * 0.8}" y2="${y2 - Math.sin(a) * h * 0.8}" stroke-width="6" stroke-linecap="round"/><polygon stroke="none" points="${x2},${y2} ${x2 - Math.cos(a - 0.45) * h},${y2 - Math.sin(a - 0.45) * h} ${x2 - Math.cos(a + 0.45) * h},${y2 - Math.sin(a + 0.45) * h}"/></g>`;
+    }
+    return `<svg viewBox="0 0 320 320" width="100%" aria-hidden="true">${s}</svg>`;
+  }
+
   // ---------- Board ----------
   function create(host, o = {}) {
+    const off = new AbortController(), sig = { signal: off.signal }; // destroy() removes every listener, the host element is reused
     const B = {
       flipped: false, pieces: new Map(), sel: null, targets: [], last: [], badge: null, hint: null, arrows: [], marks: {}, drag: null, ar: null, hintSq: null,
     };
@@ -138,21 +161,34 @@
       B.last = [mv.from, mv.to]; B.sel = null; B.targets = []; B.badge = null; B.hint = null; B.hintSq = null;
       drawHl(); drawOv();
     };
+    // Takes a move back with an animation, then shows the exact position again
+    B.undoMove = (mv, fen) => new Promise((res) => {
+      const el = B.pieces.get(mv.to);
+      B.sel = null; B.targets = []; B.last = []; B.badge = null; drawHl();
+      if (el) place(el, mv.from, true);
+      setTimeout(() => { if (!off.signal.aborted) B.setPosition(fen); res(); }, el ? 230 : 0);
+    });
     B.setBadge = (sq, sym, col) => { B.badge = sq ? { sq, sym, col } : null; drawHl(); };
     B.setHint = (uci) => { B.hint = uci ? { from: uci.slice(0, 2), to: uci.slice(2, 4), color: "#81b64c" } : null; drawOv(); };
     B.setHintSquare = (sq) => { B.hintSq = sq; drawHl(); };
     B.clearMarks = () => { B.arrows = []; B.marks = {}; drawHl(); drawOv(); };
     B.select = (sq) => { B.sel = sq; B.targets = sq && o.legal ? o.legal(sq) : []; drawHl(); };
-    B.destroy = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); if (B.drag) B.drag.ghost.remove(); host.innerHTML = ""; host.classList.remove("kbb"); };
+    B.destroy = () => { off.abort(); if (B.drag) B.drag.ghost.remove(); host.innerHTML = ""; host.classList.remove("kbb"); };
 
     // ----- interaction -----
     const colorOf = (e) => (e.shiftKey ? "#fa412d" : e.ctrlKey || e.altKey ? "#f7c631" : "#81b64c");
-    host.addEventListener("contextmenu", (e) => e.preventDefault());
+    const watch = () => { window.addEventListener("pointermove", onMove, sig); window.addEventListener("pointerup", onUp, sig); window.addEventListener("pointercancel", onCancel, sig); };
+    const unwatch = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onCancel); };
+    function onCancel() {
+      unwatch(); B.ar = null; drawOv();
+      if (B.drag) { B.drag.ghost.remove(); B.drag.el.classList.remove("lifted"); B.drag = null; }
+    }
+    host.addEventListener("contextmenu", (e) => e.preventDefault(), sig);
     host.addEventListener("pointerdown", (e) => {
       if (e.button === 2) {
         const q = at(e); if (!q) return;
         B.ar = { from: q, to: q, color: colorOf(e) };
-        window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
+        watch();
         return;
       }
       if (e.button !== 0) return;
@@ -168,16 +204,16 @@
           ghost.className = "kbb-ghost"; ghost.style.cssText = `width:${R.width}px;height:${R.height}px;background-image:${el.style.backgroundImage};left:${e.clientX - R.width / 2}px;top:${e.clientY - R.height / 2}px`;
           document.body.appendChild(ghost); el.classList.add("lifted");
           B.drag = { from: q, ghost, el, w: R.width };
-          window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
+          watch();
         }
       } else B.select(null);
-    });
+    }, sig);
     function onMove(e) {
       if (B.drag) { B.drag.ghost.style.left = e.clientX - B.drag.w / 2 + "px"; B.drag.ghost.style.top = e.clientY - B.drag.w / 2 + "px"; }
       if (B.ar) { B.ar.to = at(e) || B.ar.from; drawOv(); }
     }
     function onUp(e) {
-      window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
+      unwatch();
       if (B.drag) {
         const { from, ghost, el } = B.drag; B.drag = null; ghost.remove(); el.classList.remove("lifted");
         const q = at(e);
@@ -199,5 +235,5 @@
     return B;
   }
 
-  window.KBBoard = { create, sound, setSound, soundOn: () => soundOn, sndFor };
+  window.KBBoard = { create, svg, sound, setSound, soundOn: () => soundOn, sndFor };
 })();

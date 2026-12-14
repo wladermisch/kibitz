@@ -34,6 +34,7 @@ Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetz
 - **Dashboard** (Klick auf das Symbol in der Leiste oder auf den Eintrag *Kibitz* in der chess.com-Seitenleiste):
   - Übersicht deines Kontos: Wertungen, Ergebnisse, Aktivität, Eröffnungen, Wochentage, Spielende. Die Bereiche lassen sich ein-, ausblenden und umsortieren.
   - Tab **Leistung**: deine Patzer, Fehler, verpassten und brillanten Züge als Brettbilder, Genauigkeit je Spielphase, Sprung direkt zum Zug in der Partie.
+  - Tab **Training**: Tagesaufgabe, Aufgaben aus deinen eigenen Fehlern, Eröffnungen und Endspiele, mit täglicher Serie.
   - Partientabelle, automatische Analyse der letzten Partien, Einstellungen (Engine, Tiefe, Stufen), Erklärungen.
   - Schneller Wechsel zwischen mehreren chess.com-Konten.
 - **Oberfläche auf Englisch und Deutsch.** Standard ist Englisch, in den Einstellungen wechselst du auf Deutsch. Weitere Sprachen sind als Pull Request willkommen, siehe [Übersetzungen](CONTRIBUTING.md#translations).

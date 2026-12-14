@@ -187,12 +187,12 @@ body.onboarding .bar-end, body.onboarding .tabs { display: none; }
 a.btn.more { margin-top: 12px; width: 100%; }
 
 /* Tab bar: bottom on phones, top on wide screens */
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(13,16,32,.94); backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(13,16,32,.94); backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tabs a { display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; text-decoration: none; color: var(--mute); font-size: 12px; }
 .tabs a.on { color: var(--indigo); }
 main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 @media (min-width: 760px) {
-  .tabs { position: sticky; top: 61px; bottom: auto; border-top: 0; border-bottom: 1px solid var(--line); grid-template-columns: repeat(3, 120px); justify-content: center; padding-bottom: 0; z-index: 4; }
+  .tabs { position: sticky; top: 61px; bottom: auto; border-top: 0; border-bottom: 1px solid var(--line); grid-template-columns: repeat(4, 120px); justify-content: center; padding-bottom: 0; z-index: 4; }
   .tabs a { grid-auto-flow: column; justify-content: center; gap: 8px; font-size: 14px; padding: 12px 0; }
   .tabs svg { width: 20px; height: 20px; }
   main { padding-bottom: 64px; }
@@ -371,3 +371,4 @@ body.reviewing .info-col { background: var(--grad); }
 .btn { display: inline-flex; align-items: center; background: transparent; border: 1px solid var(--line); color: var(--ivory); padding: 8px 14px; border-radius: 10px; cursor: pointer; } .btn.primary { background: var(--indigo); color: #0d1020; border-color: var(--indigo); font-weight: 650; } .btn.sm { padding: 4px 10px; font-size: 13px; } .btn:disabled { opacity: .5; }
 @media (min-width: 900px) { body.deskmode.reviewing .info-col .maia { order: 0; } }
 .maia .mm.me { background: #5865d8; } .maia .mm { color: inherit; }
+#dailyTile h2 { margin: 0 0 12px; }

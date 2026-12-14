@@ -35,6 +35,7 @@ Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *G
 - **Dashboard** (click the toolbar icon or the *Kibitz* entry in the chess.com sidebar):
   - Overview of your account: ratings, results, activity, openings, weekdays, how games end. You can show, hide and reorder the widgets.
   - **Performance** tab: your blunders, mistakes, misses and brilliant moves as board diagrams, accuracy per game phase, jump straight to the move in the game.
+  - **Training** tab: a daily puzzle, puzzles from your own mistakes, openings and endgames, with a daily streak.
   - Games table, batch analysis of your latest games, settings (engine, depth, presets), explanations.
   - Quick switch between several chess.com accounts.
 - **English and German interface.** English is the default, switch to German in the settings. More languages are welcome as pull requests, see [Translations](CONTRIBUTING.md#translations).

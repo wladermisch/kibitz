@@ -1,8 +1,14 @@
 ﻿# Changelog
 
 ## Unreleased
-- New: Training is a full-screen view with the board and a sidebar, like chess.com. Move pieces by dragging or clicking, with animation and sounds; right-click and drag draws arrows, right-click marks squares. Puzzles can take up to three moves (the opponent answers with the engine's best move), every move is rated with the usual badge and explained in words (what it wins, what the reply does, evaluation, best line), with hint, retry, solution and next.
-- New: daily streak, a daily puzzle (made from one of your own mistakes) in Training and as a tile in the Overview, solved/first-try statistics, and the full list of your mistakes. The Explanations tab is gone, Settings links to the online documentation.
+- New: Training, a full-screen view with board and sidebar. Move pieces by dragging or clicking, with animation and sounds; right-click and drag draws arrows. Four parts:
+  - Daily puzzle: the same for everyone on the same date, with the last six days to catch up. Taken from the Lichess puzzle database and bundled, so it works offline.
+  - Weaknesses: your own blunders, mistakes and misses. The trainer first plays the move from your game and takes it back, then you look for something better (up to three moves).
+  - Openings: eleven openings, first with arrows and a short reason for every move, then from memory.
+  - Endgames: nine basic endgames against the engine and 120 endgame puzzles.
+- New: moves are written in words ("Knight takes on e5") next to the notation. Daily streak and a daily puzzle tile in the Overview. The Explanations tab is gone, Settings links to the online documentation.
+- New: the phone layout of the web app has Training too, with the same progress as the desktop layout in that browser.
+- Fix: the phone layout forgot the German language after a reload.
 - Changed: Performance now shows only your biggest blunders and your best moves, plus move quality and accuracy trend; "Train" opens the puzzle in Training.
 - Fix: chess.com's own engine row is now hidden on every game page when the setting is on, not only after the Kibitz panel was opened.
 

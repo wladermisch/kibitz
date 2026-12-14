@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Kibitz">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="training.css">
 </head>
 <body>
 
@@ -75,6 +76,7 @@
     <div class="profile" id="profile"></div>
     <div class="ratings" id="ratings"></div>
     <div id="latest"></div>
+    <div class="card" id="dailyTile"></div>
     <div id="statsWrap" hidden>
       <h2 data-i18n="Your statistics">Your statistics</h2>
       <div class="stats" id="stats"></div>
@@ -105,6 +107,12 @@
     <p class="status" id="gamesStatus" role="status"></p>
     <ul class="list" id="games"></ul>
     <button class="btn more" id="moreBtn" hidden data-i18n="Load older games">Load older games</button>
+  </section>
+
+  <!-- TRAINING -->
+  <section id="v-training" class="view" hidden>
+    <h1 class="h-page" data-i18n="Training">Training</h1>
+    <div id="training"></div>
   </section>
 
   <!-- ANALYSIS -->
@@ -222,6 +230,7 @@
 
 <nav class="tabs" aria-label="Main">
   <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10"/></svg><span data-i18n="Home">Home</span></a>
+  <a href="#/training" data-tab="training"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span data-i18n="Training">Training</span></a>
   <a href="#/games" data-tab="games"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span data-i18n="Games">Games</span></a>
   <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-i18n="Settings">Settings</span></a>
 </nav>
@@ -236,6 +245,10 @@
 <script src="engines.js"></script>
 <script src="maia.js"></script>
 <script src="web-engine.js"></script>
+<script src="board.js"></script>
+<script src="puzzles.js"></script>
+<script src="lessons.js"></script>
+<script src="training.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

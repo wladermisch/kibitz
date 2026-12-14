@@ -80,7 +80,7 @@
   let current = "home";
   function show(name) {
     current = name;
-    ["onboard", "home", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
+    ["onboard", "home", "training", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
     document.body.classList.toggle("reviewing", name === "view");
     if (name !== "view") stopPlay();
@@ -99,6 +99,7 @@
   function route() {
     const h = location.hash;
     syncDeskClass();
+    if (TRAINING.isOpen()) TRAINING.close(true); // back button while a puzzle is open
     if (!USER) { stopRun(); show("onboard"); return; }
     const m = /^#\/game\/(.+)$/.exec(h);
     if (m) {
@@ -110,6 +111,7 @@
     stopRun();
     if (wantDash() && !/[?&](url|text|title)=/.test(location.search)) { location.replace("dash.html"); return; }
     if (h === "#/settings") { show("settings"); renderSettings(); }
+    else if (h.startsWith("#/training")) { show("training"); renderTraining(h.split("/")[2]); }
     else if (h === "#/games") { show("games"); renderGamesView(); }
     else { show("home"); renderHome(); }
   }
@@ -228,6 +230,9 @@
         <button class="btn primary big" data-latest>${done ? t("View analysis") : t("Analyse now")}</button></div>`;
       box.querySelector("[data-latest]").onclick = () => startGame(g);
     }
+    await TRAINING.load();
+    $("#dailyTile").innerHTML = `<h2>${t("Daily puzzle")}</h2>${TRAINING.dailyTile()}`;
+    $("#dailyTile [data-daily-tile]").onclick = () => { if (TRAINING.dailyDone()) goTraining("daily"); else TRAINING.openDaily(); };
     renderStats();
     $("#deskHome").hidden = !isDesktop();
   }
@@ -258,6 +263,33 @@
     $("#statsWrap").hidden = !out.length;
     $("#stats").innerHTML = out.map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${v}</b><small>${s}</small></div>`).join("");
     $("#statsNote").textContent = rows.length ? "" : t("Analyse some of your games to see mistakes and accuracy here.");
+  }
+
+  // ---------- Training (training.js, shared with the dashboard) ----------
+  let MINE = []; // key moments of the saved analyses, own moves only
+  const TRAINING = KBTraining.create({
+    cls: CLS, user: () => USER, toast, moments: () => MINE,
+    engine: () => ({ model: "lite", depth: 12 }), open: (cfg) => openWebEngine(cfg),
+    storage: {
+      get: async () => { const db = await DESK; return db ? dreq(db.transaction("kv").objectStore("kv").get("train")) : LS.get("kb-train", null); },
+      set: async (v) => { const db = await DESK; if (db) db.transaction("kv", "readwrite").objectStore("kv").put(v, "train"); else LS.set("kb-train", v); },
+    },
+    go: (sub) => goTraining(sub),
+    noMistakes: () => `<a class="btn primary" href="#/games">${t("Go to your games")}</a>`,
+  });
+  function goTraining(sub) { const h = "#/training/" + sub; if (location.hash === h) renderTraining(sub); else location.hash = h; }
+  async function renderTraining(sub) {
+    const me = USER.toLowerCase();
+    MINE = (await dbAll()).flatMap((r) => {
+      const H = r.headers || {}, c = (H.White || "").toLowerCase() === me ? "w" : (H.Black || "").toLowerCase() === me ? "b" : null;
+      if (!c) return [];
+      const d = H.Date ? Date.parse(H.Date.replace(/\./g, "-")) : NaN;
+      return (r.moments || []).filter((m) => m.c === c).map((m) => ({ ...m, id: r.id, color: c, opp: c === "w" ? H.Black : H.White, ts: (d || r.ts) / 1000 }));
+    });
+    await TRAINING.load();
+    const y = window.scrollY;
+    $("#training").innerHTML = TRAINING.view(sub); TRAINING.bind($("#training"));
+    window.scrollTo(0, y);
   }
 
   // ---------- Games tab ----------
@@ -808,6 +840,7 @@
     else if (current === "view" && V && !run) renderReview(), go(V.ply);
     else if (current === "home") renderHome();
     else if (current === "games") renderGamesView();
+    else if (current === "training") renderTraining();
   }
 
   // Share target / pasted link when opened from another app
@@ -822,7 +855,8 @@
   }
 
   KB_I18N.ready.then(() => {
-    if (localStorage.getItem("kb-lang") == null && /^de/i.test(navigator.language || "") && window.KB_LOCALES.de) KB_I18N.setLang("de");
+    // i18n.js runs before the locale files are loaded, so the saved language has to be applied here
+    KB_I18N.setLang(localStorage.getItem("kb-lang") || (/^de/i.test(navigator.language || "") ? "de" : "en"));
     KB_I18N.applyDom();
     bind();
     renderChip();
