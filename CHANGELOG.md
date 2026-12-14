@@ -1,8 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
-- New: training. Click a blunder, mistake or miss in Performance and a popup opens where you find the better move yourself by moving a piece. The move is rated with the usual badge, the result is shown at the side, with retry, solution and next.
-- New: Training tab (puzzles from all your analysed mistakes). The Explanations tab is gone, Settings has a button to the online documentation instead.
+- New: Training is a full-screen view with the board and a sidebar, like chess.com. Move pieces by dragging or clicking, with animation and sounds; right-click and drag draws arrows, right-click marks squares. Puzzles can take up to three moves (the opponent answers with the engine's best move), every move is rated with the usual badge and explained in words (what it wins, what the reply does, evaluation, best line), with hint, retry, solution and next.
+- New: daily streak, a daily puzzle (made from one of your own mistakes) in Training and as a tile in the Overview, solved/first-try statistics, and the full list of your mistakes. The Explanations tab is gone, Settings links to the online documentation.
+- Changed: Performance now shows only your biggest blunders and your best moves, plus move quality and accuracy trend; "Train" opens the puzzle in Training.
 - Fix: chess.com's own engine row is now hidden on every game page when the setting is on, not only after the Kibitz panel was opened.
 
 ## 0.6.7

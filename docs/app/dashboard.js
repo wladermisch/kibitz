@@ -49,7 +49,8 @@
 
   // ---------- Daten ----------
   async function load() {
-    const r = await chrome.storage.local.get(["settings", "games", "hist", "profile", "sync", "account", "fgr-poscache"]);
+    const r = await chrome.storage.local.get(["settings", "games", "hist", "profile", "sync", "account", "fgr-poscache", "train"]);
+    TRAIN = { days: {}, solved: {}, total: { done: 0, first: 0 }, daily: null, dailyDone: null, ...(r.train || {}) };
     SET = { ...DEFAULTS, ...(r.settings || {}) };
     GAMES = r.games || {}; HIST = r.hist || {}; PROFILE = r.profile || null; SYNC = r.sync || { months: {} }; ACCOUNT = r.account || null;
     CACHE_N = Object.keys(r["fgr-poscache"] || {}).length;
@@ -249,10 +250,18 @@
     if (!PROFILE && !Object.keys(HIST).length) {
       return `<div class="card empty"><div class="big">⟳</div><h2>${t("Loading data for {u} …", { u: esc(u) })}</h2><p>${t("The statistics are fetched from chess.com. The first time this takes a moment.")}</p></div>`;
     }
-    const W = { profile: { html: profileCard(), full: 1 }, rating: { html: ratingCards(), full: 1 }, ...statsBlock(), ...analysisBlock() };
+    const W = { profile: { html: profileCard(), full: 1 }, rating: { html: ratingCards(), full: 1 }, daily: { html: dailyCard() }, ...statsBlock(), ...analysisBlock() };
     const order = widgetOrder();
     const body = order.filter((w) => w.on && W[w.id] && W[w.id].html).map((w) => `<section class="w${W[w.id].full ? " full" : ""}">${W[w.id].html}</section>`).join("");
     return `${latestCard()}${filterBar()}${customizer(order)}<div class="wgrid">${body || `<div class="card empty full"><p>${t("All sections are hidden. Use “Customise” to turn them back on.")}</p></div>`}</div>`;
+  }
+  // Small tile: today's puzzle and the streak
+  function dailyCard() {
+    const d = dailyPuzzle(); if (!d) return "";
+    const s = streakInfo(), done = dailyDone();
+    return `<div class="card daily-tile"><h2>${t("Daily puzzle")}</h2><div class="daily-body"><div class="daily-board">${boardSvg(d.fen, d.color === "b", [], null)}</div>
+      <div><p class="muted" style="margin:0 0 8px">${done ? t("Solved today. A new one tomorrow.") : t("One of your own mistakes. It can take a few moves.")}</p>
+      <div class="tile-streak">${streakBadge()}</div>${dots14(s)}<button class="btn primary" data-daily style="margin-top:10px">${done ? t("Play again") : t("Solve")}</button></div></div></div>`;
   }
   // The newest game with a one-click analysis button
   function latestCard() {
@@ -344,7 +353,7 @@
 
   // ---------- Anpassbare Übersicht ----------
   const WIDGETS = [
-    ["profile", "Profile", 1], ["rating", "Ratings", 1], ["kpis", "Key figures", 1], ["trend", "Rating history"], ["results", "Results"],
+    ["profile", "Profile", 1], ["rating", "Ratings", 1], ["daily", "Daily puzzle"], ["kpis", "Key figures", 1], ["trend", "Rating history"], ["results", "Results"],
     ["heat", "Activity"], ["weekday", "Weekdays"], ["openings", "Openings"], ["endings", "How games end"], ["quality", "Move quality"],
   ];
   let customizing = false;
@@ -497,7 +506,7 @@
 
   // ---------- Leistung (Schlüsselmomente) ----------
   const PIECE = (c, t) => `https://images.chesscomfiles.com/chess-themes/pieces/neo/150/${c}${t}.png`;
-  let perfTab = "bad", perfSort = "recent", revealed = new Set();
+  
   function boardSvg(fen, flipped, hl, arrow, extra, attrs) {
     const S = 40, rows = fen.split(" ")[0].split("/");
     const sq = (f, r) => [(flipped ? 7 - f : f) * S, (flipped ? r : 7 - r) * S];
@@ -543,7 +552,6 @@
     const bad = cnt("blunder", "mistake", "miss"), good = cnt("brilliant", "great");
     const phaseItems = [[t("Opening"), phases.o], [t("Middlegame"), phases.m], [t("Endgame"), phases.e]].map(([l, v]) => ({ l, v: v == null ? null : Math.round(v), c: v == null ? "#444" : v >= 75 ? "#81b64c" : v >= 55 ? "#f7c631" : "#fa412d" }));
     const weakest = phaseItems.filter((p) => p.v != null).sort((a, b) => a.v - b.v)[0];
-    const tabs = [["bad", t("Blunders & mistakes"), bad], ["good", t("Brilliant & great"), good], ["all", t("All"), moments.length]];
     const staleBox = stale.length ? `<div class="card custom" style="margin-bottom:16px"><div class="custom-head"><div><h2 style="margin:0">${t(stale.length === 1 ? "{n} game without key moments" : "{n} games without key moments", { n: stale.length })}</h2><p style="margin:4px 0 0">${t("These analyses predate the key-moments view. Brilliant moves and blunders from them only appear after a new analysis.")}</p></div><button class="btn primary" id="reStale">${t("Re-analyse now")}</button></div></div>` : "";
     const batchCard = `<div class="card" style="margin-bottom:16px"><div class="custom-head"><div><h2 style="margin:0">${t("Analyse games")}</h2><p style="margin:4px 0 8px">${t("More analysed games mean more key moments here.")}</p></div></div>${batchPanel()}</div>`;
     return `${staleBox}${batchCard}<div class="grid kpis">
@@ -554,37 +562,46 @@
     </div>
     <div class="card" style="margin-bottom:16px"><h2>${t("Accuracy by game phase")}</h2>${bars(phaseItems, { suffix: "" })}
       <p class="muted" style="margin:10px 0 0">${t("Opening = first 10 moves, endgame = little material on the board. Green from 75, yellow from 55.")}</p></div>
-    <div class="filters"><div class="seg">${tabs.map(([k, l, c]) => `<button class="${perfTab === k ? "on" : ""}" data-tab="${k}">${l} <span>${c}</span></button>`).join("")}</div>
-      <span class="muted" style="margin-left:auto">${t("Sort")}</span><select id="perfSort"><option value="recent">${t("Newest")}</option><option value="loss">${t("Biggest loss")}</option></select></div>
-    <div id="momentGrid" class="moment-grid"></div>`;
+    <div class="grid two-cards">${qualityCard()}${trendCard()}</div>
+    <div class="sect-head"><h2 class="sect">${t("Biggest blunders")}</h2><a class="btn sm" href="#training">${t("All {n} in Training", { n: bad })}</a></div>
+    <div id="momentGridBad" class="moment-grid"></div>
+    <h2 class="sect">${t("Best moves")}</h2>
+    <div id="momentGridGood" class="moment-grid"></div>`;
+  }
+  // Move quality over all analysed games (your moves only)
+  function qualityCard() {
+    const u = user().toLowerCase(), tot = {}; let n = 0;
+    Object.values(GAMES).forEach((g) => { if (!g.cnt) return; const col = (g.black || "").toLowerCase() === u ? "b" : "w", c = g.cnt[col] || {}; Object.keys(c).forEach((k) => { tot[k] = (tot[k] || 0) + c[k]; n += c[k]; }); });
+    const items = ORDER.map((k) => ({ l: CLS[k].name, v: n ? Math.round(((tot[k] || 0) / n) * 100) : 0, c: CLS[k].col, title: `${tot[k] || 0}` })).filter((i) => i.v > 0 || ["best", "blunder"].includes(i.l));
+    return `<div class="card"><h2>${t("Your moves by quality")}</h2>${bars(ORDER.map((k) => ({ l: CLS[k].sym, v: n ? Math.round(((tot[k] || 0) / n) * 100) : 0, c: CLS[k].col, title: `${CLS[k].name}: ${tot[k] || 0}` })), { suffix: "%" })}
+      <p class="muted" style="margin:10px 0 0">${t("Share of your moves in each category, over {n} moves.", { n })}</p></div>`;
+  }
+  // Accuracy of your last analysed games
+  function trendCard() {
+    const u = user().toLowerCase();
+    const L = Object.values(GAMES).filter((g) => g.cnt && g.acc).map((g) => { const col = (g.black || "").toLowerCase() === u ? "b" : "w", h = HIST[g.id]; return { v: g.acc[col] == null ? null : Math.round(g.acc[col]), ts: (h && h.t) || g.ts / 1000 }; }).filter((x) => x.v != null).sort((a, b) => a.ts - b.ts).slice(-12);
+    return `<div class="card"><h2>${t("Accuracy of your latest games")}</h2>${bars(L.map((x) => ({ l: new Date(x.ts * 1000).toLocaleDateString(KB_I18N.locale(), { day: "numeric", month: "numeric" }), v: x.v, c: x.v >= 75 ? "#81b64c" : x.v >= 55 ? "#f7c631" : "#fa412d" })), { suffix: "" })}
+      <p class="muted" style="margin:10px 0 0">${t("Oldest on the left. The average of the shown games is {n}.", { n: L.length ? Math.round(L.reduce((s, x) => s + x.v, 0) / L.length) : "–" })}</p></div>`;
+  }
+  function momentCard(m) {
+    const bad = BAD.includes(m.cls), info = CLS[m.cls], from = m.uci.slice(0, 2), to = m.uci.slice(2, 4);
+    return `<div class="card moment"><div class="mhead"><span class="badge" style="background:${info.col}">${info.sym}</span><b>${info.name}</b><span class="muted" style="margin-left:auto">${t("Move {n}", { n: Math.ceil(m.p / 2) })}</span></div>
+      ${boardSvg(m.fen, m.color === "b", [from, to], bad ? m.best : null)}
+      <div class="mtext">${bad ? `${t("You")}: <b>${esc(m.san)}</b> <span class="muted">(${t("−{n}% win chance", { n: m.loss })})</span><br>${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b>` : `<b>${esc(m.san)}</b> <span class="muted">${t("was {cls}", { cls: info.name.toLowerCase() })}</span>`}</div>
+      <div class="mfoot"><span class="muted">${t("vs {opp}", { opp: esc(m.opp || "?") })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}</span>
+        <span class="actions">${bad ? `<button class="btn sm primary" data-train="${esc(keyOf(m))}">${t("Train")}</button>` : ""}<a class="btn sm" ${TARGET} href="${gameUrl(m.g.kind, m.g.id, m.p)}">${t("Open")}</a></span></div></div>`;
   }
   function renderMoments() {
     const { moments } = myMoments();
-    let L = moments.filter((m) => perfTab === "all" || (perfTab === "bad" ? ["blunder", "mistake", "miss"].includes(m.cls) : ["brilliant", "great"].includes(m.cls)));
-    L.sort((a, b) => (perfSort === "loss" ? b.loss - a.loss : b.ts - a.ts || a.p - b.p));
-    const el = $("#momentGrid");
-    if (!L.length) { el.innerHTML = `<div class="card empty" style="grid-column:1/-1"><p>${t("No entries in this category.")}</p></div>`; return; }
-    el.innerHTML = L.slice(0, 60).map((m) => {
-      const key = m.g.id + ":" + m.p, bad = ["blunder", "mistake", "miss"].includes(m.cls), open = !bad || revealed.has(key);
-      const info = CLS[m.cls], from = m.uci.slice(0, 2), to = m.uci.slice(2, 4);
-      return `<div class="card moment${bad ? " tryable" : ""}" ${bad ? `data-try="${esc(key)}" tabindex="0"` : ""}><div class="mhead"><span class="badge" style="background:${info.col}">${info.sym}</span><b>${info.name}</b><span class="muted" style="margin-left:auto">${t("Move {n}", { n: Math.ceil(m.p / 2) })}</span></div>
-        ${boardSvg(m.fen, m.color === "b", bad && !open ? [] : [from, to], open && bad ? m.best : null)}
-        <div class="mtext">${bad ? (open ? `${t("You")}: <b>${esc(m.san)}</b> <span class="muted">(${t("−{n}% win chance", { n: m.loss })})</span><br>${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b>` : `<span class="muted">${t("Find the better move to")}</span> <b>${esc(m.san)}</b>`) : `<b>${esc(m.san)}</b> <span class="muted">${t("was {cls}", { cls: info.name.toLowerCase() })}</span>`}</div>
-        <div class="mfoot"><span class="muted">${t("vs {opp}", { opp: esc(m.opp || "?") })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}</span>
-          <span class="actions">${bad ? `<button class="btn sm primary" data-try="${esc(key)}">${t("Try")}</button>` : ""}<a class="btn sm" ${TARGET} href="${gameUrl(m.g.kind, m.g.id, m.p)}">${t("Open")}</a></span></div></div>`;
-    }).join("");
-    const badList = L.slice(0, 60).filter((m) => BAD.includes(m.cls));
-    const tryAt = (key) => { const i = badList.findIndex((m) => m.g.id + ":" + m.p === key); if (i >= 0) openTrainer(badList, i); };
-    el.querySelectorAll("button[data-try]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); tryAt(b.dataset.try); }));
-    el.querySelectorAll(".moment.tryable").forEach((c) => {
-      c.onclick = (e) => { if (!e.target.closest("a,button")) tryAt(c.dataset.try); };
-      c.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === c) { e.preventDefault(); tryAt(c.dataset.try); } };
-    });
+    const bad = moments.filter((m) => BAD.includes(m.cls)).sort((a, b) => b.loss - a.loss).slice(0, 6);
+    const good = moments.filter((m) => ["brilliant", "great"].includes(m.cls)).sort((a, b) => (a.cls === b.cls ? b.ts - a.ts : a.cls === "brilliant" ? -1 : 1)).slice(0, 6);
+    const empty = (txt) => `<div class="card empty" style="grid-column:1/-1"><p>${txt}</p></div>`;
+    $("#momentGridBad").innerHTML = bad.map(momentCard).join("") || empty(t("No entries in this category."));
+    $("#momentGridGood").innerHTML = good.map(momentCard).join("") || empty(t("No entries in this category."));
+    document.querySelectorAll("[data-train]").forEach((b) => (b.onclick = () => { AUTO = { key: b.dataset.train }; location.hash = "#training"; }));
   }
   function bindPerformance() {
-    document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { perfTab = b.dataset.tab; render("performance"); }));
-    const s = $("#perfSort"); if (s) { s.value = perfSort; s.onchange = () => { perfSort = s.value; renderMoments(); }; }
-    if ($("#momentGrid")) renderMoments();
+    if ($("#momentGridBad")) renderMoments();
     const rs = $("#reStale"); if (rs) rs.onclick = async () => {
       const ids = Object.values(GAMES).filter((g) => g.cnt && !g.moments && HIST[g.id]).map((g) => g.id);
       rs.disabled = true; rs.textContent = t("Analysing …"); toast(t("Analysis running – this takes a moment"));
@@ -593,143 +610,308 @@
   }
 
 
-  // ---------- Training: find the better move yourself ----------
+  // ---------- Training ----------
   const BAD = ["blunder", "mistake", "miss"];
-  let TR = null, trEngine = null; const trCache = {};
-  function trainList() { return myMoments().moments.filter((m) => BAD.includes(m.cls)).sort((a, b) => b.loss - a.loss); }
+  const dayKey = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const todayKey = () => dayKey(new Date());
+  const keyOf = (m) => m.g.id + ":" + m.p;
+  let TRAIN = { days: {}, solved: {}, total: { done: 0, first: 0 }, daily: null, dailyDone: null };
+  const saveTrain = () => chrome.storage.local.set({ train: TRAIN });
+  let AUTO = null; // what to open when the Training view is shown: { key } or { daily: true }
+  function trainList() { return myMoments().moments.filter((m) => BAD.includes(m.cls)).sort((a, b) => b.loss - a.loss || b.ts - a.ts); }
+  function streakInfo() {
+    const days = TRAIN.days || {}, has = (k) => days[k] && days[k].done > 0;
+    const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d); };
+    let off = has(ago(0)) ? 0 : 1, cur = 0;
+    while (has(ago(off))) { cur++; off++; }
+    const keys = Object.keys(days).filter(has).sort();
+    let best = 0, run = 0, prev = null;
+    keys.forEach((k) => { const d = new Date(k + "T12:00:00"); run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; });
+    return { cur, best, today: !!has(ago(0)), last: Array.from({ length: 14 }, (_, i) => !!has(ago(13 - i))) };
+  }
+  function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  // The daily puzzle: one of your own mistakes, the same all day, preferring ones you have not solved yet
+  function dailyPuzzle() {
+    const list = trainList();
+    if (!list.length) return null;
+    const today = todayKey();
+    let m = TRAIN.daily && TRAIN.daily.date === today ? list.find((x) => keyOf(x) === TRAIN.daily.key) : null;
+    if (!m) {
+      const pool = list.filter((x) => !(TRAIN.solved || {})[keyOf(x)]), P = pool.length ? pool : list;
+      m = P[hashStr(today + user()) % P.length];
+      TRAIN.daily = { date: today, key: keyOf(m) }; saveTrain();
+    }
+    return m;
+  }
+  const dailyDone = () => TRAIN.dailyDone === todayKey();
+  function streakBadge() { const s = streakInfo(); return `<span class="flame${s.today ? " on" : ""}">🔥</span> ${t(s.cur === 1 ? "{n} day" : "{n} days", { n: s.cur })}`; }
+  function dots14(s) { return `<div class="dots14">${s.last.map((on, i) => `<i class="${on ? "on" : ""}${i === 13 ? " now" : ""}"></i>`).join("")}</div>`; }
+
   function viewTraining() {
     if (!user()) return noAccount();
     const L = trainList();
     if (!L.length) return `<div class="card empty"><div class="big">♞</div><h2>${t("No puzzles yet")}</h2><p>${t("Your blunders, mistakes and misses become puzzles once games are analysed.")}</p>
       <div style="max-width:360px;margin:12px auto 0">${batchPanel()}</div></div>`;
-    return `<div class="card"><h2>${t("Train with your mistakes")}</h2>
-      <p>${t("Kibitz turns your own blunders, mistakes and misses into puzzles. Find the better move yourself by moving a piece on the board.")}</p>
-      <p class="muted">${t("{n} puzzles ready", { n: L.length })}</p>
-      <button class="btn primary" id="trStart">${t("Start training")}</button></div>`;
+    const s = streakInfo(), d = dailyPuzzle(), tot = TRAIN.total || { done: 0, first: 0 }, done = dailyDone();
+    return `<div class="grid train-top">
+      <div class="card streak"><h2>${t("Streak")}</h2>
+        <div class="streak-n"><span class="flame${s.today ? " on" : ""}">🔥</span> <b>${s.cur}</b> <span>${t(s.cur === 1 ? "day" : "days")}</span></div>
+        <p class="muted">${s.today ? t("Trained today. Come back tomorrow to keep it going.") : s.cur ? t("Solve one puzzle today to keep your streak.") : t("Solve a puzzle to start a streak.")}</p>
+        ${dots14(s)}<p class="muted" style="margin:8px 0 0">${t("Longest streak: {n}", { n: s.best })}</p></div>
+      <div class="card daily"><h2>${t("Daily puzzle")}</h2>
+        <div class="daily-body"><div class="daily-board">${boardSvg(d.fen, d.color === "b", [], null)}</div>
+        <div><p>${done ? t("Solved today. A new one tomorrow.") : t("One of your own mistakes. It can take a few moves.")}</p>
+          <button class="btn primary" id="trDaily">${done ? t("Play again") : t("Solve")}</button></div></div></div>
+      <div class="card"><h2>${t("Your mistakes")}</h2>
+        <p>${t("{n} puzzles from your blunders, mistakes and misses.", { n: L.length })}</p>
+        <p class="muted">${t("Solved: {n}", { n: tot.done })} · ${t("First try: {n}%", { n: tot.done ? Math.round((tot.first / tot.done) * 100) : 0 })}</p>
+        <button class="btn primary" id="trStart">${t("Train now")}</button></div></div>
+      <h2 class="sect">${t("All your mistakes")}</h2>
+      <div class="filters"><span class="muted" style="margin-left:auto">${t("Sort")}</span><select id="trSort"><option value="loss">${t("Biggest loss")}</option><option value="recent">${t("Newest")}</option></select></div>
+      <div id="trGrid" class="moment-grid"></div><div id="trMore" style="text-align:center;margin:14px 0"></div>`;
   }
-  function bindTraining() { const b = $("#trStart"); if (b) b.onclick = () => openTrainer(trainList(), 0); }
+  let trSort = "loss", trShown = 36;
+  function renderTrainGrid() {
+    const el = $("#trGrid"); if (!el) return;
+    const L = trainList(); if (trSort === "recent") L.sort((a, b) => b.ts - a.ts || a.p - b.p);
+    el.innerHTML = L.slice(0, trShown).map((m) => {
+      const info = CLS[m.cls], k = keyOf(m), solved = (TRAIN.solved || {})[k];
+      return `<div class="card moment tryable" data-try="${esc(k)}" tabindex="0"><div class="mhead"><span class="badge" style="background:${info.col}">${info.sym}</span><b>${info.name}</b>${solved ? `<span class="solved" title="${t("Solved")}">✓</span>` : ""}<span class="muted" style="margin-left:auto">${t("Move {n}", { n: Math.ceil(m.p / 2) })}</span></div>
+        ${boardSvg(m.fen, m.color === "b", [], null)}
+        <div class="mtext"><span class="muted">${t("Find the better move to")}</span> <b>${esc(m.san)}</b> <span class="muted">(${t("−{n}% win chance", { n: m.loss })})</span></div>
+        <div class="mfoot"><span class="muted">${t("vs {opp}", { opp: esc(m.opp || "?") })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}</span><span class="actions"><button class="btn sm primary" data-try="${esc(k)}">${t("Train")}</button></span></div></div>`;
+    }).join("");
+    const open = (k) => { const i = L.findIndex((m) => keyOf(m) === k); if (i >= 0) openTrainer(L, i, "mistakes"); };
+    el.querySelectorAll("button[data-try]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); open(b.dataset.try); }));
+    el.querySelectorAll(".moment.tryable").forEach((c) => {
+      c.onclick = (e) => { if (!e.target.closest("a,button")) open(c.dataset.try); };
+      c.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === c) { e.preventDefault(); open(c.dataset.try); } };
+    });
+    const more = $("#trMore"); if (more) more.innerHTML = L.length > trShown ? `<button class="btn" id="trMoreBtn">${t("Show more")}</button>` : "";
+    const mb = $("#trMoreBtn"); if (mb) mb.onclick = () => { trShown += 36; renderTrainGrid(); };
+  }
+  function bindTraining() {
+    const L = trainList();
+    const st = $("#trStart"); if (st) st.onclick = () => openTrainer(L, 0, "mistakes");
+    const dl = $("#trDaily"); if (dl) dl.onclick = () => { const d = dailyPuzzle(); if (d) openTrainer([d], 0, "daily"); };
+    const so = $("#trSort"); if (so) { so.value = trSort; so.onchange = () => { trSort = so.value; renderTrainGrid(); }; }
+    renderTrainGrid();
+    if (AUTO) {
+      const a = AUTO; AUTO = null;
+      if (a.daily) { const d = dailyPuzzle(); if (d) openTrainer([d], 0, "daily"); }
+      else if (a.key) { const i = L.findIndex((m) => keyOf(m) === a.key); if (i >= 0) openTrainer(L, i, "mistakes"); }
+    }
+  }
+
+  // ----- full-screen trainer -----
+  let TR = null, trEngine = null, trBoard = null; const trCache = {};
+  const PN = () => ({ p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" });
+  const evS = (l, sign) => (l ? (l.mate !== undefined ? (sign * l.mate > 0 ? "+" : "−") + "M" + Math.abs(l.mate) : (sign * l.cp >= 0 ? "+" : "−") + (Math.abs(l.cp) / 100).toFixed(1)) : "–");
+  function pvSan(fen, pv, n) {
+    const g = new Chess(fen), out = [];
+    for (const u of (pv || []).slice(0, n)) { try { out.push(g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch { break; } }
+    return out;
+  }
+  // One sentence about what a move does (from a line of the engine for the side that moves)
+  function whyMove(fen, uci, line) {
+    const g = new Chess(fen), me = g.turn(), pn = PN();
+    const wasHit = g.attackers(uci.slice(0, 2), me === "w" ? "b" : "w").length > 0, kind = (g.get(uci.slice(0, 2)) || {}).type;
+    let mv; try { mv = g.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return ""; }
+    if (g.isCheckmate()) return t("{san} is checkmate.", { san: mv.san });
+    if (line && line.mate !== undefined && line.mate > 0) return t("{san} leads to a forced mate in {n}.", { san: mv.san, n: line.mate });
+    if (mv.captured) return t("{san} wins {piece}.", { san: mv.san, piece: t("a " + pn[mv.captured]) });
+    if (g.inCheck()) return t("{san} gives check and keeps the initiative.", { san: mv.san });
+    if (wasHit && kind && kind !== "p") return t("{san} saves {piece} from attack.", { san: mv.san, piece: t("the " + pn[kind]) });
+    return t("{san} keeps your position under control.", { san: mv.san });
+  }
+  // What the opponent can do after your move
+  function replyText(fenAfter, line) {
+    if (!line || !line.uci) return "";
+    const g = new Chess(fenAfter), pn = PN();
+    let mv; try { mv = g.move({ from: line.uci.slice(0, 2), to: line.uci.slice(2, 4), promotion: line.uci[4] }); } catch { return ""; }
+    if (g.isCheckmate()) return t("The reply {san} is checkmate.", { san: mv.san });
+    if (line.mate !== undefined && line.mate > 0) return t("The reply {san} leads to mate in {n}.", { san: mv.san, n: line.mate });
+    if (mv.captured) return t("The reply {san} wins {piece}.", { san: mv.san, piece: t("a " + pn[mv.captured]) });
+    if (g.inCheck()) return t("The reply {san} gives check.", { san: mv.san });
+    return t("The best reply is {san}.", { san: mv.san });
+  }
 
   function trEnsureDom() {
-    if ($("#trov")) return;
+    if ($("#trfull")) return;
     const d = document.createElement("div");
-    d.id = "trov"; d.className = "trov"; d.hidden = true;
-    d.innerHTML = `<div class="trbox" role="dialog" aria-modal="true" aria-labelledby="trTitle">
-      <button class="trx" id="trX" aria-label="${t("Close")}">✕</button>
-      <div class="trhead"><span class="badge" id="trBadge"></span><b id="trTitle"></b><span class="muted" id="trMove"></span></div>
-      <div class="trmain"><div id="trBoard" class="trboard"></div>
-        <div class="trside"><div id="trTask" class="trtask"></div><div id="trRes" class="trres" aria-live="polite"></div><div id="trBtns" class="trbtns"></div><div id="trMeta" class="muted trmeta"></div></div></div></div>`;
+    d.id = "trfull"; d.className = "trfull"; d.hidden = true;
+    d.innerHTML = `<header class="trbar"><button class="btn" id="trBack">← ${t("Training")}</button><b id="trBTitle" class="trbtitle"></b>
+      <span class="trbar-end"><span class="trstreak" id="trStreak"></span><button class="btn" id="trSnd" aria-label="${t("Sound")}"></button></span></header>
+      <div class="trstage"><div class="trleft"><div class="trplayer" id="trTop"></div><div id="trBoard" class="trboard"></div><div class="trplayer" id="trBot"></div></div>
+      <aside class="trside"><div class="trsh"><span class="badge" id="trBadge"></span><div><b id="trTitle"></b><div class="muted" id="trMove"></div></div></div>
+        <div class="trtask" id="trTask"></div><div class="trsteps" id="trSteps"></div><div id="trRes" class="trres" aria-live="polite"></div><div class="trbtns" id="trBtns"></div>
+        <div class="muted trmeta" id="trMeta"></div><div class="muted trhelp">${t("Right-click and drag draws arrows, right-click a square marks it. Keys: H hint, R retry, N next.")}</div></aside></div>`;
     document.body.appendChild(d);
-    d.addEventListener("click", (e) => { if (e.target === d) closeTrainer(); });
-    $("#trX").onclick = closeTrainer;
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && TR) closeTrainer(); });
+    $("#trBack").onclick = closeTrainer;
+    $("#trSnd").onclick = () => { KBBoard.setSound(!KBBoard.soundOn()); trSoundBtn(); if (KBBoard.soundOn()) KBBoard.sound("move"); };
+    document.addEventListener("keydown", (e) => {
+      if (!TR || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") closeTrainer();
+      else if (e.key === "h" || e.key === "H") trHint();
+      else if (e.key === "r" || e.key === "R") $("#trRetry") && $("#trRetry").click();
+      else if (e.key === "n" || e.key === "N" || e.key === "Enter") $("#trNext") && $("#trNext").click();
+    });
   }
-  function openTrainer(list, i) {
+  const trSoundBtn = () => { const b = $("#trSnd"); if (b) { b.textContent = KBBoard.soundOn() ? "🔊" : "🔇"; b.title = KBBoard.soundOn() ? t("Sound on") : t("Sound off"); } };
+  function openTrainer(list, i, mode) {
     if (!list || !list.length) return;
     trEnsureDom();
-    TR = { list, i };
-    $("#trov").hidden = false; document.body.classList.add("tr-open");
+    TR = { list, i, mode: mode || "mistakes" };
+    $("#trfull").hidden = false; document.body.classList.add("tr-open");
+    $("#trBTitle").textContent = TR.mode === "daily" ? t("Daily puzzle") : t("Your mistakes");
+    trSoundBtn();
+    if (trBoard) trBoard.destroy();
+    trBoard = KBBoard.create($("#trBoard"), {
+      enabled: () => TR && TR.state === "play",
+      canSelect: (q) => { const p = TR.ch.get(q); return !!p && p.color === TR.ch.turn(); },
+      legal: (q) => TR.ch.moves({ square: q, verbose: true }).map((x) => x.to),
+      onMove: (f, to, dropped) => trMove(f, to, dropped),
+    });
     trLoad();
   }
   function closeTrainer() {
-    TR = null; const o = $("#trov"); if (o) o.hidden = true; document.body.classList.remove("tr-open");
+    TR = null; const o = $("#trfull"); if (o) o.hidden = true; document.body.classList.remove("tr-open");
+    if (trBoard) { trBoard.destroy(); trBoard = null; }
     if (trEngine) { trEngine.close(); trEngine = null; }
+    if ((location.hash.slice(1) || "overview") === "training") route();
   }
   function trLoad() {
     const m = TR.list[TR.i], info = CLS[m.cls];
-    Object.assign(TR, { m, ch: new Chess(m.fen), sel: null, state: "play", res: null, show: false });
+    Object.assign(TR, { m, ch: new Chess(m.fen), state: "play", fails: 0, step: 1, max: 3, log: [], fail: null, hinted: false });
+    trBoard.setFlipped(m.color === "b"); trBoard.setPosition(m.fen); trBoard.clearMarks();
     const b = $("#trBadge"); b.textContent = info.sym; b.style.background = info.col;
     $("#trTitle").textContent = info.name;
     $("#trMove").textContent = t("Move {n}", { n: Math.ceil(m.p / 2) });
     $("#trTask").innerHTML = `${t("Find the better move to")} <b>${esc(m.san)}</b>`;
+    const who = (el, name, side) => { $(el).innerHTML = `<span class="pc ${side}"></span><b>${esc(name || "?")}</b>`; };
+    who("#trTop", m.opp, m.color === "w" ? "b" : "w"); who("#trBot", user(), m.color);
     $("#trMeta").textContent = `${t("vs {opp}", { opp: m.opp || "?" })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}` + (TR.list.length > 1 ? ` · ${t("Puzzle {i} of {n}", { i: TR.i + 1, n: TR.list.length })}` : "");
-    trDraw();
-  }
-  function trDraw() {
-    const { m, ch, sel, res, show } = TR, flipped = m.color === "b";
-    const hl = [];
-    if (sel) hl.push(sel);
-    if (res) hl.push(res.from, res.to);
-    const dots = sel && TR.state === "play" ? ch.moves({ square: sel, verbose: true }).map((x) => x.to) : [];
-    const fen = res ? res.fen : m.fen;
-    const extra = (xy, S) => {
-      let o = "";
-      dots.forEach((q) => { const [x, y] = xy(q); o += `<circle cx="${x + S / 2}" cy="${y + S / 2}" r="${ch.get(q) ? 17 : 6}" fill="${ch.get(q) ? "none" : "rgba(0,0,0,.28)"}" stroke="${ch.get(q) ? "rgba(0,0,0,.28)" : "none"}" stroke-width="4" pointer-events="none"/>`; });
-      if (res && res.cls) { const [x, y] = xy(res.to), c = CLS[res.cls]; o += `<g pointer-events="none"><circle cx="${x + S - 5}" cy="${y + 5}" r="10" fill="${c.col}" stroke="#fff" stroke-width="1.5"/><text x="${x + S - 5}" y="${y + 9}" text-anchor="middle" font-size="${c.sym.length > 1 ? 9 : 11}" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${c.sym}</text></g>`; }
-      return o;
-    };
-    $("#trBoard").innerHTML = boardSvg(fen, flipped, hl, show ? m.best : null, extra, 'class="trsvg"');
-    const svg = $("#trBoard svg");
-    const at = (e) => { const r = svg.getBoundingClientRect(), f = Math.min(7, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * 8))), k = Math.min(7, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * 8))); return "abcdefgh"[flipped ? 7 - f : f] + (flipped ? k + 1 : 8 - k); };
-    svg.onpointerdown = (e) => {
-      if (TR.state !== "play") return;
-      const q = at(e);
-      if (TR.sel && TR.sel !== q && ch.moves({ square: TR.sel, verbose: true }).some((x) => x.to === q)) { trMove(TR.sel, q); return; }
-      const p = ch.get(q);
-      TR.sel = p && p.color === ch.turn() ? q : null; TR.down = TR.sel; trDraw();
-    };
-    svg.onpointerup = (e) => {
-      if (TR.state !== "play" || !TR.sel || !TR.down) return;
-      const q = at(e);
-      if (q !== TR.down && ch.moves({ square: TR.sel, verbose: true }).some((x) => x.to === q)) trMove(TR.sel, q);
-      TR.down = null;
-    };
+    $("#trStreak").innerHTML = streakBadge();
     trPanel();
   }
+  function stepsHtml() {
+    return Array.from({ length: TR.max }, (_, i) => `<i class="${i < TR.log.length ? "done" : i === TR.log.length && TR.state !== "solved" ? "cur" : ""}"></i>`).join("");
+  }
+  function verdictCard(e) {
+    const c = CLS[e.cls];
+    return `<div class="trverdict ${e.ok ? "ok" : "no"}"><span class="badge" style="background:${c.col}">${c.sym}</span><div><b>${esc(e.san)} – ${c.name}</b><div>${esc(e.text)}</div>${e.extra ? `<div>${esc(e.extra)}</div>` : ""}</div></div>`;
+  }
   function trPanel() {
-    const { m, state, res } = TR, R = $("#trRes"), B = $("#trBtns");
+    const { m, state } = TR, R = $("#trRes"), B = $("#trBtns");
+    $("#trSteps").innerHTML = state === "play" || state === "check" || TR.log.length ? stepsHtml() : "";
+    let html = TR.log.map(verdictCard).join("");
     const next = TR.i + 1 < TR.list.length;
-    if (state === "play") { R.innerHTML = `<span class="muted">${t("Move a piece to answer.")}</span>`; B.innerHTML = ""; return; }
-    if (state === "check") { R.innerHTML = `<span class="muted">${t("Checking your move …")}</span>`; B.innerHTML = ""; return; }
-    const c = CLS[res.cls];
-    const msg = res.same ? t("That is the move you played in the game.")
-      : res.ok ? (res.cls === "best" ? t("Best move!") : t("Correct! {san} works well.", { san: res.san }))
-      : t("Not quite. {san} loses {n}% win chance.", { san: res.san, n: res.loss });
-    R.innerHTML = `<div class="trverdict ${res.ok ? "ok" : "no"}"><span class="badge" style="background:${c.col}">${c.sym}</span><div><b>${esc(res.ok ? res.san + " – " + c.name : res.san + " – " + c.name)}</b><div>${esc(msg)}</div></div></div>`
-      + (TR.show ? `<div class="trsol">${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b></div>` : "");
-    B.innerHTML = (res.ok ? "" : `<button class="btn primary" id="trRetry">${t("Retry")}</button>${TR.show ? "" : `<button class="btn" id="trSol">${t("Show solution")}</button>`}`)
-      + (next ? `<button class="btn ${res.ok ? "primary" : ""}" id="trNext">${t("Next")}</button>` : (res.ok ? `<button class="btn primary" id="trDone">${t("Close")}</button>` : ""));
+    let btns = "";
+    if (state === "play") {
+      html += `<div class="muted trprompt">${TR.log.length ? t("Good. Now find the next move.") : t("Move a piece to answer.")}</div>`;
+      btns = `<button class="btn" id="trHint">${t("Hint")}</button>${next ? `<button class="btn" id="trNext">${t("Skip")}</button>` : ""}`;
+    } else if (state === "check") html += `<div class="muted trprompt">${t("Checking your move …")}</div>`;
+    else if (state === "fail") {
+      html += verdictCard(TR.fail);
+      if (TR.showSol && TR.solText) html += `<div class="trsol">${TR.solText}</div>`;
+      btns = `<button class="btn primary" id="trRetry">${t("Retry")}</button>${TR.showSol ? "" : `<button class="btn" id="trSol">${t("Show solution")}</button>`}${next ? `<button class="btn" id="trNext">${t("Skip")}</button>` : ""}`;
+    } else if (state === "solved") {
+      html += `<div class="trdone"><b>${TR.fails ? t("Puzzle solved.") : t("Puzzle solved on the first try!")}</b></div>`;
+      btns = next ? `<button class="btn primary" id="trNext">${t("Next")}</button>` : `<button class="btn primary" id="trDone">${t("Back to training")}</button>`;
+    }
+    R.innerHTML = html; B.innerHTML = btns;
     const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
-    on("#trRetry", () => { Object.assign(TR, { ch: new Chess(m.fen), sel: null, state: "play", res: null }); trDraw(); });
-    on("#trSol", () => { TR.show = true; trDraw(); });
+    on("#trHint", trHint); on("#trRetry", trRetry); on("#trSol", trSolution); on("#trDone", closeTrainer);
     on("#trNext", () => { TR.i++; trLoad(); });
-    on("#trDone", closeTrainer);
+  }
+  function trHint() {
+    if (!TR || TR.state !== "play" || !trBoard) return;
+    const best = TR.log.length ? TR.nextBest : TR.m.best;
+    if (best) trBoard.setHintSquare(best.slice(0, 2)); else trAnalyse(TR.ch.fen()).then((l) => TR && TR.state === "play" && trBoard.setHintSquare(l[0].uci.slice(0, 2)));
+  }
+  function trRetry() {
+    if (!TR || TR.state !== "fail") return;
+    TR.ch.undo(); trBoard.setPosition(TR.ch.fen()); trBoard.setFlipped(TR.m.color === "b");
+    TR.state = "play"; TR.fail = null; TR.showSol = false; TR.solText = ""; trPanel();
+  }
+  function trSolution() {
+    if (!TR || !TR.fail) return;
+    const e = TR.fail, best = e.before[0];
+    TR.showSol = true;
+    const line = pvSan(e.fenBefore, best.pv, 4).join(" ");
+    TR.solText = `<b>${t("Better")}: <span class="up">${esc(pvSan(e.fenBefore, [best.uci], 1)[0] || "–")}</span></b><div>${esc(whyMove(e.fenBefore, best.uci, best))} ${esc(t("Evaluation for you: {a} instead of {b}.", { a: evS(best, 1), b: evS(e.after && e.after[0], -1) }))}</div>${line ? `<div class="muted">${t("Line")}: ${esc(line)}</div>` : ""}`;
+    trBoard.setHint(best.uci); trPanel();
   }
   const trLoss = (l) => (l <= 0.02 ? "excellent" : l <= 0.05 ? "good" : l <= 0.1 ? "inaccuracy" : l <= 0.2 ? "mistake" : "blunder");
   async function trAnalyse(fen) {
     const k = FGRCore.fenKey(fen);
     if (!trCache[k]) {
-      if (!trEngine) trEngine = await FGRCore.openEngine({ workers: 1, model: SET.model, quick: false, quickDepth: 8, decisive: 1500 });
+      if (!trEngine) trEngine = await FGRCore.openEngine({ workers: 1, model: SET.model, quick: false, quickDepth: 8, decisive: 3000 });
       trCache[k] = await trEngine.analyse(fen, Math.min(SET.depth || 14, 14));
     }
     return trCache[k];
   }
-  async function trMove(from, to) {
-    const { m, ch } = TR;
+  async function trMove(from, to, dropped) {
+    const { m, ch } = TR, mine = TR;
     const piece = ch.get(from), promo = piece && piece.type === "p" && (to[1] === "8" || to[1] === "1") ? "q" : undefined;
-    const mv = ch.move({ from, to, promotion: promo });
+    const fenBefore = ch.fen(), mv = ch.move({ from, to, promotion: promo });
     if (!mv) return;
     const uci = mv.from + mv.to + (mv.promotion || "");
-    const base = { from: mv.from, to: mv.to, san: mv.san, fen: ch.fen() };
-    TR.sel = null;
-    if (uci === m.uci) { TR.res = { ...base, cls: m.cls, ok: false, same: true, loss: m.loss }; TR.state = "done"; return trDraw(); }
-    if (uci === m.best) { TR.res = { ...base, cls: "best", ok: true }; TR.state = "done"; return trDraw(); }
-    TR.state = "check"; TR.res = base; trDraw();
-    const mine = TR;
+    trBoard.applyMove(mv, !dropped); KBBoard.sound(KBBoard.sndFor(mv, ch.inCheck() || ch.isCheckmate()));
+    TR.state = "check"; trPanel();
+    let e;
     try {
-      const before = await trAnalyse(m.fen);
-      const wpB = FGRCore.wp(FGRCore.effCp(before[0]));
-      let wpA;
-      if (ch.isCheckmate()) wpA = 1;
-      else if (ch.isGameOver()) wpA = 0.5;
-      else { const after = await trAnalyse(ch.fen()); wpA = 1 - FGRCore.wp(FGRCore.effCp(after[0])); }
+      const before = await trAnalyse(fenBefore), wpB = FGRCore.wp(FGRCore.effCp(before[0]));
+      let after = null, wpA, over = false;
+      if (ch.isCheckmate()) { wpA = 1; over = true; } else if (ch.isGameOver()) { wpA = 0.5; over = true; }
+      else { after = await trAnalyse(ch.fen()); wpA = 1 - FGRCore.wp(FGRCore.effCp(after[0])); }
       if (TR !== mine) return;
-      const loss = Math.max(0, wpB - wpA), cls = before[0].uci === uci ? "best" : trLoss(loss);
-      TR.res = { ...base, cls, ok: ["best", "excellent", "good"].includes(cls), loss: Math.round(loss * 100) };
-    } catch (e) {
+      const same = mine.step === 1 && uci === m.uci;
+      const isBest = !same && (uci === before[0].uci || (mine.step === 1 && uci === m.best));
+      const loss = isBest ? 0 : Math.max(0, wpB - wpA);
+      const cls = same ? m.cls : isBest ? "best" : trLoss(loss);
+      e = { san: mv.san, uci, cls, ok: !same && ["best", "excellent", "good"].includes(cls), loss: same ? m.loss : Math.round(loss * 100), before, after, fenBefore, wpA, over, same };
+      const evA = after ? evS(after[0], -1) : over && wpA === 1 ? "+M0" : "0.0", evB = evS(before[0], 1);
+      if (e.ok) {
+        e.text = whyMove(fenBefore, uci, uci === before[0].uci ? before[0] : null);
+        e.extra = `${t("Evaluation for you: {a}", { a: evA })}`;
+      } else {
+        e.text = same ? t("That is the move you played in the game.") : t("Not quite. {san} loses {n}% win chance.", { san: mv.san, n: e.loss });
+        e.extra = `${t("Evaluation for you: {a} instead of {b}.", { a: evA, b: evB })} ${after ? replyText(ch.fen(), after[0]) : ""}`.trim();
+      }
+    } catch (err) {
       if (TR !== mine) return;
-      TR.res = { ...base, cls: "good", ok: false, loss: 0, err: true }; toast(t("The engine could not check this move."));
+      toast(t("The engine could not check this move."));
+      ch.undo(); trBoard.setPosition(ch.fen()); trBoard.setFlipped(m.color === "b"); TR.state = "play"; return trPanel();
     }
-    TR.state = "done"; trDraw();
+    trBoard.setBadge(mv.to, CLS[e.cls].sym, CLS[e.cls].col);
+    if (!e.ok) { TR.fails++; TR.state = "fail"; TR.fail = e; TR.showSol = false; TR.solText = ""; KBBoard.sound("wrong"); return trPanel(); }
+    TR.log.push(e);
+    if (e.over || TR.step >= TR.max || e.wpA >= 0.93) return trSolved();
+    // the opponent answers with the engine's best move, then it is your turn again
+    KBBoard.sound("correct");
+    TR.state = "wait"; trPanel();
+    setTimeout(() => {
+      if (TR !== mine) return;
+      const r = e.after[0].uci, rm = ch.move({ from: r.slice(0, 2), to: r.slice(2, 4), promotion: r[4] });
+      if (!rm) return trSolved();
+      trBoard.applyMove(rm, true); KBBoard.sound(KBBoard.sndFor(rm, ch.inCheck() || ch.isCheckmate()));
+      TR.step++; TR.nextBest = null; TR.state = "play"; trPanel();
+      trAnalyse(ch.fen()).then((l) => { if (TR === mine) TR.nextBest = l[0] && l[0].uci; }).catch(() => {});
+    }, 650);
+  }
+  function trSolved() {
+    TR.state = "solved"; KBBoard.sound("done");
+    const first = TR.fails === 0, today = todayKey(), k = keyOf(TR.m), before = streakInfo().cur;
+    const d = (TRAIN.days[today] = TRAIN.days[today] || { done: 0, first: 0 });
+    d.done++; if (first) d.first++;
+    TRAIN.total = TRAIN.total || { done: 0, first: 0 }; TRAIN.total.done++; if (first) TRAIN.total.first++;
+    (TRAIN.solved = TRAIN.solved || {})[k] = today;
+    if (TR.mode === "daily") TRAIN.dailyDone = today;
+    saveTrain();
+    const s = streakInfo(); $("#trStreak").innerHTML = streakBadge();
+    if (s.cur > before) toast(t("Streak: {n} days", { n: s.cur }));
+    trPanel();
   }
 
   // ---------- Partien ----------
@@ -948,6 +1130,7 @@
   }
   function bindOverview() {
     bindCustomize();
+    document.querySelectorAll("[data-daily]").forEach((b) => (b.onclick = () => { AUTO = { daily: true }; location.hash = "#training"; }));
     document.querySelectorAll(".profile img").forEach((i) => (i.onerror = () => (i.style.visibility = "hidden")));
     const P = $("#fPeriod"), M = $("#fMode");
     if (P) { P.onchange = () => { filt.period = P.value; route(); }; M.onchange = () => { filt.mode = M.value; route(); }; }
