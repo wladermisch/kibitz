@@ -134,6 +134,22 @@ KB_I18N.ready.then(() => {
     });
   }
 
+  // Starting a game leaves ?action=createLiveChallenge in the address. Reloading the finished game would then search
+  // for a new opponent. Removed a few seconds after the game is over, so chess.com's own buttons are not disturbed.
+  let cleaning = false;
+  function cleanAddress() {
+    if (cleaning || !/[?&]action=createLiveChallenge/.test(location.search)) return;
+    cleaning = true;
+    const path = location.pathname;
+    setTimeout(() => {
+      cleaning = false;
+      const u = new URL(location.href);
+      if (u.pathname !== path || u.searchParams.get("action") !== "createLiveChallenge") return;
+      u.searchParams.delete("action");
+      history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    }, 5000);
+  }
+
   let floating = null;
   function scan() {
     if (!alive()) { try { watcher.disconnect(); } catch {} if (floating) floating.remove(); return; }
@@ -158,6 +174,7 @@ KB_I18N.ready.then(() => {
     const onGamePage = !!parseGame(location.pathname + location.hash);
     // Nur nach Spielende anbieten: das Spiel-vorbei-Fenster, der Analyse-Link oder eine Analyse-Seite muss da sein.
     const gameOver = /\/analysis\//.test(location.pathname) || !!document.querySelector('[class*="game-over"], .game-review-buttons-component, a[href*="/analysis/game/"]');
+    if (onGamePage && gameOver) cleanAddress();
     if (!found && onGamePage && gameOver && !document.querySelector("[data-fgr]")) {
       if (!floating) {
         floating = document.createElement("button");
@@ -186,8 +203,8 @@ KB_I18N.ready.then(() => {
 
   let scanTimer = null;
   const watcher = new MutationObserver(() => {
-    clearTimeout(scanTimer);
-    scanTimer = setTimeout(scan, 250);
+    // at most every 250 ms; not restarted by further changes, a busy page would put it off forever
+    if (!scanTimer) scanTimer = setTimeout(() => { scanTimer = null; scan(); }, 250);
   });
   watcher.observe(document.documentElement, { childList: true, subtree: true });
   scan();

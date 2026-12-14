@@ -134,6 +134,8 @@
     Object.assign(SET, r.settings || {});
     S.depth = SET.depth;
   }
+  // chess.com's engine switch: on the game page, and (only while Kibitz is open) on the analysis page
+  const ENGINE_ROW = ".evaluation-settings-component,body.fgr-open .engine-lines-with-options-component{display:none!important}";
   const saveSettings = () => chrome.storage.local.set({ settings: SET });
   // switches in the dashboard take effect right away
   chrome.storage.onChanged.addListener((ch) => {
@@ -141,7 +143,7 @@
     const n = ch.settings.newValue;
     SET.maia = n.maia; SET.hideEngineRow = n.hideEngineRow;
     const st = document.getElementById("fgr-style");
-    if (st) st.textContent = st.textContent.replace(/\.evaluation-settings-component\{display:none!important\}/, "") + (SET.hideEngineRow !== false ? ".evaluation-settings-component{display:none!important}" : "");
+    if (st) st.textContent = st.textContent.replace(ENGINE_ROW, "") + (SET.hideEngineRow !== false ? ENGINE_ROW : "");
     if (SET.maia === false && MAIA.port) { try { MAIA.port.disconnect(); } catch {} MAIA.port = null; MAIA.ok = null; } // frees the Maia worker
     if (ui) maiaUpdate();
   });
@@ -286,6 +288,12 @@
   const boardEl = () => document.querySelector("wc-chess-board");
   const moveNodes = () => [...document.querySelectorAll(".node.main-line-ply")];
   const OFF = -5;
+  // Is this position on the board? Used where the page does not say which move is shown
+  function boardShows(fen) {
+    const want = [], have = [...document.querySelectorAll("wc-chess-board .piece")].map((e) => { const c = " " + e.className + " ", p = /\s([wb][kqrbnp])\s/.exec(c), q = /square-(\d\d)/.exec(c); return p && q ? p[1] + q[1] : ""; });
+    fen.split(" ")[0].split("/").forEach((row, i) => { let f = 1; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } want.push((ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase() + f + (8 - i)); f++; } });
+    return have.length === want.length && want.every((x) => have.includes(x));
+  }
   function readPly() {
     // own variation: the selected move is not part of the main line (the ?move= in the URL stays as it was)
     const sel = document.querySelector(".node .selected, .node.selected");
@@ -295,6 +303,7 @@
     const nodes = moveNodes();
     const i = nodes.findIndex((n) => n.querySelector(".selected") || n.classList.contains("selected"));
     if (i < 0 && nodes.length && document.querySelector(".node .selected, .node.selected")) return OFF; // eigene Variation
+    if (i < 0 && S.fens.length && boardShows(S.fens[0])) return 0; // analysis page at the start: no move is selected
     return Math.min(i >= 0 ? i + 1 : S.moves.length, S.moves.length);
   }
   const isFlipped = () => {
@@ -357,16 +366,22 @@
   .set { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:6px 0 0; }
   .set select { background:#3c3a37; color:#fff; border:0; border-radius:6px; padding:4px; } .set button { background:#3c3a37; color:#fff; border:0; border-radius:6px; padding:5px 10px; cursor:pointer; }`;
 
+  // Kibitz sits right above chess.com's buttons. chess.com adds its review block late and rebuilds the sidebar
+  // after a game, so the place is checked on every tick, otherwise Kibitz ends up below the buttons.
+  function place(host, sidebar) {
+    const content = sidebar.querySelector(".sidebar-content");
+    const anchor = content ? content.querySelector(".game-review-emphasis-component, .game-buttons-container-component")
+      : sidebar.querySelector(".game-controls-view-component"); // the analysis page (/analysis/…) is built differently
+    if (anchor) { if (host.nextElementSibling !== anchor) anchor.parentElement.insertBefore(host, anchor); }
+    else if (!host.isConnected) (content || sidebar).appendChild(host);
+  }
   function mount() {
     const sidebar = document.querySelector("#board-layout-sidebar");
     const chessboard = document.querySelector("#board-layout-chessboard");
     if (!sidebar || !chessboard) return false;
     const host = document.createElement("div");
     host.id = "fgr-host";
-    const content = sidebar.querySelector(".sidebar-content");
-    const anchor = content && content.querySelector(".game-review-emphasis-component, .game-buttons-container-component");
-    if (anchor) anchor.parentElement.insertBefore(host, anchor);
-    else (content || sidebar).appendChild(host);
+    place(host, sidebar);
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = `<style>${PANEL_CSS}</style><div class="wrap" id="body"></div>`;
     const $ = (s) => shadow.querySelector(s);
@@ -381,7 +396,8 @@
     const st = document.createElement("style");
     st.id = "fgr-style";
     // chess.com's light veil marks "you are playing your own moves" – it stays then, but must not linger on the real game
-    st.textContent = `body:not(.fgr-var) .board.analysis-overlay::before{display:none!important}` + (SET.hideEngineRow !== false ? `.evaluation-settings-component{display:none!important}` : "");
+    st.textContent = `body:not(.fgr-var) .board.analysis-overlay::before{display:none!important}
+      body.fgr-open #board-layout-sidebar .quick-analysis-component, body.fgr-open #board-layout-sidebar .game-review-buttons-component{display:none!important}` + (SET.hideEngineRow !== false ? ENGINE_ROW : "");
     document.head.appendChild(st);
     ui = { host, shadow, overlay, sidebar, $, chessboard };
     return true;
@@ -391,7 +407,7 @@
     if (!ui) return;
     ui.host.remove(); ui.overlay.remove();
     const st = document.getElementById("fgr-style"); if (st) st.remove();
-    document.body.classList.remove("fgr-var");
+    document.body.classList.remove("fgr-var", "fgr-open");
     document.querySelectorAll(".fgr-mini").forEach((e) => e.remove());
     ui = null;
   }
@@ -572,6 +588,8 @@
     if (!alive()) { S.active = false; clearInterval(timer); timer = null; unmount(); return; } // orphaned copy after an extension reload
     if (pageIsOtherGame()) { stop(); return; }
     if (!ui || !ui.host.isConnected) { unmount(); if (!mount()) return; render(); }
+    place(ui.host, ui.sidebar);
+    document.body.classList.toggle("fgr-open", !S.error); // the review is open, so chess.com's review button is not needed (stays after an error)
     if (!S.moves.length) return; // Partie noch nicht geladen
     const ply = readPly();
     if (ply !== S.cur) {

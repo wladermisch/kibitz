@@ -1,6 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: while the Kibitz review is open, chess.com's review button is hidden and Kibitz always sits above the buttons, also right after a game.
+- Fix: on chess.com's analysis page Kibitz was attached below everything. It now sits between the move list and the buttons, like on the game page. The floating "Game review" button disappears while the review is open, and the starting position no longer shows the last move's rating.
+- Fix: reloading a game you just played no longer searches for a new opponent ("matchmaking failed"). The leftover chess.com command is removed from the address once the game is over.
 - Changed: the boards in the dashboard, Training and web app no longer load chess.com's piece pictures. Six free piece sets are bundled instead, so the boards also work offline.
 - New: choose pieces, board colours (eight), sound set and volume in Settings > Board & sound.
 - New: softer sounds: Wood, Felt, Table and Piano. The harsh buzz for wrong moves is gone.

@@ -13,6 +13,7 @@
   cursor: pointer;
   display: flex; align-items: center; gap: 8px;
 }
+body.fgr-open .fgr-floating { display: none; } /* the review is already open */
 .fgr-floating:hover { background: #95c65f; }
 .kb-logo { flex: none; width: 1.25em; height: 1.25em; margin-right: 8px; vertical-align: -0.28em; border-radius: 5px; }
 .fgr-floating .kb-logo { margin: 0; }
