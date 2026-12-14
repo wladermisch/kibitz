@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.7.0
 - New: Training, a full-screen view with board and sidebar. Move pieces by dragging or clicking, with animation and sounds; right-click and drag draws arrows. Four parts:
   - Daily puzzle: the same for everyone on the same date, with the last six days to catch up. Taken from the Lichess puzzle database and bundled, so it works offline.
   - Weaknesses: your own blunders, mistakes and misses. The trainer first plays the move from your game and takes it back, then you look for something better (up to three moves).
