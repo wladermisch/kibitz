@@ -1,8 +1,5 @@
 Sounds. All recordings were shortened, filtered to sound softer and levelled for Kibitz.
 
-wood, felt  from "100 CC0 metal and wood SFX" (https://opengameart.org/content/100-cc0-metal-and-wood-sfx), CC0 1.0.
+wood        from "100 CC0 metal and wood SFX" (https://opengameart.org/content/100-cc0-metal-and-wood-sfx), CC0 1.0.
 table       from "Casino Audio" by Kenney (https://kenney.nl), CC0 1.0.
-piano       from the "piano" set by Enigmahack (https://github.com/Enigmahack) in the Lichess repository
-            (https://github.com/lichess-org/lila, public/sound/piano), AGPL-3.0-or-later.
-
 The tones for right, wrong and solved are generated in extension/board.js.

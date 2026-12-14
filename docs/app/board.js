@@ -6,13 +6,18 @@
   // ---------- Look and sound (chosen in the settings, kept in localStorage) ----------
   const PIECES = { modern: "Modern", classic: "Classic", merida: "Merida", papercut: "Papercut", warm: "Warm", fantasy: "Fantasy" };
   const COLORS = {
-    green: ["Green", "#eeeed2", "#769656"], blue: ["Blue", "#dfe3f3", "#6b78b4"], brown: ["Brown", "#f0d9b5", "#b58863"], sea: ["Sea", "#dee6ea", "#7c9fb0"],
+    blue: ["Kibitz blue", "#e6e9fa", "#6f7cc6"], green: ["Green", "#eeeed2", "#769656"], brown: ["Brown", "#f0d9b5", "#b58863"], sea: ["Sea", "#dee6ea", "#7c9fb0"],
     purple: ["Purple", "#e9e2f2", "#8d78b0"], rose: ["Rose", "#f5e3e0", "#b9797a"], grey: ["Grey", "#e2e2e0", "#8b8d90"], night: ["Night", "#9aa1b8", "#4a5170"],
   };
-  const SOUNDS = { wood: "Wood", felt: "Felt (very soft)", table: "Table", piano: "Piano" };
-  const DEF = { pieces: "modern", colors: "green", sounds: "wood", volume: 60, sound: true };
+  const SOUNDS = { wood: "Wood", table: "Table" };
+  const DEF = { pieces: "modern", colors: "blue", sounds: "wood", volume: 60, sound: true };
   let PREF = { ...DEF };
-  try { PREF = { ...DEF, sound: localStorage.getItem("kb-sound") !== "0", ...JSON.parse(localStorage.getItem("kb-board") || "{}") }; } catch {}
+  try {
+    const saved = JSON.parse(localStorage.getItem("kb-board") || "{}");
+    // up to 0.7.1 every change also stored the old default colour, so green from then was not necessarily a choice
+    if (!saved.v && saved.colors === "green") delete saved.colors;
+    PREF = { ...DEF, sound: localStorage.getItem("kb-sound") !== "0", ...saved };
+  } catch {}
   if (!PIECES[PREF.pieces]) PREF.pieces = DEF.pieces;
   if (!COLORS[PREF.colors]) PREF.colors = DEF.colors;
   if (!SOUNDS[PREF.sounds]) PREF.sounds = DEF.sounds;
@@ -22,12 +27,12 @@
   paint();
   function setPrefs(p) {
     PREF = { ...PREF, ...p };
-    try { localStorage.setItem("kb-board", JSON.stringify(PREF)); } catch {}
+    try { localStorage.setItem("kb-board", JSON.stringify({ ...PREF, v: 2 })); } catch {}
     paint(); boards.forEach((b) => b.restyle());
   }
 
   // ---------- Sounds: short recordings, plus gentle tones for right / wrong / solved ----------
-  const HAVE = { wood: ["move", "capture", "check"], felt: ["move", "capture", "check"], table: ["move", "capture", "check"], piano: ["move", "capture", "check", "correct", "wrong", "done"] };
+  const HAVE = ["move", "capture", "check"];
   let AC = null, OUT = null;
   const BUF = {};
   function audio() {
@@ -55,7 +60,7 @@
   }
   function sound(kind) {
     if (!PREF.sound || !PREF.volume) return;
-    if (HAVE[PREF.sounds].includes(kind)) return void hit(kind);
+    if (HAVE.includes(kind)) return void hit(kind);
     if (kind === "castle") { hit("move"); hit("move", 0.13); }
     else if (kind === "promote") { hit("move"); tone(659, 0.06, 0.35, 0.1); }
     else if (kind === "correct") { tone(440, 0, 0.3, 0.12); tone(587, 0.11, 0.42, 0.12); }

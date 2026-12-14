@@ -52,7 +52,7 @@ KB_I18N.ready.then(() => {
   // Zug aus der URL (?move=N), damit „Analysieren“ direkt dort öffnet
   function curMove() {
     const m = /[?&]move=(\d+)/.exec(location.search);
-    return m ? +m[1] : 0;
+    return m ? +m[1] + (/^\/analysis\//.test(location.pathname) ? 1 : 0) : 0; // the analysis page counts from 0
   }
 
   function isReviewButton(el) {

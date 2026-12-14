@@ -1,6 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: on chess.com's analysis page every symbol, rating and arrow appeared one move too late.
+- Changed: Kibitz blue is the default board colour.
+- Removed: the sound sets Felt and Piano (poor quality). Wood and Table stay.
 
 ## 0.7.1
 - Fix: while the Kibitz review is open, chess.com's review button is hidden and Kibitz always sits above the buttons, also right after a game.

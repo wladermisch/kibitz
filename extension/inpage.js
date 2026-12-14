@@ -298,13 +298,13 @@
     // own variation: the selected move is not part of the main line (the ?move= in the URL stays as it was)
     const sel = document.querySelector(".node .selected, .node.selected");
     if (sel && !sel.closest(".main-line-ply") && !sel.classList.contains("main-line-ply")) return OFF;
+    // the marked move in the list is the truth; the address is only a fallback, because ?move= counts from 1 on the
+    // game page but from 0 on the analysis page
+    const i = moveNodes().findIndex((n) => n.querySelector(".selected") || n.classList.contains("selected"));
+    if (i >= 0) return Math.min(i + 1, S.moves.length);
+    if (S.fens.length && boardShows(S.fens[0])) return 0; // at the start no move is marked
     const m = /[?&]move=(\d+)/.exec(location.search);
-    if (m) return Math.min(+m[1], S.moves.length);
-    const nodes = moveNodes();
-    const i = nodes.findIndex((n) => n.querySelector(".selected") || n.classList.contains("selected"));
-    if (i < 0 && nodes.length && document.querySelector(".node .selected, .node.selected")) return OFF; // eigene Variation
-    if (i < 0 && S.fens.length && boardShows(S.fens[0])) return 0; // analysis page at the start: no move is selected
-    return Math.min(i >= 0 ? i + 1 : S.moves.length, S.moves.length);
+    return Math.min(m ? +m[1] + (/^\/analysis\//.test(location.pathname) ? 1 : 0) : S.moves.length, S.moves.length);
   }
   const isFlipped = () => {
     const t = document.querySelector("wc-chess-board .coordinates text");
