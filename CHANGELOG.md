@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.7.3
 - New: in Training a decent move is no longer simply accepted when a clearly better one exists (at least 3% win chance, or a forced mate). Kibitz says the move is good and asks whether you want to look for the better one. In puzzles a good alternative no longer counts as a mistake.
 - Changed: no back button in the settings of the phone layout.
 - Fix: a game of another account was counted as yours (as White) in Performance and Training.
