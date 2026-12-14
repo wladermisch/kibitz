@@ -419,14 +419,15 @@ window.KBTraining = (() => {
       if (job.type === "mistake") {
         const r = tryMove(job.fen, job.m.uci), mv = r && r.mv;
         const when = `${t("vs {opp}", { opp: job.m.opp || "?" })} · ${new Date(job.m.ts * 1000).toLocaleDateString(KB_I18N.locale())} · ${t("Move {n}", { n: Math.ceil(job.m.p / 2) })}`;
-        return `<h2>${state === "intro" ? t("This is what you played") : t("Find a better move")}</h2><p class="trn-played">${badge(job.m.cls)} ${mv ? esc(sayFull(mv)) : esc(job.m.san)}</p><p>${esc(when)}</p>`;
+        return `<h2>${state === "intro" ? t("This is what you played") : t("Find a better move")}</h2><p class="trn-played">${badge(job.m.cls)} ${mv ? esc(sayFull(mv)) : esc(job.m.san)}</p><p class="trn-extra">${esc(when)}</p>`;
       }
       if (job.type === "puzzle") return `<h2>${sideText(job.side)}</h2><p>${job.day ? new Date(job.day + "T12:00:00").toLocaleDateString(KB_I18N.locale(), { day: "numeric", month: "long" }) + " · " : ""}${level(job.rating)} (${job.rating})</p>`;
-      if (job.type === "opening") return `<h2>${esc(t(job.o.name))}</h2><p>${job.recall ? t("Now from memory, without arrows.") : esc(t(job.o.about))}</p>`;
-      return `<h2>${esc(t(job.e.name))}</h2><p><b>${goalText(job.e)}${job.e.moves ? " · " + t("{a} of {b} moves", { a: T.own, b: job.e.moves }) : ""}</b></p><p>${esc(t(job.e.tip))}</p>`;
+      if (job.type === "opening") return `<h2>${esc(t(job.o.name))}</h2><p>${job.recall ? t("Now from memory, without arrows.") : `<span class="trn-tip">${esc(t(job.o.about))}</span>`}</p>`;
+      return `<h2>${esc(t(job.e.name))}</h2><p><b>${goalText(job.e)}${job.e.moves ? " · " + t("{a} of {b} moves", { a: T.own, b: job.e.moves }) : ""}</b></p><p class="trn-tip">${esc(t(job.e.tip))}</p>`;
     }
     function panel() {
       const { job, state } = T, more = T.i + 1 < T.jobs.length, B = [];
+      Object.assign($("#trfull").dataset, { state, moves: T.log.length ? "some" : "none" }); // phones show less in some states, see training.css
       $("#trTask").innerHTML = task();
       $("#trSteps").innerHTML = T.max > 1 ? Array.from({ length: T.max }, (_, i) => `<i class="${i < T.log.length ? "done" : i === T.log.length && !["solved", "learned"].includes(state) ? "cur" : ""}"></i>`).join("") : "";
       const L = job.type === "opening" || job.type === "endgame" ? T.log.slice(-1) : T.log;
@@ -437,7 +438,7 @@ window.KBTraining = (() => {
           if (!job.recall) h += `<div class="trn-note"><b>${esc(sayFull(T.next))}</b><p>${esc(T.note)}</p></div>`; else say1(t("What do you play here?"));
         } else say1(T.log.length ? t("Good. Now find the next move.") : t("Move a piece to answer."));
         if (job.type !== "opening" || job.recall) btn("trHint", t("Hint"));
-        if (job.type === "mistake" && !T.log.length) btn("trReplay", t("Show my move again"));
+        if (job.type === "mistake" && !T.log.length) btn("trReplay", `<span class="trn-long">${t("Show my move again")}</span><span class="trn-short">${t("My move")}</span>`);
         if (more) btn("trNext", t("Skip"));
       } else if (state === "check") say1(t("Checking your move …"));
       else if (state === "fail") {
@@ -454,7 +455,8 @@ window.KBTraining = (() => {
       const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
       on("#trHint", hint); on("#trReplay", replay); on("#trNext", next); on("#trRetry", retry); on("#trSol", solution); on("#trAgain", afterSolution); on("#trDone", close); on("#trOver", loadJob);
       on("#trRecall", () => { T.jobs[T.i] = openingJob(job.o, true); loadJob(); });
-      $("#trRes").scrollTop = 1e6;
+      const last = [...$("#trRes").querySelectorAll(".trn-verdict")].pop(); // start of the newest card, not its end
+      $("#trRes").scrollTop = last ? last.offsetTop - $("#trRes").offsetTop : 0;
     }
 
     return { load, view, bind, dailyTile, dailyDone, openDaily, openMistake, close, isOpen: () => !!T, mistakes, keyOf };

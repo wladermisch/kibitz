@@ -48,15 +48,23 @@ body.trn-open { overflow: hidden; }
 .trn-note b { font-size: 18px; } .trn-note p { margin-top: 4px; font-size: 16px; line-height: 1.5; color: #c9cde0; }
 .trn-done { color: #9fd06a !important; font-size: 18px; font-weight: 700; }
 .trn-btns { display: flex; gap: 8px; flex-wrap: wrap; } .trn-help { color: var(--t-mute); font-size: 12.5px; line-height: 1.45; }
+.trn-short { display: none; }
 @media (max-width: 860px) {
-  .trn-full { --bs: min(calc(100vw - 16px), 56dvh); }
-  .trn-bar { padding-inline: 10px; gap: 10px; } #trHead { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .trn-stage { flex-direction: column; justify-content: flex-start; gap: 8px; padding: 8px 8px 0; }
-  .trn-left { gap: 4px; font-size: 13px; }
-  .trn-side { width: 100%; max-width: 620px; height: auto; flex: 1; min-height: 0; border-radius: 12px 12px 0 0; border-bottom: 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
-  .trn-help { display: none; } .trn-btns .trn-btn { flex: 1 1 auto; }
-  .trn-task { max-height: 34%; overflow: auto; } .trn-task h2 { font-size: 17px; }
+  /* the panel always keeps about 220px, on short screens the board gets smaller instead */
+  .trn-full { --bs: min(calc(100vw - 16px), calc(100dvh - 285px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+  .trn-bar { padding: calc(6px + env(safe-area-inset-top)) 8px 6px; gap: 10px; } .trn-bar .trn-btn { min-height: 40px; padding: 4px 12px; } #trHead { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trn-stage { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 6px 8px 0; }
+  .trn-player, .trn-help, .trn-extra { display: none; }
+  .trn-side { width: 100%; max-width: 620px; height: auto; flex: 1; min-height: 0; border-radius: 12px 12px 0 0; border-bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+  .trn-task h2 { font-size: 17px; margin: 0; } .trn-task p { margin-top: 2px; font-size: 14px; } .trn-task .trn-played { font-size: 16px; }
+  /* only what matters now: after a mistake or at the end the card replaces the task, tips go once you have moved */
+  .trn-full:is([data-state="fail"], [data-state="shown"], [data-state="solved"], [data-state="learned"]) .trn-task, .trn-full[data-moves="some"] .trn-tip { display: none; }
+  .trn-res > .trn-verdict:has(~ .trn-verdict) { display: none; }
+  .trn-res .trn-prompt { margin: 0; font-size: 14px; } .trn-verdict { padding: 9px 10px; margin-bottom: 6px; } .trn-verdict > div > div { line-height: 1.38; }
+  .trn-btns { gap: 6px; } .trn-btns .trn-btn { flex: 1 1 auto; padding: 6px 9px; font-size: 14px; white-space: nowrap; }
+  .trn-long { display: none; } .trn-short { display: inline; }
 }
+@media (max-width: 860px) and (min-height: 700px) { .trn-extra { display: block; } }
 @media (max-width: 560px) {
   .trn-hero { grid-template-columns: 1fr; gap: 16px; } .trn-hero .trn-btn { width: 100%; } .trn-dots { margin-left: 0; } .trn-dots i { width: 12px; height: 12px; }
   .trn-grid, .trn-grid.small { grid-template-columns: 1fr 1fr; gap: 18px 12px; }

@@ -390,6 +390,7 @@
   "Now from memory, without arrows.": "Jetzt aus dem Gedächtnis, ohne Pfeile.",
   "{a} of {b} moves": "{a} von {b} Zügen",
   "What do you play here?": "Was spielst du hier?",
+  "My move": "Mein Zug",
   "Show my move again": "Meinen Zug nochmal zeigen",
   "The game is drawn, so the win is gone.": "Die Partie ist remis, der Gewinn ist also weg.",
   "Play it yourself": "Selbst spielen",

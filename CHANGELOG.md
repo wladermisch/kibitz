@@ -1,6 +1,7 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: on phones the text and buttons in Training were cut off and had to be scrolled. The panel now always has enough room, shows only what matters at the moment and keeps the buttons in one row.
 
 ## 0.7.2
 - Fix: on chess.com's analysis page every symbol, rating and arrow appeared one move too late.
