@@ -42,7 +42,7 @@
     overview: ["Overview", "Your account at a glance"],
     performance: ["Performance", "Your blunders, brilliant moves and game phases"],
     games: ["Games", "All games of your account"],
-    settings: ["Settings", "Account, engine, depth and performance"],
+    settings: ["Settings", "Board, sounds, engine and account"],
     training: ["Training", "A little every day"],
   };
   const titleOf = (v) => TITLES[v].map((s) => t(s));
@@ -498,7 +498,6 @@
   }
 
   // ---------- Leistung (Schlüsselmomente) ----------
-  const PIECE = (c, t) => `https://images.chesscomfiles.com/chess-themes/pieces/neo/150/${c}${t}.png`;
   
   const boardSvg = KBBoard.svg;
   function myMoments() {
@@ -641,37 +640,30 @@
     if (d <= 18) return t("More accurate, noticeably slower. Good for important games.");
     return t("Very thorough, but much slower and more demanding. The gain in accuracy gets small beyond depth ~20.");
   }
-  function viewSettings() {
+  const SET_TABS = { general: "General", board: "Board & sound", analysis: "Analysis", account: "Account & data" };
+  let setTab = "general";
+  function viewSettings(sub) {
+    if (SET_TABS[sub]) setTab = sub;
     const detected = ACCOUNT && ACCOUNT.username;
     const langs = KB_I18N.languages();
-    return `<div class="set-grid">
-    <div class="card" style="grid-column:1/-1"><h2>${t("Analyse games")}</h2>
-      <p>${t("Move quality and mistake statistics need analysed games. Pick how many of your games Kibitz should check in the background – or all of them. You can cancel at any time; finished games are kept.")}</p>${batchPanel()}</div>
-    <div class="card"><h2>${t("Language")}</h2>
+    const PAGES = {
+      general: () => `<div class="card"><h2>${t("Language")}</h2>
       <div class="field"><label class="t" for="lang">${t("Interface language")}</label>
         <select id="lang">${langs.map((l) => `<option value="${l.code}" ${SET.lang === l.code ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>
         <div class="hint">${t("Your language is missing? Translations are welcome as a pull request on {link}.", { link: `<a href="https://github.com/wladermisch/kibitz/blob/main/CONTRIBUTING.md#translations" target="_blank" rel="noopener">GitHub</a>` })}</div></div></div>
     <div class="card"><h2>${t("Documentation")}</h2>
       <p>${t("How Kibitz works, what the settings do and how moves are rated: the documentation on our website explains it.")}</p>
       <a class="btn" href="https://wladermisch.github.io/kibitz/documentation/" target="_blank" rel="noopener">📖 ${t("Open the documentation")}</a></div>
-    <div class="card support"><h2>${t("Support Kibitz")}</h2>
-      <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
-      <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Appearance")}</h2>
       <div class="field switch"><div><b>${t("Show Support button in the header")}</b><div class="hint">${t("The Ko-fi button at the top right of this dashboard.")}</div></div><input type="checkbox" id="showKofi" ${SET.showKofi !== false ? "checked" : ""}></div>
       <div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
       <div class="field switch"><div><b>${t("Show Kibitz in the chess.com sidebar")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div></div>
-    <div class="card"><h2>${t("Account")}</h2>
-      <div class="field"><label class="t">${t("Connected account")}</label>
-        <div class="chip" style="font-size:14px"><span class="dot-live" style="background:${user() ? "#81b64c" : "#fa412d"}"></span> ${user() ? esc(user()) : t("Not connected")}</div>
-        <div class="hint">${detected ? t("Detected automatically from chess.com: {name}.", { name: `<b>${esc(detected)}</b>` }) : t("Sign in on chess.com and your name is detected automatically.")}</div></div>
-      <div class="field"><label class="t" for="username">${t("Use a different name (optional)")}</label>
-        <input type="text" id="username" placeholder="${t("e.g. {name}", { name: esc(detected || t("your-name")) })}" value="${esc(SET.username)}"><div class="hint">${t("Leave empty to use the detected account. Only public data is loaded.")}</div></div>
-      <div class="field"><label class="t" for="months">${t("Load history for")}</label>
-        <select id="months">${[[3, t("3 months")], [6, t("6 months")], [12, t("12 months")], [24, t("24 months")], [0, t("All months")]].map(([v, l]) => `<option value="${v}" ${SET.historyMonths === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <div class="hint">${t("Only key figures per game are stored (result, rating, opponent, opening …), no move lists.")}${SYNC.last ? ` ${t("Last sync: {date}.", { date: new Date(SYNC.last).toLocaleString(KB_I18N.locale()) })}` : ""}</div></div>
-      <div class="row-btns"><button class="btn primary" id="syncNow">⟳ ${t("Sync now")}</button><button class="btn" id="syncFull">${t("Reload everything")}</button></div>
-    </div>
+    <div class="card support"><h2>${t("Support Kibitz")}</h2>
+      <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
+      <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>`,
+      board: () => `<div class="card" style="grid-column:1/-1"><div id="boardPrefs"></div></div>`,
+      analysis: () => `<div class="card" style="grid-column:1/-1"><h2>${t("Analyse games")}</h2>
+      <p>${t("Move quality and mistake statistics need analysed games. Pick how many of your games Kibitz should check in the background – or all of them. You can cancel at any time; finished games are kept.")}</p>${batchPanel()}</div>
     <div class="card"><h2>${t("Engine")}</h2>
       <div class="field"><label class="t" for="model">${t("Model")}</label>
         <select id="model"><option value="lite" ${SET.model !== "full" ? "selected" : ""}>Stockfish 19 Lite (~2 MB) – ${t("recommended")}</option><option value="full" ${SET.model === "full" ? "selected" : ""}>Stockfish 19 Full (~95 MB) – ${t("download")}</option></select>
@@ -694,11 +686,24 @@
       <div class="field" style="max-width:520px"><label class="t">${t("Counts as “decided” from")}</label>
         <div class="range-row"><input type="range" id="decisive" min="300" max="3000" step="50" value="${SET.decisive}"><div class="range-val" id="decVal" style="font-size:16px">±${(SET.decisive / 100).toFixed(1)}</div></div>
         <div class="hint">${t("Pawn units of advantage. Lower = faster, but less accurate in narrowly winning positions.")}</div></div>
+    </div>`,
+      account: () => `<div class="card"><h2>${t("Account")}</h2>
+      <div class="field"><label class="t">${t("Connected account")}</label>
+        <div class="chip" style="font-size:14px"><span class="dot-live" style="background:${user() ? "#81b64c" : "#fa412d"}"></span> ${user() ? esc(user()) : t("Not connected")}</div>
+        <div class="hint">${detected ? t("Detected automatically from chess.com: {name}.", { name: `<b>${esc(detected)}</b>` }) : t("Sign in on chess.com and your name is detected automatically.")}</div></div>
+      <div class="field"><label class="t" for="username">${t("Use a different name (optional)")}</label>
+        <input type="text" id="username" placeholder="${t("e.g. {name}", { name: esc(detected || t("your-name")) })}" value="${esc(SET.username)}"><div class="hint">${t("Leave empty to use the detected account. Only public data is loaded.")}</div></div>
+      <div class="field"><label class="t" for="months">${t("Load history for")}</label>
+        <select id="months">${[[3, t("3 months")], [6, t("6 months")], [12, t("12 months")], [24, t("24 months")], [0, t("All months")]].map(([v, l]) => `<option value="${v}" ${SET.historyMonths === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <div class="hint">${t("Only key figures per game are stored (result, rating, opponent, opening …), no move lists.")}${SYNC.last ? ` ${t("Last sync: {date}.", { date: new Date(SYNC.last).toLocaleString(KB_I18N.locale()) })}` : ""}</div></div>
+      <div class="row-btns"><button class="btn primary" id="syncNow">⟳ ${t("Sync now")}</button><button class="btn" id="syncFull">${t("Reload everything")}</button></div>
     </div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Data")}</h2>
       <p>${t("Stored: {hist} games in history · {games} deep analyses · {cache} cached positions. Everything stays local in your browser.", { hist: `<b>${Object.keys(HIST).length}</b>`, games: `<b>${Object.keys(GAMES).length}</b>`, cache: `<b>${CACHE_N}</b>` })}</p>
-      <div class="row-btns"><button class="btn" id="clrCache">${t("Clear position cache")}</button><button class="btn danger" id="clrGames">${t("Delete deep analyses")}</button><button class="btn danger" id="clrHist">${t("Delete history")}</button><button class="btn" id="reset">${t("Reset settings")}</button></div></div>
-    </div>`;
+      <div class="row-btns"><button class="btn" id="clrCache">${t("Clear position cache")}</button><button class="btn danger" id="clrGames">${t("Delete deep analyses")}</button><button class="btn danger" id="clrHist">${t("Delete history")}</button><button class="btn" id="reset">${t("Reset settings")}</button></div></div>`,
+    };
+    return `<div class="trn-tabs" role="tablist">${Object.keys(SET_TABS).map((k) => `<button role="tab" aria-selected="${k === setTab}" class="${k === setTab ? "on" : ""}" data-settab="${k}">${t(SET_TABS[k])}</button>`).join("")}</div>
+    <div class="set-grid">${PAGES[setTab]()}</div>`;
   }
   // Engine download boxes under the model selector (and Maia on the web app)
   async function renderEng() {
@@ -727,7 +732,9 @@
     if (info) info.innerHTML = `<b>${t("Detected {c} logical cores (threads), memory reported by the browser: at least {m} GB (browsers report 8 GB at most).", { c: cores, m: navigator.deviceMemory >= 8 ? "8+" : (navigator.deviceMemory || "?") })}</b> ${t("Set: {preset} preset, depth {d}, fast first pass on (decided from ±{x}).", { preset: PRESETS[SET.preset].name, d: SET.depth, x: (SET.decisive / 100).toFixed(1) })}${note}`;
   }
   function bindSettings() {
-    const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+    const on = (id, ev, fn) => { const e = $(id); if (e) e.addEventListener(ev, fn); }; // only the open tab is in the page
+    document.querySelectorAll("[data-settab]").forEach((b) => (b.onclick = () => { location.hash = "#settings/" + b.dataset.settab; }));
+    if ($("#boardPrefs")) KBBoard.settings($("#boardPrefs"), toast);
     on("#showKofi", "change", (e) => { SET.showKofi = e.target.checked; saveSet(); applyPrefs(); toast(t("Saved")); });
     on("#showNav", "change", (e) => { SET.showNav = e.target.checked; saveSet(); toast(t("Saved")); });
     on("#lang", "change", async (e) => { SET.lang = e.target.value; KB_I18N.setLang(SET.lang); await saveSet(); applyLang(); route(); });
@@ -800,7 +807,7 @@
     const [ttl, desc] = titleOf(v); $("#pageTitle").textContent = ttl; $("#pageSub").textContent = desc;
     if (v !== "training" && TRAINING.isOpen() && hash !== lastHash) TRAINING.close(true); // browser back while a puzzle is open
     lastHash = hash;
-    $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, training: () => TRAINING.view(sub), games: viewGames, settings: viewSettings }[v]();
+    $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, training: () => TRAINING.view(sub), games: viewGames, settings: () => viewSettings(sub) }[v]();
     updateChip();
     if (v === "games") bindGames();
     if (v === "performance") bindPerformance();
@@ -840,6 +847,6 @@
   });
   chrome.storage.onChanged.addListener(async (ch) => {
     if (batch && batch.running) return;
-    if (ch.account || ch.games) { await load(); if (location.hash.slice(1) !== "settings") route(); }
+    if (ch.account || ch.games) { await load(); if (!location.hash.startsWith("#settings")) route(); }
   });
 })();

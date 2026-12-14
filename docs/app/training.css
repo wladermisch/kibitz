@@ -1,5 +1,5 @@
 /* Training pages and the full-screen trainer. Shared by dashboard.css pages and the phone app, so it brings its own colours. */
-.trn { --t-bg: #12152b; --t-panel: #1b1f3d; --t-line: #343c6b; --t-text: #efeadf; --t-mute: #a6acc8; --t-accent: #7a88ff; --t-ok: #81b64c; --t-no: #fa412d; color: var(--t-text); }
+.trn, .kbs, .trn-tabs { --t-bg: #12152b; --t-panel: #1b1f3d; --t-line: #343c6b; --t-text: #efeadf; --t-mute: #a6acc8; --t-accent: #7a88ff; --t-ok: #81b64c; --t-no: #fa412d; color: var(--t-text); }
 .trn p { margin: 0 0 10px; color: var(--t-mute); max-width: 62ch; }
 .trn h2 { margin: 0 0 6px; font-size: 20px; } .trn h3 { margin: 28px 0 12px; font-size: 16px; }
 .trn svg { display: block; }
@@ -67,9 +67,9 @@ body.trn-open { overflow: hidden; }
 .kbb { position: relative; width: 100%; aspect-ratio: 1; user-select: none; touch-action: none; border-radius: 6px; overflow: hidden; }
 .kbb-sq, .kbb-hl, .kbb-pc, .kbb-ov { position: absolute; inset: 0; }
 .kbb-sq div { position: absolute; width: 12.5%; height: 12.5%; }
-.kbb-sq .l { background: #eeeed2; } .kbb-sq .d { background: #769656; }
+.kbb-sq .l { background: var(--kb-l); } .kbb-sq .d { background: var(--kb-d); }
 .kbb-sq i { position: absolute; font-style: normal; font-size: clamp(8px, 1.4vw, 12px); font-weight: 700; opacity: .85; }
-.kbb-sq .l i { color: #769656; } .kbb-sq .d i { color: #eeeed2; }
+.kbb-sq .l i { color: var(--kb-d); } .kbb-sq .d i { color: var(--kb-l); }
 .kbb-sq .rk { left: 3px; top: 2px; } .kbb-sq .fl { right: 3px; bottom: 1px; }
 .kbb-hl { pointer-events: none; }
 .kbb-hl > div { position: absolute; width: 12.5%; height: 12.5%; }
@@ -88,3 +88,17 @@ body.trn-open { overflow: hidden; }
 .kbb-ov { pointer-events: none; z-index: 4; width: 100%; height: 100%; }
 .kbb-ghost { position: fixed; z-index: 200; pointer-events: none; background-size: 100% 100%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.4)); transform: scale(1.12); }
 .toast { z-index: 120 !important; }
+.kbb-badge svg { width: 66%; height: 66%; display: block; }
+/* Board, pieces and sounds in the settings */
+.kbs { display: grid; grid-template-columns: minmax(180px, 300px) 1fr; gap: 28px; align-items: start; }
+.kbs-prev { position: sticky; top: 90px; } .kbs-prev svg { display: block; border-radius: 8px; }
+.kbs h3 { margin: 22px 0 10px; font-size: 15px; } .kbs-opts h3:first-child { margin-top: 0; }
+.kbs-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.kbs-row button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--t-line); background: transparent; color: var(--t-text); font: inherit; font-weight: 600; cursor: pointer; }
+.kbs-row button:hover { background: rgba(255,255,255,.06); } .kbs-row button.on { border-color: var(--t-accent); box-shadow: inset 0 0 0 1px var(--t-accent); background: rgba(122,136,255,.14); }
+.kbs-row button:focus-visible { outline: 2px solid #b3bcff; outline-offset: 2px; }
+.kbs-pieces button { flex-direction: column; gap: 4px; padding: 8px 12px; font-size: 13px; } .kbs-pieces span { display: flex; background: var(--kb-d); border-radius: 6px; padding: 2px; } .kbs-pieces img { display: block; }
+.kbs-colors i { width: 26px; height: 26px; border-radius: 5px; }
+.kbs-on { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; min-height: 32px; } .kbs-on input { width: 20px; height: 20px; min-height: 0; margin: 0; }
+.kbs-vol { display: flex; align-items: center; gap: 12px; margin-top: 16px; max-width: 420px; } .kbs-vol input { flex: 1; min-width: 0; } .kbs-vol b { min-width: 48px; text-align: right; }
+@media (max-width: 700px) { .kbs { grid-template-columns: 1fr; gap: 16px; } .kbs-prev { position: static; max-width: 220px; } .kbs-pieces { display: grid; grid-template-columns: repeat(3, 1fr); } .kbs-pieces button { padding: 8px 4px; } .kbs-pieces img { width: 28px; height: 28px; } }

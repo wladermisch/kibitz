@@ -1,6 +1,6 @@
 // Copies the shared code from the extension into the web app (docs/app).
 // Run after changing extension/core.js, i18n.js, locales/de.js, lib/*, dashboard.*:  node scripts/sync-app.mjs
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +15,7 @@ for (const f of files) {
   copyFileSync(join(root, "extension", f), dest);
   console.log("copied", f);
 }
+for (const d of ["pieces", "sounds"]) cpSync(join(root, "extension", d), join(root, "docs", "app", d), { recursive: true });
 // Dashboard for desktop browsers without the extension: same page and styles, different asset paths and scripts
 const ext = (f) => readFileSync(join(root, "extension", f), "utf8");
 writeFileSync(join(root, "docs", "app", "dashboard.css"), ext("dashboard.css").replaceAll("url(fonts/", "url(../fonts/"));

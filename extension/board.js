@@ -1,46 +1,69 @@
 // KBBoard: interactive chess board for the Training view.
 // DOM based: piece animation, drag and drop, click-to-move, right-click arrows and square marks, small synthesized sounds.
 (() => {
-  const PIECE = (c, t) => `https://images.chesscomfiles.com/chess-themes/pieces/neo/150/${c}${t}.png`;
   const FILES = "abcdefgh";
 
-  // ---------- Sounds (WebAudio, no files) ----------
-  let AC = null;
-  let soundOn = true;
-  try { soundOn = localStorage.getItem("kb-sound") !== "0"; } catch {}
+  // ---------- Look and sound (chosen in the settings, kept in localStorage) ----------
+  const PIECES = { modern: "Modern", classic: "Classic", merida: "Merida", papercut: "Papercut", warm: "Warm", fantasy: "Fantasy" };
+  const COLORS = {
+    green: ["Green", "#eeeed2", "#769656"], blue: ["Blue", "#dfe3f3", "#6b78b4"], brown: ["Brown", "#f0d9b5", "#b58863"], sea: ["Sea", "#dee6ea", "#7c9fb0"],
+    purple: ["Purple", "#e9e2f2", "#8d78b0"], rose: ["Rose", "#f5e3e0", "#b9797a"], grey: ["Grey", "#e2e2e0", "#8b8d90"], night: ["Night", "#9aa1b8", "#4a5170"],
+  };
+  const SOUNDS = { wood: "Wood", felt: "Felt (very soft)", table: "Table", piano: "Piano" };
+  const DEF = { pieces: "modern", colors: "green", sounds: "wood", volume: 60, sound: true };
+  let PREF = { ...DEF };
+  try { PREF = { ...DEF, sound: localStorage.getItem("kb-sound") !== "0", ...JSON.parse(localStorage.getItem("kb-board") || "{}") }; } catch {}
+  if (!PIECES[PREF.pieces]) PREF.pieces = DEF.pieces;
+  if (!COLORS[PREF.colors]) PREF.colors = DEF.colors;
+  if (!SOUNDS[PREF.sounds]) PREF.sounds = DEF.sounds;
+  const boards = new Set();
+  const PIECE = (c, t, set = PREF.pieces) => `pieces/${set}/${c}${t.toUpperCase()}.svg`;
+  function paint() { const [, l, d] = COLORS[PREF.colors], s = document.documentElement.style; s.setProperty("--kb-l", l); s.setProperty("--kb-d", d); }
+  paint();
+  function setPrefs(p) {
+    PREF = { ...PREF, ...p };
+    try { localStorage.setItem("kb-board", JSON.stringify(PREF)); } catch {}
+    paint(); boards.forEach((b) => b.restyle());
+  }
+
+  // ---------- Sounds: short recordings, plus gentle tones for right / wrong / solved ----------
+  const HAVE = { wood: ["move", "capture", "check"], felt: ["move", "capture", "check"], table: ["move", "capture", "check"], piano: ["move", "capture", "check", "correct", "wrong", "done"] };
+  let AC = null, OUT = null;
+  const BUF = {};
   function audio() {
-    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = AC.createGain(); OUT.connect(AC.destination); } catch { return null; } }
     if (AC.state === "suspended") AC.resume();
+    OUT.gain.value = Math.pow(PREF.volume / 100, 1.5) * 1.6;
     return AC;
   }
-  function knock(a, at, freq, dur, gain) {
-    const n = Math.max(1, Math.floor(a.sampleRate * dur)), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    src.buffer = buf; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 1.4; g.gain.value = gain;
-    src.connect(f); f.connect(g); g.connect(a.destination); src.start(at);
+  const sample = (pack, name) => (BUF[pack + name] = BUF[pack + name] || fetch(`sounds/${pack}/${name}.wav`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).catch(() => { delete BUF[pack + name]; return null; }));
+  async function hit(name, delay = 0) {
+    const a = audio(); if (!a) return;
+    const pack = PREF.sounds, asked = a.currentTime, b = await sample(pack, name);
+    if (!b) return;
+    const s = a.createBufferSource(); s.buffer = b; s.connect(OUT); s.start(Math.max(a.currentTime, asked + delay));
   }
-  function tone(a, at, freq, dur, gain, type = "sine") {
-    const o = a.createOscillator(), g = a.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(gain, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    o.connect(g); g.connect(a.destination); o.start(at); o.stop(at + dur + 0.02);
+  function tone(freq, delay, dur, gain) { // soft mallet: slow attack, only a hint of the octave
+    const a = audio(); if (!a) return;
+    const at = a.currentTime + 0.01 + delay;
+    [[1, gain], [2, gain * 0.12]].forEach(([m, g0]) => {
+      const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = freq * m;
+      g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(g0, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(g); g.connect(OUT); o.start(at); o.stop(at + dur + 0.02);
+    });
   }
   function sound(kind) {
-    if (!soundOn) return;
-    const a = audio(); if (!a) return;
-    const t0 = a.currentTime + 0.005;
-    if (kind === "move") knock(a, t0, 900, 0.07, 1.4);
-    else if (kind === "capture") { knock(a, t0, 600, 0.09, 2); knock(a, t0 + 0.05, 1100, 0.05, 1); }
-    else if (kind === "castle") { knock(a, t0, 800, 0.07, 1.4); knock(a, t0 + 0.12, 800, 0.07, 1.4); }
-    else if (kind === "check") { knock(a, t0, 900, 0.07, 1.6); tone(a, t0 + 0.03, 520, 0.22, 0.12, "triangle"); }
-    else if (kind === "promote") { knock(a, t0, 900, 0.07, 1.4); tone(a, t0 + 0.06, 784, 0.18, 0.1); }
-    else if (kind === "correct") { tone(a, t0, 660, 0.16, 0.16); tone(a, t0 + 0.11, 880, 0.26, 0.16); }
-    else if (kind === "wrong") { tone(a, t0, 200, 0.28, 0.2, "sawtooth"); tone(a, t0 + 0.02, 150, 0.3, 0.12, "square"); }
-    else if (kind === "done") { tone(a, t0, 523, 0.14, 0.15); tone(a, t0 + 0.1, 659, 0.14, 0.15); tone(a, t0 + 0.2, 784, 0.34, 0.16); }
+    if (!PREF.sound || !PREF.volume) return;
+    if (HAVE[PREF.sounds].includes(kind)) return void hit(kind);
+    if (kind === "castle") { hit("move"); hit("move", 0.13); }
+    else if (kind === "promote") { hit("move"); tone(659, 0.06, 0.35, 0.1); }
+    else if (kind === "correct") { tone(440, 0, 0.3, 0.12); tone(587, 0.11, 0.42, 0.12); }
+    else if (kind === "wrong") { tone(262, 0, 0.3, 0.13); tone(220, 0.14, 0.42, 0.13); }
+    else if (kind === "done") { tone(392, 0, 0.35, 0.11); tone(494, 0.12, 0.35, 0.11); tone(587, 0.24, 0.6, 0.12); }
   }
-  const setSound = (on) => { soundOn = !!on; try { localStorage.setItem("kb-sound", on ? "1" : "0"); } catch {} };
-  const sndFor = (mv, inCheck) => (inCheck ? "check" : mv.promotion ? "promote" : /[kq]/.test(mv.flags) ? "castle" : mv.captured ? "capture" : "move");
+  const setSound = (on) => setPrefs({ sound: !!on });
+  const sndFor = (mv, inCheck) => (inCheck ? "check" : mv.promotion ? "promote" : /[kq]/.test(mv.flags || "") || /^O-O/.test(mv.san || "") ? "castle" : mv.captured || /x/.test(mv.san || "") ? "capture" : "move");
 
   // ---------- Static picture of a position ----------
   function svg(fen, flipped, hl = [], arrow = null) {
@@ -49,7 +72,7 @@
     let s = "";
     for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
       const [x, y] = sq(f, r), dark = (f + r) % 2 === 0, on = hl.includes(FILES[f] + (r + 1));
-      s += `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${on ? (dark ? "#baca2b" : "#f6f669") : dark ? "#769656" : "#eeeed2"}"/>`;
+      s += `<rect x="${x}" y="${y}" width="${S}" height="${S}" style="fill:var(--kb-${dark ? "d" : "l"})"/>${on ? `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="rgba(255,235,59,.5)"/>` : ""}`;
     }
     rows.forEach((row, i) => { let f = 0; for (const ch of row) {
       if (/\d/.test(ch)) { f += +ch; continue; }
@@ -122,9 +145,10 @@
       el.style.left = x + "%"; el.style.top = y + "%";
       el.dataset.sq = sq;
     }
+    const face = (el, p) => { el.dataset.p = p; el.style.backgroundImage = `url(${PIECE(p[0], p[1])})`; };
     function makePiece(sq, c, t) {
       const el = document.createElement("div");
-      el.className = "kbb-p"; el.style.backgroundImage = `url(${PIECE(c, t)})`; el.dataset.p = c + t;
+      el.className = "kbb-p"; face(el, c + t);
       place(el, sq, false); L.pc.appendChild(el); B.pieces.set(sq, el);
     }
 
@@ -156,24 +180,35 @@
       const el = B.pieces.get(mv.from);
       if (el) {
         B.pieces.delete(mv.from); B.pieces.set(mv.to, el); place(el, mv.to, animate);
-        if (mv.promotion) setTimeout(() => { el.style.backgroundImage = `url(${PIECE(mv.color, mv.promotion)})`; }, animate ? 160 : 0);
+        if (mv.promotion) setTimeout(() => { if (B.pieces.get(mv.to) === el) face(el, mv.color + mv.promotion); }, animate ? 160 : 0);
       }
       B.last = [mv.from, mv.to]; B.sel = null; B.targets = []; B.badge = null; B.hint = null; B.hintSq = null;
       drawHl(); drawOv();
     };
-    // Takes a move back with an animation, then shows the exact position again
-    B.undoMove = (mv, fen) => new Promise((res) => {
-      const el = B.pieces.get(mv.to);
-      B.sel = null; B.targets = []; B.last = []; B.badge = null; drawHl();
-      if (el) place(el, mv.from, true);
-      setTimeout(() => { if (!off.signal.aborted) B.setPosition(fen); res(); }, el ? 230 : 0);
-    });
+    // Takes a move back with an animation. The promise resolves when the piece has arrived.
+    B.undoMove = (mv) => {
+      const el = B.pieces.get(mv.to), foe = mv.color === "w" ? "b" : "w";
+      B.sel = null; B.targets = []; B.last = []; B.badge = null; B.hint = null; B.hintSq = null;
+      if (el) {
+        B.pieces.delete(mv.to); B.pieces.set(mv.from, el); place(el, mv.from, true);
+        if (mv.promotion) face(el, mv.color + "p");
+      }
+      if (mv.captured) makePiece(mv.flags.includes("e") ? mv.to[0] + mv.from[1] : mv.to, foe, mv.captured);
+      if (/[kq]/.test(mv.flags)) {
+        const n = mv.from[1], k = mv.flags.includes("k"), rt = (k ? "f" : "d") + n, rook = B.pieces.get(rt);
+        if (rook) { B.pieces.delete(rt); B.pieces.set((k ? "h" : "a") + n, rook); place(rook, (k ? "h" : "a") + n, true); }
+      }
+      drawHl(); drawOv();
+      return new Promise((res) => setTimeout(res, 230));
+    };
+    B.setLast = (a, b) => { B.last = a ? [a, b] : []; drawHl(); };
+    B.restyle = () => B.pieces.forEach((el) => face(el, el.dataset.p));
     B.setBadge = (sq, sym, col) => { B.badge = sq ? { sq, sym, col } : null; drawHl(); };
     B.setHint = (uci) => { B.hint = uci ? { from: uci.slice(0, 2), to: uci.slice(2, 4), color: "#81b64c" } : null; drawOv(); };
     B.setHintSquare = (sq) => { B.hintSq = sq; drawHl(); };
     B.clearMarks = () => { B.arrows = []; B.marks = {}; drawHl(); drawOv(); };
     B.select = (sq) => { B.sel = sq; B.targets = sq && o.legal ? o.legal(sq) : []; drawHl(); };
-    B.destroy = () => { off.abort(); if (B.drag) B.drag.ghost.remove(); host.innerHTML = ""; host.classList.remove("kbb"); };
+    B.destroy = () => { off.abort(); boards.delete(B); if (B.drag) B.drag.ghost.remove(); host.innerHTML = ""; host.classList.remove("kbb"); };
 
     // ----- interaction -----
     const colorOf = (e) => (e.shiftKey ? "#fa412d" : e.ctrlKey || e.altKey ? "#f7c631" : "#81b64c");
@@ -231,9 +266,33 @@
     }
     const markColor = (c) => ({ "#81b64c": "rgba(235,97,80,.6)", "#fa412d": "rgba(250,65,45,.6)", "#f7c631": "rgba(247,198,49,.6)" }[c] || "rgba(235,97,80,.6)");
 
-    drawSquares(); drawHl(); drawOv();
+    drawSquares(); drawHl(); drawOv(); boards.add(B);
     return B;
   }
 
-  window.KBBoard = { create, svg, sound, setSound, soundOn: () => soundOn, sndFor };
+  // ---------- Settings: board, pieces, sounds (dashboard and phone app) ----------
+  const DEMO = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5";
+  function settings(root, toast) {
+    const pick = (name, map, cur, draw) => `<div class="kbs-row kbs-${name}" role="radiogroup">${Object.keys(map).map((k) => `<button type="button" role="radio" aria-checked="${k === cur}" class="${k === cur ? "on" : ""}" data-${name}="${k}">${draw(k)}</button>`).join("")}</div>`;
+    const draw = () => {
+      root.innerHTML = `<div class="kbs"><div class="kbs-prev">${svg(DEMO, false, ["d2", "d3"])}</div><div class="kbs-opts">
+        <h3>${t("Pieces")}</h3>${pick("pieces", PIECES, PREF.pieces, (k) => `<span>${["wK", "bQ", "wN"].map((p) => `<img src="${PIECE(p[0], p[1], k)}" alt="" width="34" height="34">`).join("")}</span>${t(PIECES[k])}`)}
+        <h3>${t("Board colours")}</h3>${pick("colors", COLORS, PREF.colors, (k) => `<i style="background:conic-gradient(${COLORS[k][2]} 25%,${COLORS[k][1]} 0 50%,${COLORS[k][2]} 0 75%,${COLORS[k][1]} 0)"></i>${t(COLORS[k][0])}`)}
+        <h3>${t("Sounds")}</h3><label class="kbs-on"><input type="checkbox" ${PREF.sound ? "checked" : ""}> ${t("Play sounds")}</label>
+        ${pick("sounds", SOUNDS, PREF.sounds, (k) => t(SOUNDS[k]))}
+        <label class="kbs-vol">${t("Volume")} <input type="range" min="0" max="100" step="5" value="${PREF.volume}"><b>${PREF.volume} %</b></label></div></div>`;
+      const saved = (p) => { setPrefs(p); const y = document.activeElement && document.activeElement.dataset, keep = y && Object.entries(y)[0]; draw(); if (keep) { const f = root.querySelector(`[data-${keep[0]}="${keep[1]}"]`); if (f) f.focus({ preventScroll: true }); } if (toast) toast(t("Saved")); };
+      const demo = () => { sound("move"); setTimeout(() => sound("capture"), 420); setTimeout(() => sound("correct"), 900); };
+      root.querySelectorAll("[data-pieces]").forEach((b) => (b.onclick = () => saved({ pieces: b.dataset.pieces })));
+      root.querySelectorAll("[data-colors]").forEach((b) => (b.onclick = () => saved({ colors: b.dataset.colors })));
+      root.querySelectorAll("[data-sounds]").forEach((b) => (b.onclick = () => { saved({ sounds: b.dataset.sounds, sound: true }); demo(); }));
+      root.querySelector(".kbs-on input").onchange = (e) => { saved({ sound: e.target.checked }); if (e.target.checked) demo(); };
+      const v = root.querySelector(".kbs-vol input");
+      v.oninput = () => (v.nextElementSibling.textContent = v.value + " %");
+      v.onchange = () => { setPrefs({ volume: +v.value }); sound("move"); };
+    };
+    draw();
+  }
+
+  window.KBBoard = { create, svg, sound, setSound, setPrefs, settings, soundOn: () => PREF.sound, prefs: () => ({ ...PREF }), sndFor };
 })();

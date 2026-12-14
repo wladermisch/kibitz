@@ -17,7 +17,6 @@
   const ORDER = Object.keys(CLS);
   const BADGE = ["brilliant", "great", "inaccuracy", "mistake", "miss", "blunder"];
   const BAD = ["inaccuracy", "mistake", "miss", "blunder"];
-  const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
 
   // ---------- Storage ----------
@@ -28,6 +27,7 @@
   let SET = { depth: 12, speed: "balanced", ...LS.get("kb-settings", {}) };
   let USER = LS.get("kb-user", "");
   const saveSet = () => LS.set("kb-settings", SET);
+  if (SET.sound === false) { KBBoard.setSound(false); delete SET.sound; saveSet(); } // the switch moved to "Board & sound"
 
   // Saved analyses live in IndexedDB; falls back to memory when it is unavailable (private mode)
   const MEM = new Map();
@@ -110,7 +110,7 @@
     }
     stopRun();
     if (wantDash() && !/[?&](url|text|title)=/.test(location.search)) { location.replace("dash.html"); return; }
-    if (h === "#/settings") { show("settings"); renderSettings(); }
+    if (h.startsWith("#/settings")) { show("settings"); renderSettings(); }
     else if (h.startsWith("#/training")) { show("training"); renderTraining(h.split("/")[2]); }
     else if (h === "#/games") { show("games"); renderGamesView(); }
     else { show("home"); renderHome(); }
@@ -475,7 +475,6 @@
     });
     $("#strip").innerHTML = st;
     document.querySelectorAll("#review [data-ply]").forEach((b) => (b.onclick = () => { go(+b.dataset.ply); document.body.classList.remove("sheet-open"); }));
-    $("#board").classList.toggle("flipped", V.flipped);
   }
   // accuracy up to the current move (same formula as the core), so the number moves with the game
   function runAcc(rec) {
@@ -535,79 +534,29 @@
     V.ply = Math.max(0, Math.min(V.rec.moves.length, p));
     const step = V.ply - from;
     renderBoard(Math.abs(step) === 1 ? step : 0); renderInfo();
-    if (Math.abs(step) === 1) playSound(step > 0 ? V.rec.moves[V.ply - 1] : V.rec.moves[from - 1], V.ply === V.rec.moves.length && step > 0);
+    if (Math.abs(step) === 1) { const m = V.rec.moves[step > 0 ? V.ply - 1 : from - 1]; KBBoard.sound(KBBoard.sndFor(m, /[+#]/.test(m.san))); }
   }
-  // ---------- Sounds (synthesised, no audio files) ----------
-  let AC = null;
-  function tone(freq, dur, type, gain, delay = 0, slide = 0) {
-    const t0 = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
-    g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  // ---------- Board (board.js, shared with Training) ----------
+  let BOARD = null, boardOf = null;
+  // saved moves only hold from/to; the board also needs captures, castling and promotion
+  function fullMove(rec, i) {
+    const m = rec.moves[i];
+    try { return new Chess(rec.fens[i]).move({ from: m.from, to: m.to, promotion: m.promotion || undefined }); } catch { return null; }
   }
-  function click(dur, gain, cutoff, delay = 0) {
-    const n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t0 = AC.currentTime + delay;
-    s.buffer = buf; f.type = "lowpass"; f.frequency.value = cutoff; g.gain.value = gain;
-    s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0);
-  }
-  function playSound(m, last) {
-    if (SET.sound === false || !m) return;
-    try {
-      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-      if (AC.state === "suspended") AC.resume();
-      const san = m.san || "";
-      if (last && /#/.test(san)) { tone(520, 0.18, "triangle", 0.18); tone(390, 0.3, "triangle", 0.18, 0.14); return; }
-      if (/^O-O/.test(san)) { click(0.06, 0.8, 1800); click(0.06, 0.9, 1400, 0.11); return; }
-      if (/\+/.test(san)) { click(0.05, 0.7, 2200); tone(880, 0.12, "sine", 0.1, 0.03); return; }
-      if (/x/.test(san)) { click(0.09, 1.2, 1200); tone(140, 0.08, "sine", 0.25, 0, -60); return; }
-      click(0.05, 0.8, 1600); tone(260, 0.05, "sine", 0.12, 0, -90);
-    } catch { /* audio unavailable */ }
-  }
+  // step: 1 / -1 = one move forward / back (animated), 0 = jump
   function renderBoard(step) {
-    const { rec, ply, flipped } = V, fen = rec.fens[ply];
-    const grid = {};
-    fen.split(" ")[0].split("/").forEach((row, i) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } grid["abcdefgh"[f] + (8 - i)] = ch; f++; } });
+    const { rec, ply, flipped } = V;
+    if (!BOARD) BOARD = KBBoard.create($("#board"), {});
+    if (BOARD.flipped !== flipped) BOARD.setFlipped(flipped);
+    const full = step && boardOf === rec ? fullMove(rec, step > 0 ? ply - 1 : ply) : null;
+    if (full && step > 0) BOARD.applyMove(full, true); else if (full) BOARD.undoMove(full); else BOARD.setPosition(rec.fens[ply]);
+    boardOf = rec;
     const mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
-    let h = "";
-    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
-      const file = flipped ? 7 - f : f, rank = flipped ? r : 7 - r, sq = "abcdefgh"[file] + (rank + 1);
-      const p = grid[sq], last = mv && (sq === mv.from || sq === mv.to);
-      const badge = mv && sq === mv.to && c && CLS[c] ? `<span class="badge" style="background:${CLS[c].col}">${CLS[c].sym}</span>` : "";
-      h += `<div class="sq ${(file + rank) % 2 === 0 ? "d" : "l"}${last ? " last" : ""}">${f === 0 ? `<i class="co r">${rank + 1}</i>` : ""}${r === 7 ? `<i class="co f">${"abcdefgh"[file]}</i>` : ""}${p ? `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}︎</span>` : ""}${badge}</div>`;
-    }
+    BOARD.setLast(mv && mv.from, mv && mv.to);
+    if (mv && c && CLS[c]) BOARD.setBadge(mv.to, CLS[c].sym, CLS[c].col); else BOARD.setBadge(null);
     // best-move arrow for the move that was just played
-    let arrow = "";
-    if (V.best && mv) {
-      const best = rec.pos[ply - 1].lines[0], played = mv.from + mv.to + (mv.promotion || "");
-      if (best && best.uci !== played) {
-        const pt = (q) => { const f = q.charCodeAt(0) - 97, r = +q[1] - 1; return [(flipped ? 7 - f : f) + 0.5, flipped ? r + 0.5 : 7.5 - r]; };
-        const [x1, y1] = pt(best.uci.slice(0, 2)), [x2, y2] = pt(best.uci.slice(2, 4));
-        const a = Math.atan2(y2 - y1, x2 - x1), hl = 0.38, ex = x2 - Math.cos(a) * hl * 0.8, ey = y2 - Math.sin(a) * hl * 0.8;
-        arrow = `<svg class="arrow" viewBox="0 0 8 8" aria-hidden="true"><g fill="#6fdc8c" stroke="#6fdc8c" opacity=".88"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke-width=".17" stroke-linecap="round"/><polygon stroke="none" points="${x2},${y2} ${x2 - Math.cos(a - 0.5) * hl},${y2 - Math.sin(a - 0.5) * hl} ${x2 - Math.cos(a + 0.5) * hl},${y2 - Math.sin(a + 0.5) * hl}"/></g></svg>`;
-      }
-    }
-    $("#board").innerHTML = h + arrow;
-    if (step && mv !== undefined) slide(step);
-  }
-  // slide the moved piece from its old square (forward) or back to where it came from (backward)
-  function slide(step) {
-    const { rec, ply, flipped } = V, m = step > 0 ? rec.moves[ply - 1] : rec.moves[ply];
-    if (!m) return;
-    const board = $("#board"), sqs = board.querySelectorAll(".sq");
-    const idx = (sq) => { const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1; return (flipped ? r : 7 - r) * 8 + (flipped ? 7 - f : f); };
-    const dest = step > 0 ? m.to : m.from, src = step > 0 ? m.from : m.to;
-    const sd = sqs[idx(dest)], pc = sd && sd.querySelector(".pc");
-    if (!pc || !board.animate) return;
-    const di = idx(dest), si = idx(src), dx = (si % 8) - (di % 8), dy = Math.floor(si / 8) - Math.floor(di / 8);
-    const fly = document.createElement("div");
-    fly.className = "fly"; fly.style.cssText = `left:${(di % 8) * 12.5}%;top:${Math.floor(di / 8) * 12.5}%`;
-    fly.innerHTML = pc.outerHTML; pc.style.visibility = "hidden";
-    board.appendChild(fly);
-    const an = fly.animate([{ transform: `translate(${dx * 100}%, ${dy * 100}%)` }, { transform: "none" }], { duration: 140, easing: "ease-out" });
-    const done = () => { fly.remove(); pc.style.visibility = ""; };
-    an.onfinish = an.oncancel = done; setTimeout(done, 400);
+    const best = V.best && mv && rec.pos[ply - 1].lines[0];
+    BOARD.setHint(best && best.uci !== mv.from + mv.to + (mv.promotion || "") ? best.uci : null);
   }
   function renderInfo() {
     const { rec, ply } = V, mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
@@ -662,11 +611,18 @@
     $("#sSpeed").value = SET.speed;
     renderExtNote();
     $("#deskRow").hidden = !isDesktop();
-    $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto; $("#sSound").checked = SET.sound !== false;
+    $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto;
+    KBBoard.settings($("#boardPrefs"), toast);
     const n = (await dbAll()).length;
     KBEngines.box("maia", $("#sMaia"), { t, toast: (m) => toast(m) });
     $("#sMaiaOn").checked = localStorage.getItem("kb-maia") !== "0";
     $("#dataInfo").textContent = t(n === 1 ? "{n} saved analysis on this device." : "{n} saved analyses on this device.", { n });
+  }
+
+  // Settings tabs: every card names its tab in data-st
+  function setTab(name) {
+    document.querySelectorAll("#v-settings [data-st]").forEach((c) => (c.hidden = c.dataset.st !== name));
+    document.querySelectorAll("#setTabs button").forEach((b) => { const on = b.dataset.settab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
   }
 
   // ---------- Kibitz extension bridge (desktop browsers with the extension installed) ----------
@@ -771,7 +727,6 @@
       localStorage.removeItem("kb-user"); localStorage.removeItem("kb-profile"); localStorage.removeItem("kb-games");
       renderChip(); history.replaceState(null, "", "#/"); route();
     };
-    $("#sSound").onchange = (e) => { SET.sound = e.target.checked; saveSet(); if (SET.sound) playSound({ san: "Nf3" }); };
     $("#sAuto").onchange = (e) => { SET.auto = e.target.checked; saveSet(); toast(t("Saved")); };
     $("#moreBtn").onclick = async () => {
       $("#moreBtn").disabled = true;
@@ -813,6 +768,8 @@
       const dx = e.changedTouches[0].clientX - sx; sx = null;
       if (Math.abs(dx) > 40) go(V.ply + (dx < 0 ? 1 : -1));
     });
+    document.querySelectorAll("#setTabs button").forEach((b) => (b.onclick = () => setTab(b.dataset.settab)));
+    setTab("general");
     $("#sLang").onchange = (e) => { KB_I18N.setLang(e.target.value); localStorage.setItem("kb-lang", KB_I18N.current()); rerender(); };
     $("#sDepth").oninput = (e) => { SET.depth = +e.target.value; $("#sDepthV").textContent = SET.depth; };
     $("#sDepth").onchange = () => { saveSet(); toast(t("Saved")); };

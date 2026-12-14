@@ -250,7 +250,7 @@ window.KBTraining = (() => {
       await sleep(600); if (!alive(id)) return;
       board.applyMove(r.mv, true); KBBoard.sound(KBBoard.sndFor(r.mv, r.g.inCheck())); board.setBadge(r.mv.to, CLS[m.cls].sym, CLS[m.cls].col); panel();
       await sleep(1900); if (!alive(id)) return;
-      await board.undoMove(r.mv, job.fen); if (!alive(id)) return;
+      await board.undoMove(r.mv); if (!alive(id)) return;
       ready();
     }
     function ready() { T.state = "play"; panel(); }
@@ -287,7 +287,7 @@ window.KBTraining = (() => {
       } catch {
         if (!alive(id)) return;
         env.toast(t("The engine could not check this move."));
-        ch.undo(); await board.undoMove(mv, fen); return alive(id) && ready();
+        ch.undo(); await board.undoMove(mv); return alive(id) && ready();
       }
       if (job.type === "mistake") mistakeMove(id, e); else endgameMove(id, e);
     }
@@ -390,7 +390,7 @@ window.KBTraining = (() => {
       const f = T.fail, id = run;
       if (!f) return loadJob();
       T.state = "wait"; T.fail = null; T.showSol = false; T.hintShown = false;
-      T.ch.undo(); board.setHint(null); await board.undoMove(f.mv, f.fen);
+      T.ch.undo(); board.setHint(null); await board.undoMove(f.mv);
       if (!alive(id)) return;
       ready();
       if (T.job.type === "opening" && !T.job.recall) board.setHint(uciOf(T.next));
@@ -399,7 +399,7 @@ window.KBTraining = (() => {
       const f = T && T.fail, id = run; if (!f) return;
       const best = f.best || f.before[0].uci, r = tryMove(f.fen, best); if (!r || !r.mv) return;
       T.hints++; T.showSol = true; T.state = "wait"; panel();
-      T.ch.undo(); await board.undoMove(f.mv, f.fen); if (!alive(id)) return;
+      T.ch.undo(); await board.undoMove(f.mv); if (!alive(id)) return;
       board.applyMove(r.mv, true); KBBoard.sound(KBBoard.sndFor(r.mv, r.g.inCheck())); board.setBadge(r.mv.to, CLS.best.sym, CLS.best.col);
       f.sol = { title: sayFull(r.mv), text: whyMove(f.fen, best, f.before ? f.before[0] : null), mv: r.mv };
       T.state = "shown"; panel();
@@ -407,7 +407,7 @@ window.KBTraining = (() => {
     async function afterSolution() {
       const f = T.fail, id = run; if (!f) return;
       T.state = "wait"; T.fail = null; T.showSol = false;
-      await board.undoMove(f.sol.mv, f.fen); if (alive(id)) ready();
+      await board.undoMove(f.sol.mv); if (alive(id)) ready();
     }
     function replay() { const id = ++run; T.ch = new Chess(T.job.fen); T.log = []; board.setPosition(T.job.fen); showOwnMove(id); }
     const next = () => { T.i++; loadJob(); };

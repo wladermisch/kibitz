@@ -185,45 +185,51 @@
   <section id="v-settings" class="view" hidden>
     <div class="view-head"><a class="btn small" href="#/">← <span data-i18n="Back">Back</span></a><div class="title"><b data-i18n="Settings">Settings</b></div></div>
 
-    <div class="card form">
-      <b data-i18n="Account">Account</b>
-      <p class="hint"><span data-i18n="Signed in as">Signed in as</span> <b id="acctName"></b></p>
-      <label class="switch-row" for="sSound"><span data-i18n="Move sounds">Move sounds</span><input type="checkbox" id="sSound"></label>
-      <label class="switch-row" for="sAuto"><span data-i18n="Analyse my latest game when I open Kibitz">Analyse my latest game when I open Kibitz</span><input type="checkbox" id="sAuto"></label>
-      <button class="btn danger" id="signOut" type="button" data-i18n="Switch account">Switch account</button>
+    <div class="trn-tabs" id="setTabs" role="tablist">
+      <button type="button" role="tab" data-settab="general" data-i18n="General">General</button>
+      <button type="button" role="tab" data-settab="board" data-i18n="Board &amp; sound">Board &amp; sound</button>
+      <button type="button" role="tab" data-settab="analysis" data-i18n="Analysis">Analysis</button>
+      <button type="button" role="tab" data-settab="account" data-i18n="Account &amp; data">Account &amp; data</button>
     </div>
-    <div class="card form">
+    <div data-st="board" id="boardPrefs"></div>
+    <div class="card form" data-st="general">
       <label for="sLang" data-i18n="Interface language">Interface language</label>
       <select id="sLang"></select>
       <p class="hint" data-i18n="More languages are welcome as pull requests on GitHub.">More languages are welcome as pull requests on GitHub.</p>
+      <p class="hint" id="deskRow" hidden><a href="?view=desktop" data-i18n="Switch to the desktop layout">Switch to the desktop layout</a></p>
     </div>
-    <div class="card form">
+    <div class="card form" data-st="general">
+      <b data-i18n="Browser extension">Browser extension</b>
+      <p class="hint" id="extNote"></p>
+    </div>
+    <div class="card form" data-st="general">
+      <b data-i18n="About">About</b>
+      <p class="hint" data-i18n="Kibitz is free and open source (GPL-3.0) and not affiliated with chess.com. Analysis runs with Stockfish 19 Lite in your browser.">Kibitz is free and open source (GPL-3.0) and not affiliated with chess.com. Analysis runs with Stockfish 19 Lite in your browser.</p>
+      <div class="row wrap"><a class="btn small" href="../">Website</a><a class="btn small" href="https://github.com/wladermisch/kibitz" rel="noopener">GitHub</a><a class="btn small kofi" href="https://ko-fi.com/wladermisch" rel="noopener">☕ Ko-fi</a></div>
+    </div>
+    <div class="card form" data-st="analysis">
       <label for="sDepth"><span data-i18n="Analysis depth">Analysis depth</span> <b id="sDepthV"></b></label>
       <input type="range" id="sDepth" min="8" max="18" step="1">
       <p class="hint" data-i18n="12 is a good default. Higher is more accurate but slower, especially on phones.">12 is a good default. Higher is more accurate but slower, especially on phones.</p>
       <label for="sSpeed" data-i18n="Speed">Speed</label>
       <select id="sSpeed"><option value="light" data-i18n="Light (1 engine, gentle on battery)">Light (1 engine, gentle on battery)</option><option value="balanced" data-i18n="Balanced">Balanced</option><option value="fast" data-i18n="Fast (all cores but one)">Fast (all cores but one)</option></select>
+      <label class="switch-row" for="sAuto"><span data-i18n="Analyse my latest game when I open Kibitz">Analyse my latest game when I open Kibitz</span><input type="checkbox" id="sAuto"></label>
     </div>
-    <div class="card form">
-      <b data-i18n="Browser extension">Browser extension</b>
-      <p class="hint" id="extNote"></p>
-    </div>
-    <div class="card form">
-      <b data-i18n="Data on this device">Data on this device</b>
-      <p class="hint" id="dataInfo"></p>
-    </div>
-    <div class="card form">
+    <div class="card form" data-st="analysis">
       <b>Maia 3 · <span data-i18n="human-like moves">human-like moves</span></b>
       <p class="hint" data-i18n="Maia predicts which move players of your rating would choose. In the review it shows next to each move how likely a human would have played it. Optional download, runs fully in your browser.">Maia predicts which move players of your rating would choose. In the review it shows next to each move how likely a human would have played it. Optional download, runs fully in your browser.</p>
       <div class="engbox" id="sMaia"></div>
       <label class="switch-row" for="sMaiaOn"><span data-i18n="Enable Maia move estimation">Enable Maia move estimation</span><input type="checkbox" id="sMaiaOn"></label>
-      <button class="btn danger" id="clearBtn" data-i18n="Delete saved analyses">Delete saved analyses</button>
-      <p class="hint" id="deskRow" hidden><a href="?view=desktop" data-i18n="Switch to the desktop layout">Switch to the desktop layout</a></p>
     </div>
-    <div class="card form">
-      <b data-i18n="About">About</b>
-      <p class="hint" data-i18n="Kibitz is free and open source (GPL-3.0) and not affiliated with chess.com. Analysis runs with Stockfish 19 Lite in your browser.">Kibitz is free and open source (GPL-3.0) and not affiliated with chess.com. Analysis runs with Stockfish 19 Lite in your browser.</p>
-      <div class="row wrap"><a class="btn small" href="../">Website</a><a class="btn small" href="https://github.com/wladermisch/kibitz" rel="noopener">GitHub</a><a class="btn small kofi" href="https://ko-fi.com/wladermisch" rel="noopener">☕ Ko-fi</a></div>
+    <div class="card form" data-st="account">
+      <b data-i18n="Account">Account</b>
+      <p class="hint"><span data-i18n="Signed in as">Signed in as</span> <b id="acctName"></b></p>
+      <button class="btn danger" id="signOut" type="button" data-i18n="Switch account">Switch account</button>
+    </div>
+    <div class="card form" data-st="account">
+      <b data-i18n="Data on this device">Data on this device</b>
+      <p class="hint" id="dataInfo"></p>
+      <button class="btn danger" id="clearBtn" data-i18n="Delete saved analyses">Delete saved analyses</button>
     </div>
   </section>
 </main>
@@ -242,10 +248,10 @@
 <script src="locales/app-de.js"></script>
 <script src="lib/chess.global.js"></script>
 <script src="core.js"></script>
+<script src="board.js"></script>
 <script src="engines.js"></script>
 <script src="maia.js"></script>
 <script src="web-engine.js"></script>
-<script src="board.js"></script>
 <script src="puzzles.js"></script>
 <script src="lessons.js"></script>
 <script src="training.js"></script>

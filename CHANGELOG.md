@@ -1,6 +1,11 @@
 ﻿# Changelog
 
 ## Unreleased
+- Changed: the boards in the dashboard, Training and web app no longer load chess.com's piece pictures. Six free piece sets are bundled instead, so the boards also work offline.
+- New: choose pieces, board colours (eight), sound set and volume in Settings > Board & sound.
+- New: softer sounds: Wood, Felt, Table and Piano. The harsh buzz for wrong moves is gone.
+- New: the analysis in the web app uses the same board as Training, with real pieces, animation and (with a mouse) arrows.
+- Changed: the settings are split into tabs, in the dashboard and in the phone layout.
 
 ## 0.7.0
 - New: Training, a full-screen view with board and sidebar. Move pieces by dragging or clicking, with animation and sounds; right-click and drag draws arrows. Four parts:
