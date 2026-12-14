@@ -14,6 +14,17 @@ Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetz
 
 > **Nicht mit chess.com verbunden.** Kibitz ist ein unabhängiges Hobbyprojekt. „Chess.com“ ist eine Marke des jeweiligen Inhabers. Die Erweiterung nutzt nur die öffentliche chess.com-API und die Seiten, die du ohnehin geöffnet hast.
 
+## Warum Kibitz
+
+- **Kostenlos, ohne Abo.** Unbegrenzt viele Partieanalysen, kein Tageslimit, keine Bezahlstufe, hinter der die guten Funktionen stecken.
+- **Keine Werbung, kein Upselling.** Nichts unterbricht deine Analyse. Der einzige Unterstützen-Link ist ein freiwilliger Ko-fi-Button, den du ausblenden kannst.
+- **Kein Konto, keine Anmeldung.** Kibitz braucht nur deinen öffentlichen chess.com-Namen.
+- **Privat von Grund auf.** Die Engine läuft auf deinem eigenen Gerät. Deine Partien und Analysen werden nicht hochgeladen und bleiben im Browser.
+- **Open Source.** GPL-3.0, der gesamte Code liegt in diesem Repository und kann von jedem gelesen, geprüft und verbessert werden.
+- **Direkt auf der echten Partieseite.** Keine zweite Seite, in die du Partien kopieren musst: Die Analyse erscheint mitten in chess.com, und die Web-App deckt Handy und Tablet ab.
+- **Engine nach Wahl.** Stockfish 19 Lite ist eingebaut. Stockfish 19 Full und das menschenähnliche Maia 3 sind optionale Downloads.
+- **Fair Play.** Es werden nur beendete Partien analysiert, nie eine laufende.
+
 ## Funktionen
 
 - **Analyse auf der echten Partieseite.** Brett, Sounds und Animationen bleiben original. Kibitz ergänzt eine Karte in der Seitenleiste und ein kleines Overlay auf dem Brett.

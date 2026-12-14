@@ -15,6 +15,17 @@ Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *G
 
 > **Not affiliated with chess.com.** Kibitz is an independent hobby project. "Chess.com" is a trademark of its owner. The extension only uses the public chess.com API and the pages you already have open.
 
+## Why Kibitz
+
+- **Free, with no subscription.** Unlimited game reviews, no daily limit, no paid tier that unlocks the good parts.
+- **No ads and no upsell.** Nothing interrupts your review. The only support link is an optional Ko-fi button you can hide.
+- **No account and no sign-up.** Kibitz only needs your public chess.com username.
+- **Private by design.** The engine runs on your own device. Your games and analyses are not uploaded and stay in your browser.
+- **Open source.** GPL-3.0, the whole code is in this repository and can be read, checked and improved by anyone.
+- **Works on the real game page.** No separate site to copy games into: the review appears right inside chess.com, and the web app covers phones and tablets.
+- **Your choice of engine.** Stockfish 19 Lite is built in. Stockfish 19 Full and the human-like Maia 3 are optional downloads.
+- **Fair play.** Only finished games are analysed, never a live one.
+
 ## Features
 
 - **Analysis on the real game page.** The native board, sounds and animations stay. Kibitz adds a card to the sidebar and a small overlay on the board.
