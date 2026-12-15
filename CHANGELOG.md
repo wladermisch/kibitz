@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.7.5
 - Fix: in Training on iPhones, moving pieces left thin streaks on the board.
 - Fix: after the first good move in a weakness puzzle, the task still showed the move from your game. It now says "Find the next move" and which move your opponent played.
 - Fix: the text after a wrong move sounded like the solution ("The best answer is …"). It now clearly says what your opponent answers, and the evaluation reads "before … now …".
