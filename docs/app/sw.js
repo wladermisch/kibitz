@@ -1,5 +1,5 @@
 // Offline shell for the Kibitz web app. Bump VERSION when files change.
-const VERSION = "kibitz-app-v44";
+const VERSION = "kibitz-app-v45";
 const FILES = [
   "./", "index.html", "app.css", "app.js", "early.js", "web-engine.js", "engines.js", "board.js", "puzzles.js", "lessons.js", "training.js", "training.css", "maia.js", "lib/maia-worker.js", "lib/ort/ort.wasm.min.js", "lib/ort/ort-wasm-simd-threaded.mjs", "core.js", "openings.js", "pool.js", "i18n.js", "locales/de.js", "locales/app-de.js",
   "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm", "lib/stockfish-19-single.js",
@@ -22,9 +22,10 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(caches.open(VERSION).then(async (c) => {
     const hit = await c.match(req, { ignoreSearch: true });
-    const net = fetch(req).then((r) => { if (r.ok) c.put(req.mode === "navigate" ? new Request(url.origin + url.pathname) : req, r.clone()); return r; }).catch(() => null);
     // pages and code: network first so a new version shows up right away; fonts, engine and icons: cache first
     const fresh = req.mode === "navigate" || /\.(html|js|css)$/.test(url.pathname) || url.pathname.endsWith("/");
+    // "no-cache" asks the server whether the file changed, instead of using the browser's copy (GitHub Pages lets it keep one for 10 minutes)
+    const net = fetch(fresh ? new Request(req.url, { cache: "no-cache", credentials: "same-origin" }) : req).then((r) => { if (r.ok) c.put(req.mode === "navigate" ? new Request(url.origin + url.pathname) : req, r.clone()); return r; }).catch(() => null);
     if (fresh) return (await net) || hit || new Response("Offline", { status: 503 });
     return hit || (await net) || new Response("Offline", { status: 503 });
   }));
