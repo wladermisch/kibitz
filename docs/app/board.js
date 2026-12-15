@@ -240,7 +240,9 @@
     }
     host.addEventListener("contextmenu", (e) => e.preventDefault(), sig);
     host.addEventListener("pointerdown", (e) => {
-      if (B.drag || B.ar) return; // a second finger must not start a second drag
+      if ((B.drag || B.ar) && Date.now() - B.downAt < 8000) return; // a second finger must not start a second drag (a lost one expires)
+      if (B.drag) onCancel({ pointerId: B.pid });
+      B.ar = null; B.downAt = Date.now();
       if (e.button === 2) {
         const q = at(e); if (!q) return;
         B.ar = { from: q, to: q, color: colorOf(e) }; B.pid = e.pointerId;
@@ -254,6 +256,7 @@
       if (B.sel && B.sel !== q && B.targets.includes(q)) { const f = B.sel; B.select(null); o.onMove && o.onMove(f, q, false); return; }
       if (o.canSelect && o.canSelect(q)) {
         B.select(q);
+        if (!B.targets.length) { flash(q); if (o.onBlocked) o.onBlocked(q); return; } // own piece without a legal move: say why instead of doing nothing
         const el = B.pieces.get(q);
         if (el) {
           const R = el.getBoundingClientRect(), ghost = el.cloneNode(false);
@@ -266,6 +269,11 @@
       } else B.select(null);
     }, sig);
     const mine = (e) => e.pointerId === B.pid;
+    function flash(q) { // short red blink on a piece that cannot move
+      const el = B.pieces.get(q); if (!el || !el.animate) return;
+      el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6%)" }, { transform: "translateX(6%)" }, { transform: "translateX(0)" }], { duration: 260 });
+      const [x, y] = pos(q), m = document.createElement("div"); m.className = "nomove"; m.style.cssText = `left:${x}%;top:${y}%`; L.hl.appendChild(m); setTimeout(() => m.remove(), 450);
+    }
     function onMove(e) {
       if (!mine(e)) return;
       if (B.drag) { B.drag.ghost.style.left = e.clientX - B.drag.w / 2 + "px"; B.drag.ghost.style.top = e.clientY - B.drag.w / 2 + "px"; }

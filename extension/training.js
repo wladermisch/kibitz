@@ -214,6 +214,7 @@ window.KBTraining = (() => {
         enabled: () => !!T && T.state === "play",
         canSelect: (q) => { const p = T.ch.get(q); return !!p && p.color === T.ch.turn(); },
         legal: (q) => T.ch.moves({ square: q, verbose: true }).map((x) => x.to),
+        onBlocked: () => env.toast(T.ch.inCheck() ? t("You are in check: only moves that stop the check are allowed.") : t("This piece cannot move right now: it is blocked or pinned to the king.")),
         onMove: (f, to, dropped) => userMove(f, to, dropped),
       });
       loadJob();

@@ -113,3 +113,4 @@ html:has(body.trn-open), body.trn-open { overflow: hidden; overscroll-behavior: 
 .kbs-on { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; min-height: 32px; } .kbs-on input { width: 20px; height: 20px; min-height: 0; margin: 0; }
 .kbs-vol { display: flex; align-items: center; gap: 12px; margin-top: 16px; max-width: 420px; } .kbs-vol input { flex: 1; min-width: 0; } .kbs-vol b { min-width: 48px; text-align: right; }
 @media (max-width: 700px) { .kbs { grid-template-columns: 1fr; gap: 16px; } .kbs-prev { position: static; max-width: 220px; } .kbs-pieces { display: grid; grid-template-columns: repeat(3, 1fr); } .kbs-pieces button { padding: 8px 4px; } .kbs-pieces img { width: 28px; height: 28px; } }
+.kbb-hl .nomove { position: absolute; width: 12.5%; height: 12.5%; background: rgba(250, 65, 45, .45); }

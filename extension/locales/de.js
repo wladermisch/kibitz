@@ -357,6 +357,8 @@
   "Gives check.": "Gibt Schach.",
   "the king": "den König",
   "↗ Ideas": "↗ Ideen",
+  "You are in check: only moves that stop the check are allowed.": "Du stehst im Schach: Erlaubt sind nur Züge, die das Schach aufheben.",
+  "This piece cannot move right now: it is blocked or pinned to the king.": "Diese Figur kann gerade nicht ziehen: Sie ist blockiert oder an den König gefesselt.",
   "Castle kingside": "Kurze Rochade",
   "Castle queenside": "Lange Rochade",
   "becomes a queen": "wird zur Dame",
