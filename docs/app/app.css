@@ -205,16 +205,22 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 
 @media (max-width: 759px) {
   body.reviewing .bar, body.reviewing .tabs { display: none; }
-  body.reviewing main { padding: 0 0 calc(86px + env(safe-area-inset-bottom)); }
-  body.reviewing .view-head { position: sticky; top: 0; z-index: 5; margin: 0; padding: calc(env(safe-area-inset-top) + 14px) 12px 8px; background: var(--ink); }
+  body.reviewing main { padding: 0 0 calc(72px + env(safe-area-inset-bottom)); } /* just the height of the button bar */
+  body.reviewing .view-head { position: sticky; top: 0; z-index: 5; margin: 0; padding: calc(env(safe-area-inset-top) + 6px) 12px 4px; background: var(--ink); gap: 10px; }
+  body.reviewing .view-head .back { min-height: 40px; }
+  /* the review has to fit on one phone screen: no empty error line, no gaps between the parts */
+  body.reviewing #viewErr:empty { display: none; }
+  body.reviewing .review-grid { gap: 0; }
+  body.reviewing .pbar { padding: 5px 14px; }
+  body.reviewing .coach { margin-top: 8px; }
   body.reviewing .view-head .back span { display: none; }
   body.reviewing .view-head .back { min-width: 40px; padding: 0 10px; }
   .view-head .title b { font-size: 17px; }
   #progress, #viewErr { margin-left: 12px; margin-right: 12px; }
-  .strip { display: flex; align-items: center; gap: 2px; overflow-x: auto; padding: 6px 12px; scrollbar-width: none; background: var(--ink); border-bottom: 1px solid var(--line); position: sticky; top: calc(env(safe-area-inset-top) + 63px); z-index: 4; }
+  .strip { display: flex; align-items: center; gap: 2px; overflow-x: auto; padding: 6px 12px; scrollbar-width: none; background: var(--ink); border-bottom: 1px solid var(--line); position: sticky; top: calc(env(safe-area-inset-top) + 50px); z-index: 4; }
   .strip::-webkit-scrollbar { display: none; }
   .strip .n { flex: none; color: var(--mute); padding: 0 4px 0 10px; font-size: 15px; }
-  .strip .mv { flex: none; display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 8px; font-size: 17px; font-weight: 600; cursor: pointer; border-radius: 6px 6px 0 0; }
+  .strip .mv { flex: none; display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 8px; font-size: 17px; font-weight: 600; cursor: pointer; border-radius: 6px 6px 0 0; }
   .strip .mv.on { background: #262c50; border-bottom-color: var(--indigo); }
   .pbar { padding: 10px 14px; }
   .hbar { display: block; position: relative; height: 18px; background: #1b1f3a; overflow: hidden; }

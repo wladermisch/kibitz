@@ -1,6 +1,7 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: on phones the review did not fit on the screen. The empty line under the title and the gaps are gone, so board, rating and buttons fit without scrolling (checked for the size of an iPhone 15 Pro).
 - Fix: in the web app the best-move arrow came one move too late. It now shows the better move before the move is played, like on chess.com.
 
 ## 0.7.3
