@@ -307,6 +307,8 @@
 
   // ---------- Settings: board, pieces, sounds (dashboard and phone app) ----------
   const DEMO = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5";
+  // loads all pictures of a piece set (so switching does not show empty squares for a moment)
+  const preload = (set) => Promise.all(["w", "b"].flatMap((c) => [..."KQRBNP"].map((p) => { const i = new Image(); i.src = PIECE(c, p, set); return (i.decode ? i.decode() : Promise.resolve()).catch(() => {}); })));
   function settings(root, toast) {
     const pick = (name, map, cur, draw) => `<div class="kbs-row kbs-${name}" role="radiogroup">${Object.keys(map).map((k) => `<button type="button" role="radio" aria-checked="${k === cur}" class="${k === cur ? "on" : ""}" data-${name}="${k}">${draw(k)}</button>`).join("")}</div>`;
     const draw = () => {
@@ -316,7 +318,17 @@
         <h3>${t("Sounds")}</h3><label class="kbs-on"><input type="checkbox" ${PREF.sound ? "checked" : ""}> ${t("Play sounds")}</label>
         ${pick("sounds", SOUNDS, PREF.sounds, (k) => t(SOUNDS[k]))}
         <label class="kbs-vol">${t("Volume")} <input type="range" min="0" max="100" step="5" value="${PREF.volume}"><b>${PREF.volume} %</b></label></div></div>`;
-      const saved = (p) => { setPrefs(p); const y = document.activeElement && document.activeElement.dataset, keep = y && Object.entries(y)[0]; draw(); if (keep) { const f = root.querySelector(`[data-${keep[0]}="${keep[1]}"]`); if (f) f.focus({ preventScroll: true }); } if (toast) toast(t("Saved")); };
+      // only what changed is updated (redrawing everything made every picture flicker)
+      const update = (look) => {
+        [["pieces", PREF.pieces], ["colors", PREF.colors], ["sounds", PREF.sounds]].forEach(([n, cur]) => root.querySelectorAll(`[data-${n}]`).forEach((b) => { const on = b.dataset[n] === cur; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }));
+        root.querySelector(".kbs-on input").checked = PREF.sound;
+        if (look) root.querySelector(".kbs-prev").innerHTML = svg(DEMO, false, ["d2", "d3"]);
+      };
+      const saved = async (p) => {
+        if (p.pieces && p.pieces !== PREF.pieces) await preload(p.pieces); // the new pieces appear at once, on every board
+        setPrefs(p); update(!!(p.pieces || p.colors));
+        if (toast) toast(t("Saved"));
+      };
       const demo = () => { sound("move"); setTimeout(() => sound("capture"), 420); setTimeout(() => sound("correct"), 900); };
       root.querySelectorAll("[data-pieces]").forEach((b) => (b.onclick = () => saved({ pieces: b.dataset.pieces })));
       root.querySelectorAll("[data-colors]").forEach((b) => (b.onclick = () => saved({ colors: b.dataset.colors })));

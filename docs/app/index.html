@@ -101,6 +101,12 @@
       <div class="row wrap"><button class="btn primary" id="importGo" data-i18n="Analyse">Analyse</button><label class="btn file"><span data-i18n="Choose .pgn file">Choose .pgn file</span><input type="file" id="importFile" accept=".pgn,text/plain" hidden></label></div>
       <p class="err" id="importErr" role="alert"></p>
     </details>
+    <div class="card bulk" id="bulk">
+      <h2 data-i18n="Analyse games">Analyse games</h2>
+      <p class="hint" id="bulkInfo"></p>
+      <div class="row wrap" id="bulkForm"><select id="bulkN" aria-label="Number of games" data-i18n-label="Number of games"></select><button class="btn primary" id="bulkGo" type="button" data-i18n="Analyse">Analyse</button></div>
+      <div id="bulkRun" hidden><div class="prog"><div id="bulkBar"></div></div><p class="hint" id="bulkText" role="status"></p><button class="btn" id="bulkStop" type="button" data-i18n="Cancel">Cancel</button></div>
+    </div>
     <div id="savedWrap" hidden>
       <h2 data-i18n="Saved analyses">Saved analyses</h2>
       <ul class="list" id="saved"></ul>

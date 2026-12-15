@@ -373,6 +373,7 @@
   "Your opponent played {m}.": "Dein Gegner hat {m} gespielt.",
   "Starting position": "Anfangsstellung",
   "To the start": "Zum Anfang",
+  "Stopping …": "Wird angehalten …",
   "To the end": "Zum Ende",
   "Calculating …": "Berechne …",
   "Your line": "Deine Variante",

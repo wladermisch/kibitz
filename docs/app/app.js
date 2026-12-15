@@ -326,8 +326,52 @@
   }
 
   // ---------- Games tab ----------
+  // ---------- Analyse several games at once (one after the other, the screen stays on) ----------
+  let bulk = null;
+  function renderBulk() {
+    if (!$("#bulk")) return;
+    const todo = bgTodo().length;
+    $("#bulk").hidden = !USER || (!todo && !bulk);
+    $("#bulkForm").hidden = !!bulk; $("#bulkRun").hidden = !bulk;
+    $("#bulkInfo").textContent = bulk ? "" : t("{n} games not analysed yet.", { n: todo });
+    if (!bulk) {
+      const keep = $("#bulkN").value;
+      $("#bulkN").innerHTML = [3, 5, 10, 20, 50].filter((n) => n < todo).map((n) => `<option value="${n}">${t("Latest {n}", { n })}</option>`).join("") + `<option value="all">${t("All {n} unanalysed", { n: todo })}</option>`;
+      $("#bulkN").value = [...$("#bulkN").options].some((o) => o.value === keep) ? keep : todo <= 5 ? "all" : "5";
+    }
+  }
+  function bulkProgress(done, total, p, opp) {
+    $("#bulkBar").style.width = (((done + p) / total) * 100).toFixed(1) + "%";
+    $("#bulkText").textContent = t("Game {i} of {n}: vs {opp} …", { i: done + 1, n: total, opp: opp || "?" });
+  }
+  async function runBulk() {
+    if (bulk) return;
+    const n = $("#bulkN").value, todo = n === "all" ? bgTodo() : bgTodo().slice(0, +n);
+    if (!todo.length) return;
+    const my = (bulk = { cancel: false }); renderBulk();
+    let eng = null, done = 0, lock = null;
+    try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch { /* not allowed: analyses only while the app is open anyway */ }
+    try {
+      const cfg = engineCfg();
+      eng = await openWebEngine(cfg);
+      for (const g of todo) {
+        if (my.cancel) break;
+        bulkProgress(done, todo.length, 0, g.opp);
+        try { await analyseAndSave(g, eng, cfg.model, (p) => bulkProgress(done, todo.length, p, g.opp), () => my.cancel); done++; }
+        catch (e) { if (my.cancel) break; if (/^engine:/.test(e.message)) throw e; FAILED.add(g.id); } // an unreadable game is skipped
+      }
+      if (!my.cancel) toast(t("Done: {n} games analysed.", { n: done }));
+    } catch { toast(t("The analysis failed.")); }
+    finally {
+      if (eng) eng.close();
+      if (lock) lock.release().catch(() => {});
+      bulk = null; renderBulk();
+      if (current === "games") renderGamesView(); else if (current === "home") renderHome();
+    }
+  }
   async function renderGamesView() {
     const saved = await savedIds();
+    saved.forEach((id) => SAVED.add(id)); renderBulk();
     $("#gamesStatus").textContent = refreshErr || (LIST.length || refreshing ? (refreshing && !LIST.length ? t("Loading games …") : "") : t("No games found for this account."));
     $("#games").innerHTML = LIST.slice(0, shown).map((g, i) => itemHtml(g, i, saved)).join("");
     bindItems($("#games"));
@@ -925,6 +969,8 @@
       renderGamesView(); $("#moreBtn").disabled = false;
     };
     $("#importGo").onclick = runImport;
+    $("#bulkGo").onclick = runBulk;
+    $("#bulkStop").onclick = () => { if (bulk) { bulk.cancel = true; $("#bulkText").textContent = t("Stopping …"); } };
     $("#importFile").onchange = async (e) => { const f = e.target.files[0]; if (f) { $("#importText").value = await f.text(); runImport(); } e.target.value = ""; };
     $("#cancelBtn").onclick = () => { stopRun(); history.pushState(null, "", "#/"); route(); };
     $("#cFirst").onclick = () => go(0);

@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: changing pieces, colours or sounds in the settings no longer makes all pictures flicker (extension and web app).
+- New: the phone web app can analyse several games at once (Games tab: latest 3 / 5 / 10 / 20 / 50 or all), one after the other; the screen stays on meanwhile.
 - Changed: on phones the review no longer scrolls and a double tap on the board no longer zooms in.
 - New: the options sheet of the phone review can play the game and jump to the start or the end.
 - Fix: about 20 German texts of the web app (for example "Abspielen") were never used.
