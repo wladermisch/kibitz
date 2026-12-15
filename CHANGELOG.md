@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.7.6
 - Fix: opening names in the dashboard were cut from the chess.com link ("Petrovs Defense Three"); they now come from the moves and the Lichess opening list ("Petrov's Defense"). The history is loaded again once for this.
 - Fix: long opponent names broke mid-word and could make the phone app wider than the screen.
 - Changed: the Games tab of the phone app lists only saved analyses that are not already in "Your games" (imports, older games), so nothing appears twice.
