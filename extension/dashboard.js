@@ -23,7 +23,7 @@
     timevsinsufficient: "Timeout vs. insufficient material", win: "Win", aborted: "Aborted",
   });
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
-  const DEFAULTS = { lang: "en", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", maia: true, hideEngineRow: true, quick: true, quickDepth: 8, decisive: 1500, username: "", historyMonths: 12 };
+  const DEFAULTS = { lang: "", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", maia: true, hideEngineRow: true, quick: true, quickDepth: 8, decisive: 1500, username: "", historyMonths: 12 };
 
   // In the web app, links open the game inside the app instead of on chess.com
   // chess.com opens in a new tab; inside the web app the analysis opens in the same tab
@@ -866,7 +866,7 @@
   function applyLang() { KB_I18N.applyDom(); updateChip(); applyPrefs(); }
   KB_I18N.onChange(() => { SET.lang = KB_I18N.current(); applyLang(); route(); });
   Promise.all([load(), KB_I18N.ready]).then(() => {
-    KB_I18N.setLang(SET.lang); applyLang();
+    KB_I18N.setLang(SET.lang || (KB_I18N.browserLang ? KB_I18N.browserLang() : "en")); SET.lang = KB_I18N.current(); applyLang(); // the browser language until the user picks one
     route(); checkUpdate();
     // Beim Öffnen automatisch abgleichen, wenn Daten älter als 15 Minuten sind
     if (user() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || SYNC.user !== user())) sync(SYNC.user !== user());

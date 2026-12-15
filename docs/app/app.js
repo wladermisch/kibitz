@@ -492,7 +492,9 @@
     const { rec } = V, H = rec.headers || {};
     $("#review").hidden = false;
     $("#vTitle").textContent = `${H.White || "?"} – ${H.Black || "?"}`;
-    $("#vSub").textContent = [H.Date ? H.Date.replace(/\./g, "-") : fmtDate(rec.ts), H.Result, t("Depth {n}", { n: rec.depth })].filter(Boolean).join(" · ");
+    rec._op = rec._op === undefined ? (window.KBOpenings && KBOpenings.find(rec.fens)) || null : rec._op;
+    $("#vSub").textContent = [H.Date ? H.Date.replace(/\./g, "-") : fmtDate(rec.ts), H.Result, rec._op && rec._op.name, t("Depth {n}", { n: rec.depth })].filter(Boolean).join(" · ");
+    $("#vSub").title = rec._op ? `${rec._op.eco} · ${rec._op.name}` : "";
     renderBars();
     // graph
     const n = rec.graph.length, X = (i) => (n > 1 ? (i / (n - 1)) * 400 : 0), Y = (v) => 60 - (v / 100) * 60;
@@ -631,7 +633,10 @@
       const best = rec.pos[ply - 1].lines[0], played = mv.from + mv.to + (mv.promotion || "");
       const n = V.idea && V.idea.note, idea = n ? t(n.key, n.vars ? { piece: t("the " + n.vars.piece), sq: n.vars.sq } : undefined) : "";
       const better = best && best.uci !== played ? t("Better was {move}", { move: `<b>${esc(sanOf(rec.fens[ply - 1], best.uci))}</b>` }) : "";
-      if (idea || better) sub = `<div class="sub">${[idea && `<span class="idea">${esc(idea)}</span>`, better].filter(Boolean).join(" · ")}</div>`;
+      // theory moves show the name of the opening reached so far instead
+      const op = c === "book" && window.KBOpenings ? KBOpenings.find(rec.fens, ply) : null;
+      if (op) sub = `<div class="sub op">${esc(op.name)}</div>`;
+      else if (idea || better) sub = `<div class="sub">${[idea && `<span class="idea">${esc(idea)}</span>`, better].filter(Boolean).join(" · ")}</div>`;
       html = `<div><b>${esc(mv.san)}</b>${info ? ` <span class="tag" style="background:${info.col}">${info.name}</span>` : ""}${txt ? ` <span class="pill">${esc(txt.replace("+", ""))}</span>` : ""}</div>${sub}`;
       if (ply === rec.moves.length && (rec.headers || {}).Result) html += `<div class="sub muted">${esc(rec.headers.Result)}</div>`;
     }
@@ -878,7 +883,7 @@
 
   KB_I18N.ready.then(() => {
     // i18n.js runs before the locale files are loaded, so the saved language has to be applied here
-    KB_I18N.setLang(localStorage.getItem("kb-lang") || "en"); // English unless the user picked another language
+    KB_I18N.setLang(localStorage.getItem("kb-lang") || (KB_I18N.browserLang ? KB_I18N.browserLang() : "en")); // the browser language until the user picks one
     KB_I18N.applyDom();
     bind();
     renderChip();

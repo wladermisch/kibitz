@@ -373,3 +373,5 @@ body.reviewing .info-col { background: var(--grad); }
 .ctrls .kbhint { display: none; margin-left: auto; font-size: 12px; color: var(--mute); }
 @media (min-width: 1100px) { body.deskmode.reviewing .ctrls .kbhint { display: inline; } }
 body.deskmode.reviewing .info-col .ctrls { order: 2; margin: 0; width: 100%; }
+.view-head small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bubble .sub.op { color: #c9a77c; }

@@ -32,24 +32,28 @@
     document.documentElement.lang = lang;
   }
 
+  // The browser's language when the user has not picked one (the language files load after this file, so it is checked later)
+  const browserLang = () => { const L = window.KB_LOCALES; for (const l of navigator.languages || [navigator.language || ""]) { const c = String(l).slice(0, 2).toLowerCase(); if (L[c]) return c; } return "en"; };
+  const domReady = () => new Promise((r) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", r, { once: true }) : r()));
   const listeners = [];
   const ready = (async () => {
     try {
       if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
         const r = await chrome.storage.local.get("settings");
-        setLang(r.settings && r.settings.lang);
+        setLang((r.settings && r.settings.lang) || browserLang());
         chrome.storage.onChanged.addListener((ch) => {
           if (!ch.settings) return;
-          const next = (ch.settings.newValue || {}).lang || "en";
+          const next = (ch.settings.newValue || {}).lang || browserLang();
           if (next !== lang) { setLang(next); listeners.forEach((f) => f(lang)); }
         });
       } else {
         // Web-App: Sprache aus dem Browser-Speicher
-        setLang(localStorage.getItem("kb-lang") || "en");
+        await domReady();
+        setLang(localStorage.getItem("kb-lang") || browserLang());
       }
     } catch { /* kein Speicher verfügbar */ }
   })();
 
   Object.assign(window, { t, tmap });
-  window.KB_I18N = { t, tmap, setLang, languages, locale, current, applyDom, ready, onChange: (f) => listeners.push(f) };
+  window.KB_I18N = { t, tmap, setLang, browserLang, languages, locale, current, applyDom, ready, onChange: (f) => listeners.push(f) };
 })();

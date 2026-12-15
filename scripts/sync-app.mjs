@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const files = [
-  "core.js", "pool.js", "board.js", "puzzles.js", "lessons.js", "training.js", "training.css", "i18n.js", "locales/de.js", "dashboard.js", "engines.js", "maia.js", "lib/maia-worker.js", "lib/ort/ort.wasm.min.js", "lib/ort/ort-wasm-simd-threaded.mjs",
+  "core.js", "openings.js", "pool.js", "board.js", "puzzles.js", "lessons.js", "training.js", "training.css", "i18n.js", "locales/de.js", "dashboard.js", "engines.js", "maia.js", "lib/maia-worker.js", "lib/ort/ort.wasm.min.js", "lib/ort/ort-wasm-simd-threaded.mjs",
   "lib/chess.global.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm", "lib/stockfish-19-single.js", "lib/STOCKFISH-LICENSE-GPLv3.txt",
 ];
 for (const f of files) {

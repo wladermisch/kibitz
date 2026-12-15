@@ -28,7 +28,7 @@
     if (all || list.includes("settings")) {
       const s = { ...(out.settings || {}) };
       if (!s.username && lsUser()) s.username = lsUser();
-      if (!s.lang) s.lang = localStorage.getItem("kb-lang") || "en";
+      if (!s.lang && localStorage.getItem("kb-lang")) s.lang = localStorage.getItem("kb-lang"); // else the browser language (i18n.js)
       out.settings = s;
     }
     return out;
