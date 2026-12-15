@@ -37,10 +37,19 @@
   const BUF = {};
   function audio() {
     if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = AC.createGain(); OUT.connect(AC.destination); } catch { return null; } }
-    if (AC.state === "suspended") AC.resume();
+    if (AC.state !== "running") AC.resume().catch(() => {}); // "interrupted" on iOS after a call or the lock screen
     OUT.gain.value = Math.pow(PREF.volume / 100, 1.5) * 1.6;
     return AC;
   }
+  // iOS only lets a page start its audio inside a tap. The first sound often comes from the opponent's move (a timer),
+  // so the audio is unlocked by the user's first tap or key, with a silent sound, and again after the page was in the background.
+  function unlock() {
+    const a = audio(); if (!a) return;
+    try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); } catch {}
+    if (a.state === "running") ["touchend", "click", "keydown"].forEach((ev) => document.removeEventListener(ev, unlock, true));
+  }
+  ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, unlock, true));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && AC && AC.state !== "running") ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, unlock, true)); });
   const sample = (pack, name) => (BUF[pack + name] = BUF[pack + name] || fetch(`sounds/${pack}/${name}.wav`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).catch(() => { delete BUF[pack + name]; return null; }));
   async function hit(name, delay = 0) {

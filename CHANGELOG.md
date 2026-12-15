@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: in Training on phones the page behind could be scrolled and the panel ran off the bottom edge.
+- Fix: sounds could stay silent on iPhones: the audio is now unlocked with the first tap, also after the app was in the background.
 - New: yellow "idea" arrows in the web app review, like on chess.com: the check a move blocks, the piece it defends (and who attacks it), the piece it attacks (and who defends it). A short line in the coach bubble says the same in words. Can be switched off with "↗ Ideas".
 - New: arrows for knight moves are drawn as an "L", on every board.
 - Fix: on phones the review did not fit on the screen. The empty line under the title and the gaps are gone, so board, rating and buttons fit without scrolling (checked for the size of an iPhone 15 Pro).

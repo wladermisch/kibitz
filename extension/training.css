@@ -32,7 +32,10 @@
 .trn-empty { text-align: center; padding: 30px 0; } .trn-empty p { margin-inline: auto; }
 .trn-tile { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
 
-body.trn-open { overflow: hidden; }
+/* while training, the page behind must not move: iOS scrolls the body even with overflow hidden, so touch gestures are switched off on the layer */
+html:has(body.trn-open), body.trn-open { overflow: hidden; overscroll-behavior: none; }
+.trn-full { touch-action: none; overscroll-behavior: none; }
+.trn-full .trn-res, .trn-full .trn-task { touch-action: pan-y; overscroll-behavior: contain; }
 .trn-full { --bs: min(calc(100dvh - 160px), calc(100vw - 440px)); position: fixed; inset: 0; z-index: 80; background: var(--t-bg); display: flex; flex-direction: column; font-size: 15px; }
 .trn-full[hidden] { display: none; }
 .trn-bar { display: flex; align-items: center; gap: 14px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; border-bottom: 1px solid var(--t-line); background: #0d1020; } .trn-barend { margin-left: auto; display: flex; align-items: center; gap: 12px; font-weight: 700; white-space: nowrap; }
@@ -53,9 +56,9 @@ body.trn-open { overflow: hidden; }
   /* the panel always keeps about 220px, on short screens the board gets smaller instead */
   .trn-full { --bs: min(calc(100vw - 16px), calc(100dvh - 285px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
   .trn-bar { padding: calc(6px + env(safe-area-inset-top)) 8px 6px; gap: 10px; } .trn-bar .trn-btn { min-height: 40px; padding: 4px 12px; } #trHead { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .trn-stage { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 6px 8px 0; }
+  .trn-stage { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); }
   .trn-player, .trn-help, .trn-extra { display: none; }
-  .trn-side { width: 100%; max-width: 620px; height: auto; flex: 1; min-height: 0; border-radius: 12px 12px 0 0; border-bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+  .trn-side { width: 100%; max-width: 620px; height: auto; flex: 1; min-height: 0; border-radius: 12px; padding: 10px 12px; gap: 8px; } /* a closed card above the home indicator */
   .trn-task h2 { font-size: 17px; margin: 0; } .trn-task p { margin-top: 2px; font-size: 14px; } .trn-task .trn-played { font-size: 16px; }
   /* only what matters now: after a mistake or at the end the card replaces the task, tips go once you have moved */
   .trn-full:is([data-state="fail"], [data-state="better"], [data-state="shown"], [data-state="solved"], [data-state="learned"]) .trn-task, .trn-full[data-moves="some"] .trn-tip { display: none; }

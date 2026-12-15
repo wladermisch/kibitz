@@ -416,7 +416,7 @@
   function applyBest() {
     ["#cBest", "#sBest"].forEach((s) => { $(s).classList.toggle("on", V.best); $(s).setAttribute("aria-pressed", String(V.best)); });
     const ideas = SET.ideas !== false;
-    ["#cIdeas", "#sIdeas"].forEach((s) => { $(s).classList.toggle("on", ideas); $(s).setAttribute("aria-pressed", String(ideas)); });
+    ["#cIdeas", "#sIdeas"].map((s) => $(s)).filter(Boolean).forEach((b) => { b.classList.toggle("on", ideas); b.setAttribute("aria-pressed", String(ideas)); });
   }
   const FIG = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘" };
   const fig = (san) => san.replace(/^[KQRBN]/, (m) => FIG[m] + "\uFE0E");
@@ -769,7 +769,7 @@
     $("#sClose").onclick = () => document.body.classList.remove("sheet-open");
     const best = () => { V.best = !V.best; applyBest(); renderBoard(); };
     const ideas = () => { SET.ideas = SET.ideas === false; saveSet(); applyBest(); renderBoard(); renderInfo(); };
-    $("#cIdeas").onclick = ideas; $("#sIdeas").onclick = ideas;
+    ["#cIdeas", "#sIdeas"].forEach((id) => { const b = $(id); if (b) b.onclick = ideas; }); // an older cached page may not have them yet
     $("#cBest").onclick = best; $("#sBest").onclick = best;
     $("#graph").addEventListener("click", (e) => {
       const r = e.currentTarget.getBoundingClientRect();
