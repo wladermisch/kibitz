@@ -46,10 +46,11 @@ window.KBTraining = (() => {
     if (!line || !line.uci) return "";
     const r = tryMove(fen, line.uci); if (!r || !r.mv) return "";
     const { mv, g } = r, m = sayFull(mv);
-    if (g.isCheckmate()) return t("The answer is {m}: checkmate.", { m });
-    if (line.mate !== undefined && line.mate > 0) return t("After {m} you are checkmated in {n} moves.", { m, n: line.mate });
-    if (mv.captured && !g.attackers(mv.to, mv.color === "w" ? "b" : "w").length) return t("The best answer is {m}. You lose {piece}.", { m, piece: t(A[mv.captured]) });
-    return t("The best answer is {m}.", { m });
+    // this is the opponent's answer to your move, not a hint for you: say so plainly
+    if (g.isCheckmate()) return t("Your opponent answers {m}: checkmate.", { m });
+    if (line.mate !== undefined && line.mate > 0) return t("Your opponent answers {m} and mates you in {n} moves.", { m, n: line.mate });
+    if (mv.captured && !g.attackers(mv.to, mv.color === "w" ? "b" : "w").length) return t("Your opponent answers {m} and wins {piece}.", { m, piece: t(A[mv.captured]) });
+    return t("Your opponent answers {m}.", { m });
   }
 
   function create(env) {
@@ -278,7 +279,7 @@ window.KBTraining = (() => {
 
     async function loadJob() {
       const job = T.jobs[T.i], id = ++run;
-      Object.assign(T, { job, ch: new Chess(job.fen), state: "intro", fails: 0, hints: 0, log: [], fail: null, offer: null, asked: new Set(), note: "", ply: 0, showSol: false, own: 0 });
+      Object.assign(T, { job, ch: new Chess(job.fen), lastReply: "", state: "intro", fails: 0, hints: 0, log: [], fail: null, offer: null, asked: new Set(), note: "", ply: 0, showSol: false, own: 0 });
       T.max = job.type === "puzzle" ? job.moves.length >> 1 : job.type === "opening" ? job.o.moves.filter(Array.isArray).length : job.type === "mistake" ? 3 : 0;
       board.setFlipped(job.side === "b"); board.setPosition(job.fen); board.clearMarks();
       const who = (el, name, side) => { $(el).innerHTML = `<span class="trn-pc ${side}"></span><b>${esc(name)}</b>`; };
@@ -335,6 +336,8 @@ window.KBTraining = (() => {
         e.before = before; e.after = after;
         e.win = ch.isCheckmate() ? 1 : over ? 0.5 : 1 - winOf(after[0]); e.over = over;
         e.loss = Math.max(0, winOf(before[0]) - e.win);
+        // the engine's own second choice: compare both lines of the same search, two separate searches differ by a few % of noise
+        if (before[1] && before[1].uci === uci) e.loss = Math.max(0, winOf(before[0]) - winOf(before[1]));
       } catch {
         if (!alive(id)) return;
         env.toast(t("The engine could not check this move."));
@@ -346,7 +349,7 @@ window.KBTraining = (() => {
     function wrong(e, text) { T.fails++; T.state = "fail"; T.fail = { ...e, text }; T.showSol = false; board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); KBBoard.sound("wrong"); panel(); }
     async function opponent(id, uci, wait = 600) {
       T.state = "wait"; panel(); await sleep(wait); if (!alive(id)) return false;
-      play(T.ch.move(asMove(uci))); return true;
+      const mv = T.ch.move(asMove(uci)); T.lastReply = sayFull(mv); play(mv); return true;
     }
     function finish() {
       T.state = "solved"; KBBoard.sound("done");
@@ -354,7 +357,7 @@ window.KBTraining = (() => {
       const s = streak(); $("#trStreak").innerHTML = `${flame(s)} ${nDays(s.cur)}`;
       panel();
     }
-    const evalText = (e) => t("Evaluation for you: {a} instead of {b}.", { a: evS(e.after && e.after[0], -1), b: evS(e.before[0], 1) });
+    const evalText = (e) => t("Evaluation for you: {b} before, {a} now.", { a: evS(e.after && e.after[0], -1), b: evS(e.before[0], 1) });
 
     async function mistakeMove(id, e) {
       const { m } = T.job, first = !T.log.length, same = first && e.uci === m.uci, isBest = !same && (e.uci === e.before[0].uci || (first && e.uci === m.best));
@@ -498,6 +501,8 @@ window.KBTraining = (() => {
       if (job.type === "mistake") {
         const r = tryMove(job.fen, job.m.uci), mv = r && r.mv;
         const when = `${t("vs {opp}", { opp: job.m.opp || "?" })} · ${new Date(job.m.ts * 1000).toLocaleDateString(KB_I18N.locale())} · ${t("Move {n}", { n: Math.ceil(job.m.p / 2) })}`;
+        // after the first good move the game's mistake is history: the task is now the next move
+        if (T.log.length && T.lastReply) return `<h2>${t("Find the next move")}</h2><p class="trn-played">${t("Your opponent played {m}.", { m: esc(T.lastReply) })}</p><p class="trn-extra">${esc(when)}</p>`;
         return `<h2>${state === "intro" ? t("This is what you played") : t("Find a better move")}</h2><p class="trn-played">${badge(job.m.cls)} ${mv ? esc(sayFull(mv)) : esc(job.m.san)}</p><p class="trn-extra">${esc(when)}</p>`;
       }
       if (job.type === "puzzle") return `<h2>${sideText(job.side)}</h2><p>${job.day ? new Date(job.day + "T12:00:00").toLocaleDateString(KB_I18N.locale(), { day: "numeric", month: "long" }) + " · " : ""}${level(job.rating)} (${job.rating})</p>`;

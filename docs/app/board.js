@@ -160,7 +160,8 @@
     function place(el, sq, anim) {
       const [x, y] = pos(sq);
       el.classList.toggle("anim", !!anim);
-      el.style.left = x + "%"; el.style.top = y + "%";
+      // moved with transform, not left/top: iOS Safari left streaks of the piece behind when left/top were animated
+      el.style.transform = `translate(${x * 8}%, ${y * 8}%)`;
       el.dataset.sq = sq;
     }
     const face = (el, p) => { el.dataset.p = p; el.style.backgroundImage = `url(${PIECE(p[0], p[1])})`; };
@@ -271,7 +272,7 @@
     const mine = (e) => e.pointerId === B.pid;
     function flash(q) { // short red blink on a piece that cannot move
       const el = B.pieces.get(q); if (!el || !el.animate) return;
-      el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6%)" }, { transform: "translateX(6%)" }, { transform: "translateX(0)" }], { duration: 260 });
+      el.animate([{ translate: "0 0" }, { translate: "-6% 0" }, { translate: "6% 0" }, { translate: "0 0" }], { duration: 260 }); // "translate" adds to the position held in "transform"
       const [x, y] = pos(q), m = document.createElement("div"); m.className = "nomove"; m.style.cssText = `left:${x}%;top:${y}%`; L.hl.appendChild(m); setTimeout(() => m.remove(), 450);
     }
     function onMove(e) {

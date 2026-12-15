@@ -1,6 +1,10 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: in Training on iPhones, moving pieces left thin streaks on the board.
+- Fix: after the first good move in a weakness puzzle, the task still showed the move from your game. It now says "Find the next move" and which move your opponent played.
+- Fix: the text after a wrong move sounded like the solution ("The best answer is …"). It now clearly says what your opponent answers, and the evaluation reads "before … now …".
+- Fix: the engine's second-best move was sometimes called "good, but there is a better one" because of small differences between two searches.
 
 ## 0.7.4
 - New: Training analyses more of your games in the background while you train. It keeps a small stock of open mistakes (on phones with one engine, to save battery), new ones appear in the list, and "Analyse 3 more games" asks for more. It pauses in a background tab and stops when you leave Training.
