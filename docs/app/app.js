@@ -561,9 +561,9 @@
     const mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
     BOARD.setLast(mv && mv.from, mv && mv.to);
     if (mv && c && CLS[c]) BOARD.setBadge(mv.to, CLS[c].sym, CLS[c].col); else BOARD.setBadge(null);
-    // best-move arrow for the move that was just played
-    const best = V.best && mv && rec.pos[ply - 1].lines[0];
-    BOARD.setHint(best && best.uci !== mv.from + mv.to + (mv.promotion || "") ? best.uci : null);
+    // like on chess.com: the arrow shows the better move *before* it is your turn, "next" then plays what happened in the game
+    const nx = rec.moves[ply], best = V.best && nx && rec.pos[ply] && rec.pos[ply].lines[0];
+    BOARD.setHint(best && best.uci !== nx.from + nx.to + (nx.promotion || "") ? best.uci : null);
   }
   function renderInfo() {
     const { rec, ply } = V, mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;

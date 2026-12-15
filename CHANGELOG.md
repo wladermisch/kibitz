@@ -1,6 +1,7 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: in the web app the best-move arrow came one move too late. It now shows the better move before the move is played, like on chess.com.
 
 ## 0.7.3
 - New: in Training a decent move is no longer simply accepted when a clearly better one exists (at least 3% win chance, or a forced mate). Kibitz says the move is good and asks whether you want to look for the better one. In puzzles a good alternative no longer counts as a mistake.
