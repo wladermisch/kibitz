@@ -1,6 +1,7 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: Training analyses more of your games in the background while you train. It keeps a small stock of open mistakes (on phones with one engine, to save battery), new ones appear in the list, and "Analyse 3 more games" asks for more. It pauses in a background tab and stops when you leave Training.
 - New: in Training, touching an own piece that has no legal move makes it shake and says why (check, blocked or pinned) instead of doing nothing.
 - Fix: in Training on phones the page behind could be scrolled and the panel ran off the bottom edge.
 - Fix: sounds could stay silent on iPhones: the audio is now unlocked with the first tap, also after the app was in the background.

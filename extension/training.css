@@ -114,3 +114,8 @@ html:has(body.trn-open), body.trn-open { overflow: hidden; overscroll-behavior: 
 .kbs-vol { display: flex; align-items: center; gap: 12px; margin-top: 16px; max-width: 420px; } .kbs-vol input { flex: 1; min-width: 0; } .kbs-vol b { min-width: 48px; text-align: right; }
 @media (max-width: 700px) { .kbs { grid-template-columns: 1fr; gap: 16px; } .kbs-prev { position: static; max-width: 220px; } .kbs-pieces { display: grid; grid-template-columns: repeat(3, 1fr); } .kbs-pieces button { padding: 8px 4px; } .kbs-pieces img { width: 28px; height: 28px; } }
 .kbb-hl .nomove { position: absolute; width: 12.5%; height: 12.5%; background: rgba(250, 65, 45, .45); }
+/* background analysis in Training */
+.trn-bg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 16px; border-radius: 10px; background: rgba(122,136,255,.1); border: 1px solid rgba(122,136,255,.3); }
+.trn-bgtxt { flex: 1 1 200px; color: var(--t-text); font-size: 14px; }
+.trn-bgbar { flex: 1 1 100%; order: 3; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; } .trn-bgbar i { display: block; height: 100%; background: var(--t-accent); transition: width .3s; }
+.trn-bg .trn-btn { min-height: 38px; padding: 6px 12px; font-size: 14px; }

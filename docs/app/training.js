@@ -6,6 +6,8 @@
 //   storage   { get(), set(value) }     go(sub)    shows a part of the training page
 //   noMistakes() HTML shown when nothing is analysed yet, bindNoMistakes(root) optional
 //   toast(text)
+//   background  optional, analyses more of the user's games while they train:
+//               { pending() -> number, start() -> Promise, next(onProgress(p, label), isCancelled) -> Promise<{ label } | null>, stop() }
 window.KBTraining = (() => {
   const Chess = window.__Chess, BAD = ["blunder", "mistake", "miss"], SUBS = ["daily", "weaknesses", "openings", "endgames"];
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -131,9 +133,9 @@ window.KBTraining = (() => {
     const card = (c) => `<button class="trn-card" ${c.attr}>${boardSvg(c.fen, c.flip)}<span class="trn-cap"><b>${c.lead || ""}${esc(c.title)}</b>${c.done ? `<i class="trn-ok" title="${t("Solved")}">✓</i>` : ""}</span><span class="trn-sub">${esc(c.sub)}</span></button>`;
     function pageWeak() {
       const L = mistakes();
-      if (!L.length) return `<div class="trn-empty"><h2>${t("No puzzles yet")}</h2><p>${t("Your blunders, mistakes and misses become puzzles once games are analysed.")}</p>${env.noMistakes ? env.noMistakes() : ""}</div>`;
+      if (!L.length) return `${bgBox()}<div class="trn-empty"><h2>${t("No puzzles yet")}</h2><p>${t("Your blunders, mistakes and misses become puzzles once games are analysed.")}</p>${env.background ? "" : env.noMistakes ? env.noMistakes() : ""}</div>`;
       const open = L.filter((m) => !P.solved[keyOf(m)]).length;
-      return `<p class="trn-lead">${t("Positions from your own games where a better move was possible.")}</p>
+      return `${bgBox()}<p class="trn-lead">${t("Positions from your own games where a better move was possible.")}</p>
         <div class="trn-row"><button class="trn-btn primary" data-weak="next">${open ? t(open === 1 ? "Train {n} open mistake" : "Train {n} open mistakes", { n: open }) : t("Train again")}</button>
           <label class="trn-sort">${t("Sort")} <select data-sort><option value="loss" ${sort === "loss" ? "selected" : ""}>${t("Biggest loss")}</option><option value="recent" ${sort === "recent" ? "selected" : ""}>${t("Newest")}</option></select></label></div>
         <div class="trn-grid">${sorted(L).slice(0, shown).map((m) => card({ attr: `data-weak="${esc(keyOf(m))}"`, fen: m.fen, flip: m.color === "b", lead: badge(m.cls), title: CLS[m.cls].name, sub: `${t("vs {opp}", { opp: m.opp || "?" })} · ${t("Move {n}", { n: Math.ceil(m.p / 2) })} · −${m.loss} %`, done: P.solved[keyOf(m)] })).join("")}</div>
@@ -167,8 +169,51 @@ window.KBTraining = (() => {
         start(open.length ? open : L, 0, t("Endgame puzzles"));
       });
       const s = root.querySelector("[data-sort]"); if (s) s.onchange = () => { sort = s.value; env.go(sub); };
+      bgBind(root);
+      bgRun(); // whoever is in Training gets more puzzles in the background
       if (env.bindNoMistakes) env.bindNoMistakes(root);
     }
+    // ----- more puzzles in the background: while Training is open, the next unanalysed game is analysed -----
+    const BG = { on: false, label: "", p: 0, extra: 0, found: 0, err: "" };
+    const openCount = () => mistakes().filter((m) => !P.solved[keyOf(m)]).length;
+    const wanted = () => BG.extra > 0 || openCount() < 5; // keeps a small stock of open mistakes, the button asks for more
+    function bgBox() {
+      if (!env.background) return "";
+      const left = env.background.pending();
+      const txt = BG.on && BG.label ? t("Analysing your game vs {opp} … {n}%", { opp: BG.label, n: Math.round(BG.p * 100) })
+        : BG.err ? BG.err : left ? (BG.found ? t("{n} new mistakes found. {m} games are not analysed yet.", { n: BG.found, m: left }) : t("{m} of your games are not analysed yet.", { m: left }))
+        : t("All your loaded games are analysed.");
+      return `<div class="trn-bg" id="trnBg"><span class="trn-bgtxt">${esc(txt)}</span>${BG.on ? `<i class="trn-bgbar"><i style="width:${(BG.p * 100).toFixed(0)}%"></i></i>` : ""}
+        ${left ? `<button class="trn-btn" data-bgmore>${t("Analyse 3 more games")}</button>` : ""}</div>`;
+    }
+    function bgPaint() {
+      const el = document.getElementById("trnBg"); if (!el) return;
+      const tmp = document.createElement("div"); tmp.innerHTML = bgBox(); el.replaceWith(tmp.firstElementChild || ""); bgBind(document);
+      if (T) $("#trStreak").title = BG.on && BG.label ? t("Analysing your game vs {opp} … {n}%", { opp: BG.label, n: Math.round(BG.p * 100) }) : "";
+    }
+    function bgBind(root) { const b = root.querySelector("[data-bgmore]"); if (b) b.onclick = () => { BG.extra += 3; BG.err = ""; bgRun(); bgPaint(); }; }
+    async function bgRun() {
+      const B = env.background;
+      if (!B || BG.on || !B.pending() || !wanted()) return;
+      BG.on = true; BG.err = ""; bgPaint();
+      try {
+        await B.start();
+        while (BG.on && B.pending() && wanted()) {
+          if (document.hidden) { await sleep(1500); continue; } // nothing happens in a background tab
+          const before = mistakes().length;
+          const r = await B.next((p, label) => { BG.p = p; BG.label = label; bgPaint(); }, () => !BG.on);
+          if (!r) break;
+          BG.p = 0; BG.label = ""; if (BG.extra > 0) BG.extra--;
+          const fresh = Math.max(0, mistakes().length - before);
+          BG.found += fresh;
+          if (fresh && !T && sub === "weaknesses" && document.getElementById("trnBg")) env.go(sub); // the new puzzles show up in the list
+        }
+      } catch (e) { if (BG.on) BG.err = t("The background analysis stopped: {msg}", { msg: (e && e.message) || e }); }
+      BG.on = false; BG.label = ""; B.stop(); bgPaint();
+    }
+    // the page calls this when the user leaves Training
+    const stopBackground = () => { if (!BG.on) return; BG.on = false; BG.extra = 0; env.background.stop(); }; // closing the engine ends the running game at once
+
     const openDaily = (n = 0) => { sub = "daily"; start([dailyJob(ago(n))], 0, t("Daily puzzle")); };
     function openMistakes() { sub = "weaknesses"; const L = mistakes(), open = L.filter((m) => !P.solved[keyOf(m)]); start((open.length ? open : L).map(mistakeJob), 0, t("Weaknesses")); }
     function openMistake(key) { sub = "weaknesses"; const L = sorted(mistakes()), i = L.findIndex((m) => keyOf(m) === key); if (i >= 0) start(L.map(mistakeJob), i, t("Weaknesses")); }
@@ -497,7 +542,7 @@ window.KBTraining = (() => {
       $("#trRes").scrollTop = last ? last.offsetTop - $("#trRes").offsetTop : 0;
     }
 
-    return { load, view, bind, dailyTile, dailyDone, openDaily, openMistake, close, isOpen: () => !!T, mistakes, keyOf };
+    return { load, view, bind, dailyTile, dailyDone, openDaily, openMistake, close, isOpen: () => !!T, mistakes, keyOf, stopBackground };
   }
   return { create, SUBS };
 })();

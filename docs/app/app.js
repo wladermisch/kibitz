@@ -104,6 +104,7 @@
     const h = location.hash;
     syncDeskClass();
     if (TRAINING.isOpen()) TRAINING.close(true); // back button while a puzzle is open
+    if (!h.startsWith("#/training")) TRAINING.stopBackground();
     if (!USER) { stopRun(); show("onboard"); return; }
     const m = /^#\/game\/(.+)$/.exec(h);
     if (m) {
@@ -271,6 +272,26 @@
 
   // ---------- Training (training.js, shared with the dashboard) ----------
   let MINE = []; // key moments of the saved analyses, own moves only
+  const SAVED = new Set(), FAILED = new Set(); // ids analysed on this device / games that could not be analysed in the background
+  let bgEngine = null;
+  const bgTodo = () => LIST.filter((g) => g.pgn && !SAVED.has(g.id) && !FAILED.has(g.id) && !gone().has(String(g.id)));
+  // Training analyses more of your games while you train (one engine, kind to the battery)
+  const background = {
+    pending: () => bgTodo().length,
+    start: async () => {},
+    async next(onProgress, isCancelled) {
+      const g = bgTodo()[0];
+      if (!g) return null;
+      onProgress(0, g.opp);
+      try {
+        if (!bgEngine) bgEngine = await openWebEngine({ ...engineCfg(), workers: 1 });
+        await analyseAndSave(g, bgEngine, engineCfg().model, (p) => onProgress(p, g.opp), isCancelled);
+      } catch (e) { if (isCancelled()) throw e; FAILED.add(g.id); if (/^engine:/.test(e.message)) throw e; } // an unreadable game is skipped
+      await loadMine();
+      return { label: g.opp };
+    },
+    stop: () => { if (bgEngine) bgEngine.close(); bgEngine = null; },
+  };
   const TRAINING = KBTraining.create({
     cls: CLS, user: () => USER, toast, moments: () => MINE,
     engine: () => ({ model: "lite", depth: 12 }), open: (cfg) => openWebEngine(cfg),
@@ -280,16 +301,21 @@
     },
     go: (sub) => goTraining(sub),
     noMistakes: () => `<a class="btn primary" href="#/games">${t("Go to your games")}</a>`,
+    background,
   });
   function goTraining(sub) { const h = "#/training/" + sub; if (location.hash === h) renderTraining(sub); else location.hash = h; }
-  async function renderTraining(sub) {
-    const me = USER.toLowerCase();
-    MINE = (await dbAll()).flatMap((r) => {
+  async function loadMine() {
+    const me = USER.toLowerCase(), all = await dbAll();
+    all.forEach((r) => SAVED.add(r.id));
+    MINE = all.flatMap((r) => {
       const H = r.headers || {}, c = (H.White || "").toLowerCase() === me ? "w" : (H.Black || "").toLowerCase() === me ? "b" : null;
       if (!c) return [];
       const d = H.Date ? Date.parse(H.Date.replace(/\./g, "-")) : NaN;
       return (r.moments || []).filter((m) => m.c === c).map((m) => ({ ...m, id: r.id, color: c, opp: c === "w" ? H.Black : H.White, ts: (d || r.ts) / 1000 }));
     });
+  }
+  async function renderTraining(sub) {
+    await loadMine();
     await TRAINING.load();
     const y = window.scrollY;
     $("#training").innerHTML = TRAINING.view(sub); TRAINING.bind($("#training"));
@@ -363,6 +389,16 @@
     return { workers, model: isDesktop() ? localStorage.getItem("kb-model") || "lite" : "lite", quick: true, quickDepth: 8, decisive: 1500 };
   }
   function stopRun() { if (run) { run.cancel = true; run.abort && run.abort(); run = null; } }
+  // Analyses one game and saves it everywhere (this device, the desktop layout, the extension)
+  async function analyseAndSave(g, engine, model, onProgress, isCancelled) {
+    const r = await FGRCore.analyseGame({ pgn: g.pgn, engine, depth: SET.depth, model, cache: CACHE, isCancelled, onProgress });
+    const rec = { id: g.id, kind: g.kind || "live", ts: Date.now(), depth: SET.depth, ...r };
+    const s = gone(); if (s.delete(String(g.id))) setGone(s); // analysed again after it was deleted
+    await dbPut(rec); SAVED.add(rec.id);
+    deskPush([rec]).catch(() => {});
+    if (EXT && numericId(rec.id)) ask("push", { games: { [rec.id]: toExt(rec) }, reviews: { [rec.id]: packRec(rec) } });
+    return rec;
+  }
   async function startGame(g) {
     const have = await dbGet(g.id);
     if (have) { history.pushState(null, "", "#/game/" + encodeURIComponent(g.id)); route(); return; }
@@ -380,15 +416,7 @@
       engine = await openWebEngine(cfg);
       if (my.cancel) return; // left while the engine was starting
       const cancelled = new Promise((_, rej) => (my.abort = () => rej(new Error("cancel"))));
-      const r = await Promise.race([
-        FGRCore.analyseGame({ pgn: g.pgn, engine, depth: SET.depth, model: cfg.model, cache: CACHE, isCancelled: () => my.cancel, onProgress: (p) => !my.cancel && setProgress(p) }),
-        cancelled,
-      ]);
-      const rec = { id: g.id, kind: g.kind || "live", ts: Date.now(), depth: SET.depth, ...r };
-      const s = gone(); if (s.delete(String(g.id))) setGone(s); // analysed again after it was deleted
-      await dbPut(rec);
-      deskPush([rec]).catch(() => {});
-      if (EXT && numericId(rec.id)) ask("push", { games: { [rec.id]: toExt(rec) }, reviews: { [rec.id]: packRec(rec) } });
+      const rec = await Promise.race([analyseAndSave(g, engine, cfg.model, (p) => !my.cancel && setProgress(p), () => my.cancel), cancelled]);
       if (run === my) { run = null; $("#progress").hidden = true; openRecord(rec); }
     } catch (e) {
       if (my.cancel) return;

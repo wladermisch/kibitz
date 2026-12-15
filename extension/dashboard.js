@@ -460,6 +460,18 @@
       const x = el.querySelector(".batch-text"); if (x) x.textContent = batch.text;
     });
   }
+  const MONTHS = {}; // monthly archives already loaded in this session
+  // Analyses one game of the history and saves it (pgn: when already loaded)
+  async function analyseOne(h, engine, cache, onProgress, isCancelled, pgn) {
+    if (!pgn) { const g = (await monthArchive(user(), h.t, MONTHS)).find((x) => String(x.url).endsWith("/" + h.id)); pgn = g && g.pgn; }
+    if (!pgn) throw new Error("no pgn");
+    const r = await FGRCore.analyseGame({ pgn, engine, depth: SET.depth, model: SET.model, cache, isCancelled, onProgress });
+    const H = r.headers;
+    GAMES = (await chrome.storage.local.get("games")).games || {}; // another tab may have saved a game in the meantime
+    GAMES[h.id] = { id: h.id, kind: h.k, white: H.White, black: H.Black, result: H.Result, date: H.Date, tc: H.TimeControl, eco: H.ECO,
+      plies: r.plies, acc: r.acc, cnt: r.cnt, depth: SET.depth, preset: SET.preset, model: SET.model, ts: Date.now(), graph: r.graph, moments: r.moments, phase: r.phase };
+    await chrome.storage.local.set({ games: GAMES, ["rv:" + h.id]: FGRCore.packReview(r) });
+  }
   async function runBatch(ids) {
     const u = user();
     batch = { running: true, progress: 0, text: t("Starting engine …"), cancel: false };
@@ -483,15 +495,7 @@
         const g = games.find((x) => String(x.url).endsWith("/" + h.id));
         if (!g || !g.pgn) continue;
         try {
-          const r = await FGRCore.analyseGame({
-            pgn: g.pgn, engine, depth: SET.depth, model: SET.model, cache, isCancelled: () => batch.cancel,
-            onProgress: (p) => { batch.progress = (i + p) / ids.length; updateBatchBar(); },
-          });
-          const H = r.headers;
-          GAMES = (await chrome.storage.local.get("games")).games || {}; // another tab may have saved a game in the meantime
-          GAMES[h.id] = { id: h.id, kind: h.k, white: H.White, black: H.Black, result: H.Result, date: H.Date, tc: H.TimeControl, eco: H.ECO,
-            plies: r.plies, acc: r.acc, cnt: r.cnt, depth: SET.depth, preset: SET.preset, model: SET.model, ts: Date.now(), graph: r.graph, moments: r.moments, phase: r.phase };
-          await chrome.storage.local.set({ games: GAMES, ["rv:" + h.id]: FGRCore.packReview(r) });
+          await analyseOne(h, engine, cache, (p) => { batch.progress = (i + p) / ids.length; updateBatchBar(); }, () => batch.cancel, g.pgn);
           ok++;
         } catch (e) { if (batch.cancel) break; if (/^engine:/.test(e.message)) throw e; } // a game that cannot be read is skipped, a broken engine ends the run
       }
@@ -591,7 +595,24 @@
     storage: { get: async () => (await chrome.storage.local.get("train")).train, set: (v) => chrome.storage.local.set({ train: v }) },
     go: (sub) => goTraining(sub),
     noMistakes: () => `<div style="max-width:360px;margin:12px auto 0">${batchPanel()}</div>`,
+    background: {
+      pending: () => (batch && batch.running ? 0 : todoIds().filter((id) => !BG_FAILED.has(id)).length),
+      start: async () => {},
+      async next(onProgress, isCancelled) {
+        const id = todoIds().find((x) => !BG_FAILED.has(x)), h = id && HIST[id];
+        if (!h) return null;
+        onProgress(0, h.opp);
+        if (!bgEngine) bgEngine = await FGRCore.openEngine({ workers: PRESETS.eco.workers, model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive });
+        const cache = (await chrome.storage.local.get("fgr-poscache"))["fgr-poscache"] || {};
+        try { await analyseOne(h, bgEngine, cache, (p) => onProgress(p, h.opp), isCancelled); }
+        catch (e) { if (isCancelled()) throw e; BG_FAILED.add(id); if (/^engine:/.test(e.message)) throw e; } // an unreadable game is skipped
+        await chrome.storage.local.set({ "fgr-poscache": FGRCore.cacheTrim(cache) });
+        return { label: h.opp };
+      },
+      stop: () => { if (bgEngine) bgEngine.close(); bgEngine = null; },
+    },
   });
+  const BG_FAILED = new Set(); let bgEngine = null;
   function goTraining(sub) { const h = "#training/" + sub; if (location.hash === h) route(); else location.hash = h; }
 
   // ---------- Partien ----------
@@ -810,6 +831,7 @@
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
     const [ttl, desc] = titleOf(v); $("#pageTitle").textContent = ttl; $("#pageSub").textContent = desc;
     if (v !== "training" && TRAINING.isOpen() && hash !== lastHash) TRAINING.close(true); // browser back while a puzzle is open
+    if (v !== "training") TRAINING.stopBackground();
     lastHash = hash;
     $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, training: () => TRAINING.view(sub), games: viewGames, settings: () => viewSettings(sub) }[v]();
     updateChip();
@@ -852,6 +874,6 @@
   chrome.storage.onChanged.addListener(async (ch) => {
     if (ch.settings && ch.settings.newValue) SET = { ...DEFAULTS, ...ch.settings.newValue }; // changed in the panel on chess.com
     if (batch && batch.running) return;
-    if (ch.account || ch.games) { await load(); if (!location.hash.startsWith("#settings")) route(); }
+    if (ch.account || ch.games) { await load(); if (!location.hash.startsWith("#settings") && !location.hash.startsWith("#training")) route(); } // Training redraws itself
   });
 })();
