@@ -87,7 +87,7 @@
     ["onboard", "home", "training", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
     document.body.classList.toggle("reviewing", name === "view");
-    if (name !== "view") stopPlay();
+    if (name !== "view") { stopPlay(); closeVarEngine(); }
     document.body.classList.remove("sheet-open");
     document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === name));
     window.scrollTo(0, 0);
@@ -100,6 +100,7 @@
   const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   const wantDash = () => isDesktop() && sessionStorage.getItem("kb-view") !== "mobile";
   const syncDeskClass = () => document.body.classList.toggle("deskmode", wantDash());
+  syncDeskClass(); // right away: early.js keeps the page hidden until the layout is known
   function route() {
     const h = location.hash;
     syncDeskClass();
@@ -114,7 +115,8 @@
       return;
     }
     stopRun();
-    if (wantDash() && !/[?&](url|text|title)=/.test(location.search)) { location.replace("dash.html"); return; }
+    // back to the dashboard page the review was opened from (desk-boot.js remembers it)
+    if (wantDash() && !/[?&](url|text|title)=/.test(location.search)) { location.replace(/^dash\.html(#[\w/-]*)?$/.test(sessionStorage.getItem("kb-ret") || "") ? sessionStorage.getItem("kb-ret") : "dash.html"); return; }
     if (h.startsWith("#/settings")) { show("settings"); renderSettings(); }
     else if (h.startsWith("#/training")) { show("training"); renderTraining(h.split("/")[2]); }
     else if (h === "#/games") { show("games"); renderGamesView(); }
@@ -447,10 +449,10 @@
     $("#progress").hidden = true; $("#viewErr").textContent = "";
     const H = rec.headers || {};
     const u = USER.toLowerCase();
-    V = { rec, ply: 0, flipped: !!u && (H.Black || "").toLowerCase() === u, best: V ? V.best : true };
+    V = { rec, ply: 0, vr: null, flipped: !!u && (H.Black || "").toLowerCase() === u, best: V ? V.best : true };
     applyBest();
     renderReview();
-    go(0);
+    go(startPly); startPly = 0;
     requestAnimationFrame(fitDesk);
   }
   function applyBest() {
@@ -474,10 +476,10 @@
     if (!ps.length) return;
     go(ps.find((p) => p > V.ply) || ps[0]);
   }
-  function evalText(i) {
-    const p = V.rec.pos[i];
+  const evalText = (i) => evalOf(V.rec.fens[i], V.rec.pos[i]);
+  function evalOf(fen, p) {
     if (!p) return "";
-    const stm = V.rec.fens[i].split(" ")[1];
+    const stm = fen.split(" ")[1];
     if (p.terminal) return p.mate ? (stm === "w" ? "0-1" : "1-0") : "½";
     const l = p.lines[0]; if (!l) return "";
     const s = stm === "w" ? 1 : -1;
@@ -579,12 +581,13 @@
     } catch { if (mySeq === maiaSeq) box.hidden = true; }
     if (mySeq === maiaSeq) box.classList.remove("busy");
   }
-  function go(p) {
+  function go(p, anim = true) {
     if (!V) return;
+    if (V.vr) { V.vr = null; V.ply = Math.max(0, Math.min(V.rec.moves.length, p)); renderBoard(0); renderInfo(); return; } // jumping leaves your own line
     const from = V.ply;
     V.ply = Math.max(0, Math.min(V.rec.moves.length, p));
     const step = V.ply - from;
-    renderBoard(Math.abs(step) === 1 ? step : 0); renderInfo();
+    renderBoard(Math.abs(step) === 1 ? step : 0, anim); renderInfo();
     if (Math.abs(step) === 1) { const m = V.rec.moves[step > 0 ? V.ply - 1 : from - 1]; KBBoard.sound(KBBoard.sndFor(m, /[+#]/.test(m.san))); }
   }
   // ---------- Board (board.js, shared with Training) ----------
@@ -595,28 +598,132 @@
     try { return new Chess(rec.fens[i]).move({ from: m.from, to: m.to, promotion: m.promotion || undefined }); } catch { return null; }
   }
   // step: 1 / -1 = one move forward / back (animated), 0 = jump
-  function renderBoard(step) {
+  const uciOf = (m) => m.from + m.to + (m.promotion || "");
+  // What is on the board right now: a position of the game or of your own side line
+  function view() {
+    const { rec, ply, vr } = V;
+    if (vr) {
+      const i = vr.i;
+      return { fen: vr.fens[i], before: vr.fens[i - 1], mv: vr.moves[i - 1], cls: vr.cls[i - 1], pos: vr.pos[i], posBefore: vr.pos[i - 1], next: null, ply: vr.base + i, fens: rec.fens.slice(0, vr.base + 1).concat(vr.fens.slice(1, i + 1)) };
+    }
+    return { fen: rec.fens[ply], before: ply ? rec.fens[ply - 1] : null, mv: ply ? rec.moves[ply - 1] : null, cls: ply ? rec.cls[ply - 1] : null, pos: rec.pos[ply], posBefore: ply ? rec.pos[ply - 1] : null, next: rec.moves[ply], ply, fens: rec.fens };
+  }
+  function makeBoard() {
+    BOARD = KBBoard.create($("#board"), {
+      enabled: () => !!V && current === "view" && !run,
+      canSelect: (q) => { const g = new Chess(view().fen), p = g.get(q); return !!p && p.color === g.turn(); },
+      legal: (q) => new Chess(view().fen).moves({ square: q, verbose: true }).map((x) => x.to),
+      onMove: userMove,
+    });
+  }
+  // step: 1 / -1 = one move forward / back (animated), 0 = jump
+  function renderBoard(step, anim = true, flipAnim = false) {
     const { rec, ply, flipped } = V;
-    if (!BOARD) BOARD = KBBoard.create($("#board"), {});
-    if (BOARD.flipped !== flipped) BOARD.setFlipped(flipped);
-    const full = step && boardOf === rec ? fullMove(rec, step > 0 ? ply - 1 : ply) : null;
-    if (full && step > 0) BOARD.applyMove(full, true); else if (full) BOARD.undoMove(full); else BOARD.setPosition(rec.fens[ply]);
+    if (!BOARD) makeBoard();
+    if (BOARD.flipped !== flipped) BOARD.setFlipped(flipped, flipAnim);
+    if (!flipAnim) {
+      const full = step && boardOf === rec ? fullMove(rec, step > 0 ? ply - 1 : ply) : null;
+      if (full && step > 0) BOARD.applyMove(full, anim); else if (full) BOARD.undoMove(full); else BOARD.setPosition(view().fen);
+    }
     boardOf = rec;
-    const mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
-    BOARD.setLast(mv && mv.from, mv && mv.to);
-    if (mv && c && CLS[c]) BOARD.setBadge(mv.to, CLS[c].sym, CLS[c].col); else BOARD.setBadge(null);
-    // like on chess.com: the arrow shows the better move *before* it is your turn, "next" then plays what happened in the game
-    const nx = rec.moves[ply], best = V.best && nx && rec.pos[ply] && rec.pos[ply].lines[0];
-    BOARD.setHint(best && best.uci !== nx.from + nx.to + (nx.promotion || "") ? best.uci : null);
-    // yellow arrows: what the move that was just played does (check it blocks, piece it defends or attacks)
-    V.idea = mv && SET.ideas !== false ? FGRCore.ideas(rec.fens[ply - 1], mv.from + mv.to + (mv.promotion || "")) : null;
-    BOARD.setIdeas(V.idea ? V.idea.arrows : []);
+    renderDecor();
     fitDesk(); // cheap, and right after the review appears the first measurement can come too early
   }
+  // last move, symbol, green arrow and yellow idea arrows of the position on the board
+  function renderDecor() {
+    const s = view(), mv = s.mv;
+    BOARD.setLast(mv && mv.from, mv && mv.to);
+    if (mv && s.cls && CLS[s.cls]) BOARD.setBadge(mv.to, CLS[s.cls].sym, CLS[s.cls].col); else BOARD.setBadge(null);
+    // like on chess.com: the arrow shows the better move *before* it is your turn, "next" then plays what happened in the game.
+    // In your own line it simply shows the best move.
+    const best = V.best && s.pos && s.pos.lines && s.pos.lines[0];
+    BOARD.setHint(best && (V.vr ? true : s.next && best.uci !== uciOf(s.next)) ? best.uci : null);
+    // yellow arrows: what the move that was just played does (check it blocks, piece it defends or attacks)
+    V.idea = mv && SET.ideas !== false ? FGRCore.ideas(s.before, uciOf(mv)) : null;
+    BOARD.setIdeas(V.idea ? V.idea.arrows : []);
+  }
+
+  // ---------- Your own moves on the review board: a side line, checked by the engine (like on chess.com) ----------
+  // V.vr = { base: game ply it starts from, moves: chess.js moves, fens / pos: position i (0 = base), cls: per move, i: shown position }
+  let varEng = null, startPly = 0;
+  const varEngine = () => (varEng = varEng || openWebEngine({ ...engineCfg(), workers: 1 }).catch((e) => { varEng = null; throw e; }));
+  function closeVarEngine() { if (varEng) { varEng.then((e) => e.close()).catch(() => {}); varEng = null; } }
+  function userMove(from, to, dropped) {
+    if (!V) return;
+    const fen = view().fen;
+    let mv; try { mv = new Chess(fen).move({ from, to, promotion: "q" }); } catch { return; }
+    if (!mv) return;
+    stopPlay();
+    if (!V.vr) {
+      const nx = V.rec.moves[V.ply];
+      if (nx && uciOf(nx) === uciOf(mv)) { go(V.ply + 1, !dropped); return; } // the move of the game: just go on
+      V.vr = { base: V.ply, moves: [], fens: [fen], pos: [V.rec.pos[V.ply]], cls: [], i: 0 };
+    }
+    const vr = V.vr;
+    if (vr.moves[vr.i] && uciOf(vr.moves[vr.i]) === uciOf(mv)) { goVar(vr.i + 1, !dropped); return; }
+    vr.moves.length = vr.i; vr.fens.length = vr.i + 1; vr.pos.length = vr.i + 1; vr.cls.length = vr.i;
+    vr.moves.push(mv); vr.fens.push(mv.after); vr.pos.push(null);
+    goVar(vr.i + 1, !dropped);
+    evalVar(vr);
+  }
+  function goVar(i, anim = true) {
+    const vr = V && V.vr; if (!vr) return;
+    i = Math.max(0, Math.min(vr.moves.length, i));
+    const d = i - vr.i; vr.i = i;
+    if (d === 1) BOARD.applyMove(vr.moves[i - 1], anim);
+    else if (d === -1) BOARD.undoMove(vr.moves[i]);
+    else if (d) BOARD.setPosition(vr.fens[i]);
+    if (Math.abs(d) === 1) { const m = vr.moves[d > 0 ? i - 1 : i]; KBBoard.sound(KBBoard.sndFor(m, /[+#]/.test(m.san))); }
+    if (i === 0) V.vr = null; // back at the game position
+    renderDecor(); renderInfo();
+  }
+  const stepPrev = () => (V.vr ? goVar(V.vr.i - 1) : go(V.ply - 1));
+  const stepNext = () => (V.vr ? goVar(V.vr.i + 1) : go(V.ply + 1));
+  function leaveVar() { if (!V || !V.vr) return; V.vr = null; renderBoard(0); renderInfo(); }
+  // Engine lines for every position of the line that has none yet, one after the other
+  async function evalVar(vr) {
+    if (vr.busy) return;
+    vr.busy = true;
+    try {
+      for (let k = 0; k < vr.fens.length; k++) {
+        if (vr.pos[k]) continue;
+        const fen = vr.fens[k], g = new Chess(fen);
+        let p;
+        if (g.isGameOver()) p = { terminal: true, mate: g.isCheckmate(), lines: [] };
+        else {
+          const cfg = engineCfg(), d = FGRCore.needDepth(fen, SET.depth);
+          let lines = FGRCore.cacheGet(CACHE, fen, d, cfg.model);
+          if (!lines) { lines = await (await varEngine()).analyse(fen, d); FGRCore.cachePut(CACHE, fen, d, cfg.model, lines); }
+          p = { terminal: false, mate: false, lines };
+        }
+        if (vr.fens[k] !== fen) { k--; continue; } // the line was changed meanwhile: look at this place again
+        vr.pos[k] = p;
+        classifyVar(vr);
+        if (V && V.vr === vr) { renderDecor(); renderInfo(); }
+      }
+    } catch { if (V && V.vr === vr) toast(t("The analysis failed.")); }
+    finally { vr.busy = false; }
+  }
+  // Same labels as the review; "Book" only where the position is in the opening list
+  function classifyVar(vr) {
+    vr.moves.forEach((m, j) => {
+      if (vr.cls[j] || !vr.pos[j] || !vr.pos[j + 1] || !(vr.pos[j].lines || []).length) return;
+      let c = FGRCore.classify([m], [vr.pos[j], vr.pos[j + 1]]).cls[0];
+      const known = window.KBOpenings && KBOpenings.at(vr.fens[j + 1]);
+      if (c === "book" && !known) c = uciOf(m) === vr.pos[j].lines[0].uci ? "best" : "excellent";
+      else if (known && ["best", "excellent"].includes(c)) c = "book";
+      vr.cls[j] = c;
+    });
+  }
+  function wOf(fen, p) { // white's winning chance 0..1, null while unknown
+    if (!p || (!p.terminal && !(p.lines || []).length)) return null;
+    const x = FGRCore.wpStm([p], 0);
+    return fen.split(" ")[1] === "w" ? x : 1 - x;
+  }
   function renderInfo() {
-    const { rec, ply } = V, mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
-    // eval bar
-    const w = rec.graph[ply] / 100, txt = evalText(ply);
+    const { rec, ply } = V, s = view(), mv = s.mv, c = s.cls;
+    // eval bar (in your own line it keeps its last value until the engine is done)
+    const w = V.vr ? (V.vr.w = wOf(s.fen, s.pos) ?? V.vr.w ?? rec.graph[ply] / 100) : rec.graph[ply] / 100, txt = evalOf(s.fen, s.pos);
     const bar = $(".evalbar");
     bar.classList.toggle("flipped", V.flipped);
     $("#evalFill").style.height = (w * 100).toFixed(1) + "%";
@@ -627,21 +734,34 @@
     // coach
     let html;
     if (!mv) html = `<span class="muted">${t("Starting position. Use the arrows or tap a move.")}</span>`;
-    else {
+    else if (V.vr) {
+      const vr = V.vr, info = c ? CLS[c] : null, pb = s.posBefore, best = pb && pb.lines && pb.lines[0];
+      const n = V.idea && V.idea.note, idea = n ? t(n.key, n.vars ? { piece: t("the " + n.vars.piece), sq: n.vars.sq } : undefined) : "";
+      const better = c && best && best.uci !== uciOf(mv) && !["book", "best", "brilliant", "great"].includes(c) ? t("Better was {move}", { move: `<b>${esc(sanOf(s.before, best.uci))}</b>`}) : "";
+      const sub = idea || better ? `<div class="sub">${[idea && `<span class="idea">${esc(idea)}</span>`, better].filter(Boolean).join(" · ")}</div>` : "";
+      const line = vr.moves.map((m, k) => { const p = vr.base + k, num = m.color === "w" ? `${Math.floor(p / 2) + 1}. ` : k === 0 ? `${Math.floor(p / 2) + 1}… ` : ""; return `<button type="button" data-vi="${k + 1}"${k + 1 === vr.i ? ' class="on"' : ""}>${num}${esc(m.san)}</button>`; }).join("");
+      html = `<div><b>${esc(mv.san)}</b>${info ? ` <span class="tag" style="background:${info.col}">${info.name}</span>` : s.pos ? "" : ` <span class="calc">${t("Calculating …")}</span>`}${txt ? ` <span class="pill">${esc(txt.replace("+", ""))}</span>` : ""}</div>${sub}<div class="varline"><span class="vl">${t("Your line")}:</span>${line}<button type="button" class="varback">${t("Back to game")}</button></div>`;
+    } else {
       const info = c ? CLS[c] : null;
       let sub = "";
       const best = rec.pos[ply - 1].lines[0], played = mv.from + mv.to + (mv.promotion || "");
       const n = V.idea && V.idea.note, idea = n ? t(n.key, n.vars ? { piece: t("the " + n.vars.piece), sq: n.vars.sq } : undefined) : "";
       const better = best && best.uci !== played ? t("Better was {move}", { move: `<b>${esc(sanOf(rec.fens[ply - 1], best.uci))}</b>` }) : "";
       // theory moves show the name of the opening reached so far instead
-      const op = c === "book" && window.KBOpenings ? KBOpenings.find(rec.fens, ply) : null;
+      const op = c === "book" && !document.body.classList.contains("deskmode") && window.KBOpenings ? KBOpenings.find(rec.fens, ply) : null; // computers show it above the moves
       if (op) sub = `<div class="sub op">${esc(op.name)}</div>`;
       else if (idea || better) sub = `<div class="sub">${[idea && `<span class="idea">${esc(idea)}</span>`, better].filter(Boolean).join(" · ")}</div>`;
       html = `<div><b>${esc(mv.san)}</b>${info ? ` <span class="tag" style="background:${info.col}">${info.name}</span>` : ""}${txt ? ` <span class="pill">${esc(txt.replace("+", ""))}</span>` : ""}</div>${sub}`;
       if (ply === rec.moves.length && (rec.headers || {}).Result) html += `<div class="sub muted">${esc(rec.headers.Result)}</div>`;
     }
     $("#bubble").innerHTML = html;
-    maiaUpdate();
+    $("#bubble").querySelectorAll("[data-vi]").forEach((b) => (b.onclick = () => goVar(+b.dataset.vi)));
+    const vb = $("#bubble .varback"); if (vb) vb.onclick = leaveVar;
+    // like chess.com: the opening reached so far stands above the moves and follows every move
+    const op = s.ply && window.KBOpenings ? KBOpenings.find(s.fens, s.ply) : null;
+    $("#opLine").textContent = op ? op.name : s.ply ? t("Moves") : t("Starting position");
+    $("#opLine").title = op ? `${op.eco} · ${op.name}` : "";
+    if (!V.vr) maiaUpdate();
     // graph cursor, active move
     const n = rec.graph.length, x = n > 1 ? (ply / (n - 1)) * 400 : 0;
     $("#gCur").setAttribute("x1", x); $("#gCur").setAttribute("x2", x);
@@ -656,11 +776,12 @@
     if (so) sb.scrollLeft = so.offsetLeft - sb.clientWidth / 2 + so.clientWidth / 2;
     const ra = runAcc(rec);
     document.querySelectorAll(".pacc[data-c]").forEach((e) => { const v = ra ? ra[ply][e.dataset.c] : rec.acc[e.dataset.c]; e.querySelector("b").textContent = v == null ? "–" : f1(v); });
-    $("#aPrev").disabled = ply === 0; $("#aNext").disabled = ply === rec.moves.length;
+    const atStart = !V.vr && ply === 0, atEnd = V.vr ? V.vr.i === V.vr.moves.length : ply === rec.moves.length;
+    $("#aPrev").disabled = atStart; $("#aNext").disabled = atEnd;
     const on = $("#moves .mv.on"), box = $("#moves");
     if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2 + on.clientHeight / 2;
-    $("#cFirst").disabled = $("#cPrev").disabled = ply === 0;
-    $("#cNext").disabled = $("#cLast").disabled = ply === rec.moves.length;
+    $("#cFirst").disabled = $("#cPrev").disabled = atStart;
+    $("#cNext").disabled = atEnd; $("#cLast").disabled = !V.vr && ply === rec.moves.length;
   }
 
   // ---------- Settings ----------
@@ -805,12 +926,12 @@
     $("#importFile").onchange = async (e) => { const f = e.target.files[0]; if (f) { $("#importText").value = await f.text(); runImport(); } e.target.value = ""; };
     $("#cancelBtn").onclick = () => { stopRun(); history.pushState(null, "", "#/"); route(); };
     $("#cFirst").onclick = () => go(0);
-    $("#cPrev").onclick = () => go(V.ply - 1);
-    $("#cNext").onclick = () => go(V.ply + 1);
+    $("#cPrev").onclick = stepPrev;
+    $("#cNext").onclick = stepNext;
     $("#cLast").onclick = () => go(V.rec.moves.length);
-    const flip = () => { V.flipped = !V.flipped; renderBars(); renderBoard(); renderInfo(); };
+    const flip = () => { V.flipped = !V.flipped; renderBars(); renderBoard(0, true, true); renderInfo(); };
     $("#cFlip").onclick = flip; $("#sFlip").onclick = flip;
-    $("#aPrev").onclick = () => go(V.ply - 1); $("#aNext").onclick = () => go(V.ply + 1); $("#aKey").onclick = nextKey;
+    $("#aPrev").onclick = stepPrev; $("#aNext").onclick = stepNext; $("#aKey").onclick = nextKey;
     $("#aOpt").onclick = () => document.body.classList.toggle("sheet-open");
     $("#sClose").onclick = () => document.body.classList.remove("sheet-open");
     const best = () => { V.best = !V.best; applyBest(); renderBoard(); };
@@ -827,16 +948,19 @@
       if (e.key === " " && !/BUTTON|A/.test(e.target.tagName)) { e.preventDefault(); togglePlay(); return; }
       if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey) { flip(); return; }
       if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") stopPlay();
-      const k = { ArrowLeft: V.ply - 1, ArrowRight: V.ply + 1, Home: 0, End: V.rec.moves.length }[e.key];
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); (e.key === "ArrowLeft" ? stepPrev : stepNext)(); return; }
+      if (e.key === "Escape" && V.vr) { leaveVar(); return; }
+      const k = { Home: 0, End: V.rec.moves.length }[e.key];
       if (k !== undefined) { e.preventDefault(); go(k); }
     });
     let sx = null;
     const board = $("#board");
-    board.addEventListener("touchstart", (e) => (sx = e.touches[0].clientX), { passive: true });
+    // swiping changes the move, but not while a piece is being dragged or was just picked up
+    board.addEventListener("touchstart", (e) => (sx = BOARD && (BOARD.drag || BOARD.sel) ? null : e.touches[0].clientX), { passive: true });
     board.addEventListener("touchend", (e) => {
       if (sx == null || !V) return;
       const dx = e.changedTouches[0].clientX - sx; sx = null;
-      if (Math.abs(dx) > 40) go(V.ply + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 40) (dx < 0 ? stepNext : stepPrev)();
     });
     document.querySelectorAll("#setTabs button").forEach((b) => (b.onclick = () => setTab(b.dataset.settab)));
     setTab("general");
@@ -875,6 +999,7 @@
     const q = new URLSearchParams(location.search);
     const text = ["text", "url", "title"].map((k) => q.get(k)).filter(Boolean).join("\n").trim();
     if (!text) return;
+    startPly = Math.max(0, parseInt(q.get("ply"), 10) || 0); // opened at a move (key moments in the dashboard)
     history.replaceState(null, "", location.pathname + location.hash);
     if (USER && !wantDash()) { history.replaceState(null, "", "#/games"); route(); }
     $("#importText").value = text; $("#importer").open = true;

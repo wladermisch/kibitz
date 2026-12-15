@@ -183,9 +183,10 @@
       B.sel = null; B.targets = []; B.last = []; B.badge = null; B.hint = null; B.hintSq = null;
       drawHl(); drawOv();
     };
-    B.setFlipped = (f) => {
+    B.setFlipped = (f, anim) => { // anim: the pieces glide to their new squares
       B.flipped = !!f; drawSquares();
-      B.pieces.forEach((el, sq) => place(el, sq, false));
+      B.pieces.forEach((el, sq) => { place(el, sq, !!anim); if (anim) el.classList.add("flip"); });
+      if (anim) setTimeout(() => B.pieces.forEach((el) => el.classList.remove("flip")), 420);
       drawHl(); drawOv();
     };
     B.flip = () => B.setFlipped(!B.flipped);

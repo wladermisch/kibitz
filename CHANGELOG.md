@@ -1,6 +1,12 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: in the web app review you can play your own moves on the board (drag or tap). Kibitz checks them with the engine and labels them like the game moves; "Back to game" or the arrows return to the game. Right-click arrows work there too.
+- New: on computers the opening reached so far stands above the moves and changes with every move, like on chess.com.
+- New: flipping the board in the review is animated.
+- Fix: opening a key moment from "Performance" in the web app jumps to that move, and "Back" returns to "Performance" instead of the overview.
+- Fix: the phone layout no longer flashes up for a moment when a review opens on a computer.
+- Fix: the review controls showed up below the board on phones.
 - New: the web app review shows the name of the opening (from the Lichess opening list), under the title for the whole game and in the coach bubble for theory moves. Transpositions are recognised.
 - Changed: the browser language is used until you pick a language yourself (web app and extension).
 - Fix: in the web app on computers the review did not fit in the window (your own name and the last line were cut off). Board and side panel now fit the window height exactly.

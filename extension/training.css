@@ -94,6 +94,7 @@ html:has(body.trn-open), body.trn-open { overflow: hidden; overscroll-behavior: 
 .kbb-pc { pointer-events: none; }
 .kbb-p { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; background-size: 100% 100%; will-change: transform; backface-visibility: hidden; }
 .kbb-p.anim { transition: transform .17s ease-out; z-index: 2; }
+.kbb-p.anim.flip { transition-duration: .38s; transition-timing-function: cubic-bezier(.4, 0, .2, 1); z-index: 1; }
 .kbb-p.lifted { opacity: .3; }
 .kbb-p.gone { opacity: 0; transition: opacity .2s; }
 .kbb-ov { pointer-events: none; z-index: 4; width: 100%; height: 100%; }

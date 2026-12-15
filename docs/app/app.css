@@ -361,6 +361,7 @@ body.reviewing .info-col { background: var(--grad); }
 @media (max-width: 760px) { #board.kbb { border-radius: 0; } }
 .bubble .idea { color: #f6c043; }
 /* Review controls on computers, like chess.com: big arrows in one row, small labelled switches below */
+@media (min-width: 760px) {
 .ctrls { display: grid; gap: 8px; }
 .ctrls .navrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .ctrls .navrow button { min-height: 48px; display: grid; place-items: center; border-radius: 10px; border: 0; background: #262c50; color: var(--ivory); cursor: pointer; }
@@ -372,6 +373,23 @@ body.reviewing .info-col { background: var(--grad); }
 .ctrls .toolrow .tog.on { color: var(--good); } .ctrls .toolrow #cIdeas.on { color: #f6c043; }
 .ctrls .kbhint { display: none; margin-left: auto; font-size: 12px; color: var(--mute); }
 @media (min-width: 1100px) { body.deskmode.reviewing .ctrls .kbhint { display: inline; } }
+}
 body.deskmode.reviewing .info-col .ctrls { order: 2; margin: 0; width: 100%; }
 .view-head small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bubble .sub.op { color: #c9a77c; }
+html.kb-pre body:not(.deskmode) { visibility: hidden; }
+.opline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.deskmode.reviewing .detail > h3.opline { flex: none; color: var(--ivory); font-weight: 600; font-size: 14px; }
+.bubble .varline { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13px; }
+.bubble .varline .vl { color: var(--mute); margin-right: 2px; }
+.bubble .varline button { border: 0; background: none; font: inherit; color: inherit; padding: 2px 5px; border-radius: 5px; cursor: pointer; }
+.bubble .varline button.on { background: rgba(122,136,255,.22); font-weight: 650; }
+.bubble .varline button:hover { background: rgba(122,136,255,.14); }
+.bubble .varline .varback { margin-left: auto; color: var(--indigo); font-weight: 600; }
+.bubble .calc { color: var(--mute); font-size: 13px; }
+@media (max-width: 759px) { /* phones: only the way back, the moves of the line are on the board */
+  .bubble { position: relative; }
+  .bubble .varline { position: absolute; top: 7px; right: 8px; margin: 0; padding: 0; border: 0; }
+  .bubble .varline .varback { font-size: 12px; background: rgba(122,136,255,.14); }
+  .bubble .varline .vl, .bubble .varline [data-vi] { display: none; }
+}

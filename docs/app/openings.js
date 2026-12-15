@@ -3881,5 +3881,6 @@ zd5ejg|E98|King's Indian Defense: Orthodox Variation, Classical System, Neo-Clas
     for (let i = 1; i <= Math.min(upto, fens.length - 1, 40); i++) { const o = index.get(hash(key(fens[i]))); if (o) best = { ...o, ply: i }; }
     return best;
   }
-  return { find };
+  const at = (fen) => { if (!index) build(); return index.get(hash(key(fen))) || null; };
+  return { find, at };
 })();

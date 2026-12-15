@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kibitz app – free local game review for chess.com</title>
 <meta name="description" content="Kibitz as a web app: review your finished chess.com games with Stockfish running on your own device. Works on phones, installable, no upload.">
+<script src="early.js"></script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self'; connect-src 'self' blob: data: https://api.chess.com https://kibitz-users.ermisch-wlad.workers.dev https://unpkg.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://*.huggingface.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#0d1020">
 <link rel="manifest" href="manifest.webmanifest">
@@ -172,7 +173,7 @@
             <div class="chips" id="chips"></div>
             <h3 data-i18n="Key moments">Key moments</h3>
             <ul class="moments" id="moments"></ul>
-            <h3 class="desk" data-i18n="Moves">Moves</h3>
+            <h3 class="desk opline" id="opLine" data-i18n="Starting position">Starting position</h3>
             <ol class="moves desk" id="moves"></ol>
           </div>
         </aside>
