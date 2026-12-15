@@ -87,6 +87,7 @@
     ["onboard", "home", "training", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
     document.body.classList.toggle("reviewing", name === "view");
+    document.documentElement.classList.toggle("kb-lock", name === "view" && !document.body.classList.contains("deskmode"));
     if (name !== "view") { stopPlay(); closeVarEngine(); }
     document.body.classList.remove("sheet-open");
     document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === name));
@@ -545,15 +546,16 @@
     return (rec._run = out);
   }
   let playTimer = null;
+  const playIcons = (on) => ["#cPlay", "#sPlay"].map((s) => $(s)).filter(Boolean).forEach((b) => { b.querySelector(".i-play").hidden = on; b.querySelector(".i-pause").hidden = !on; const l = b.querySelector("span"); if (l) l.textContent = t(on ? "Pause" : "Play"); });
   function stopPlay() {
     clearInterval(playTimer); playTimer = null;
-    const b = $("#cPlay"); if (b) { b.querySelector(".i-play").hidden = false; b.querySelector(".i-pause").hidden = true; }
+    playIcons(false);
   }
   function togglePlay() {
     if (playTimer) { stopPlay(); return; }
     if (!V) return;
     if (V.ply >= V.rec.moves.length) go(0);
-    const b = $("#cPlay"); b.querySelector(".i-play").hidden = true; b.querySelector(".i-pause").hidden = false;
+    playIcons(true);
     playTimer = setInterval(() => { if (!V || V.ply >= V.rec.moves.length) { stopPlay(); return; } go(V.ply + 1); }, 1000);
   }
   // Maia 3: how likely would a human of this rating have played each move (only if downloaded)
@@ -943,6 +945,20 @@
       go(Math.round(((e.clientX - r.left) / r.width) * V.rec.moves.length));
     });
     $("#cPlay").onclick = () => togglePlay();
+    // options sheet on phones: play, start, end (the sheet closes so the board can be seen)
+    const sheetDo = (f) => () => { document.body.classList.remove("sheet-open"); f(); };
+    const sb = (id, f) => { const b = $(id); if (b) b.onclick = sheetDo(f); };
+    sb("#sFirst", () => { stopPlay(); go(0); }); sb("#sLast", () => { stopPlay(); go(V.rec.moves.length); }); sb("#sPlay", togglePlay);
+    // iOS: no scrolling of the page during the review (the strip of moves and the sheet still scroll), no zoom on a double tap
+    document.addEventListener("touchmove", (e) => {
+      if (!document.documentElement.classList.contains("kb-lock") || e.touches.length > 1) return;
+      if (!e.target.closest(".strip, .detail")) e.preventDefault();
+    }, { passive: false });
+    let lastTap = 0;
+    document.addEventListener("touchend", (e) => {
+      if (!document.documentElement.classList.contains("kb-lock") || e.target.closest("button, a, input, select")) return;
+      const now = Date.now(); if (now - lastTap < 320) e.preventDefault(); lastTap = now;
+    }, { passive: false });
     document.addEventListener("keydown", (e) => {
       if (current !== "view" || !V || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (e.key === " " && !/BUTTON|A/.test(e.target.tagName)) { e.preventDefault(); togglePlay(); return; }

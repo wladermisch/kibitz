@@ -1,6 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
+- Changed: on phones the review no longer scrolls and a double tap on the board no longer zooms in.
+- New: the options sheet of the phone review can play the game and jump to the start or the end.
+- Fix: about 20 German texts of the web app (for example "Abspielen") were never used.
 - Fix: after an update the web app could keep showing the old version for up to 10 minutes; it now asks the server for changed files every time it opens.
 - New: in the web app review you can play your own moves on the board (drag or tap). Kibitz checks them with the engine and labels them like the game moves; "Back to game" or the arrows return to the game. Right-click arrows work there too.
 - New: on computers the opening reached so far stands above the moves and changes with every move, like on chess.com.

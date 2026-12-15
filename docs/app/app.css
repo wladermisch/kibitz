@@ -200,7 +200,7 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
 .pbar .pacc { margin-left: auto; font-family: var(--display); font-weight: 700; font-size: 17px; white-space: nowrap; }
 .pbar .pacc small { font-family: var(--body); font-weight: 400; font-size: 12px; margin-right: 4px; }
 .board-col { max-width: 720px; width: 100%; margin: 0 auto; }
-.strip, .hbar, .actbar, .sheet-head, .sheet-tools { display: none; }
+.strip, .hbar, .actbar, .sheet-head, .sheet-tools, .sheet-nav { display: none; }
 .detail .graph { margin-bottom: 4px; }
 
 @media (max-width: 759px) {
@@ -238,6 +238,11 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
   body.sheet-open .detail { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 78dvh; overflow: auto; background: var(--ink2); border-radius: 20px 20px 0 0; border-top: 1px solid var(--line); padding: 0 16px calc(24px + env(safe-area-inset-bottom)); }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--ink2); padding: 14px 0 10px; font-family: var(--display); font-size: 18px; }
   .sheet-head button { width: 40px; height: 40px; border: 0; background: var(--surface); border-radius: 50%; font-size: 22px; color: var(--ivory); }
+  .sheet-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .sheet-nav .btn { gap: 6px; justify-content: center; padding-left: 6px; padding-right: 6px; }
+  .sheet-nav .i-pause[hidden], .sheet-nav .i-play[hidden] { display: none; }
+  /* the review is one fixed screen: no page scrolling (only the move strip and the options sheet scroll) */
+  html.kb-lock, html.kb-lock body { overflow: hidden; overscroll-behavior: none; }
   .sheet-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .sheet-tools .btn { gap: 8px; }
   .sheet-tools .tog.on { color: var(--good); border-color: var(--good); }
@@ -393,3 +398,5 @@ body.deskmode.reviewing .detail > h3.opline { flex: none; color: var(--ivory); f
   .bubble .varline .varback { font-size: 12px; background: rgba(122,136,255,.14); }
   .bubble .varline .vl, .bubble .varline [data-vi] { display: none; }
 }
+/* no double-tap zoom and no page panning on the board: pieces are dragged there */
+.kbb, .kbb * { touch-action: none; -webkit-user-select: none; user-select: none; }

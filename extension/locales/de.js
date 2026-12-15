@@ -372,6 +372,8 @@
   "Find the next move": "Finde den nächsten Zug",
   "Your opponent played {m}.": "Dein Gegner hat {m} gespielt.",
   "Starting position": "Anfangsstellung",
+  "To the start": "Zum Anfang",
+  "To the end": "Zum Ende",
   "Calculating …": "Berechne …",
   "Your line": "Deine Variante",
   "Back to game": "Zurück zur Partie",
