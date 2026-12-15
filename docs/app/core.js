@@ -187,5 +187,43 @@
     };
   }
 
-  window.FGRCore = { classify, packReview, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
+  // "Ideas" of a move, drawn as yellow arrows like chess.com does: the check it blocks, the piece it saves,
+  // the piece it attacks (with its defenders). Plain board geometry, no engine. -> { arrows: [{ from, to }], note: { key, vars } | null }
+  // vars.piece is "pawn", "knight" …; the page turns it into words with t("the " + piece).
+  const PIECE_NAME = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+  function ideas(fenBefore, uci) {
+    let g0, g, mv;
+    try { g0 = new Chess(fenBefore); g = new Chess(fenBefore); mv = g.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return { arrows: [], note: null }; }
+    if (!mv) return { arrows: [], note: null };
+    const me = mv.color, foe = me === "w" ? "b" : "w", T = mv.to, arrows = [], notes = [];
+    const all = (game, color) => game.board().flat().filter((p) => p && p.color === color);
+    const add = (from, to) => { if (from && to && from !== to && !arrows.some((a) => a.from === from && a.to === to)) arrows.push({ from, to }); };
+    // 1. it answers a check: show the checking line (unless the checker was taken or the king walked away)
+    if (g0.inCheck() && mv.piece !== "k" && !mv.captured) {
+      const k = all(g0, me).find((p) => p.type === "k");
+      g0.attackers(k.square, foe).forEach((s) => add(s, k.square));
+      notes.push({ key: "Blocks the check." });
+    }
+    // 2. it defends an own piece that was attacked and not protected enough
+    if (!g.isCheckmate()) {
+      const saved = all(g, me).filter((p) => p.square !== T && p.type !== "k" && g.attackers(p.square, me).includes(T))
+        .map((p) => ({ p, att: g.attackers(p.square, foe), had: g0.attackers(p.square, me).length }))
+        .filter((x) => x.att.length && x.had < x.att.length)
+        .sort((a, b) => VAL[b.p.type] - VAL[a.p.type])[0];
+      if (saved) { add(T, saved.p.square); add(saved.att[0], saved.p.square); notes.push({ key: "Defends {piece} on {sq}.", vars: { piece: PIECE_NAME[saved.p.type], sq: saved.p.square } }); }
+    }
+    // 3. what it attacks now: the king (check), else the most valuable piece worth mentioning, with one defender
+    const hit = all(g, foe).filter((p) => g.attackers(p.square, me).includes(T))
+      .map((p) => ({ p, def: g.attackers(p.square, foe) }))
+      .filter((x) => x.p.type === "k" || x.p.type !== "p" || !x.def.length)
+      .sort((a, b) => (b.p.type === "k") - (a.p.type === "k") || VAL[b.p.type] - VAL[a.p.type])[0];
+    if (hit && !g.isCheckmate()) {
+      add(T, hit.p.square);
+      if (hit.p.type === "k") notes.push({ key: "Gives check." });
+      else { if (hit.def[0]) add(hit.def[0], hit.p.square); notes.push({ key: hit.def.length ? "Attacks {piece} on {sq}." : "Attacks {piece} on {sq}, which is unprotected.", vars: { piece: PIECE_NAME[hit.p.type], sq: hit.p.square } }); }
+    }
+    return { arrows: arrows.slice(0, 4), note: notes[0] || null };
+  }
+
+  window.FGRCore = { ideas, classify, packReview, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
 })();

@@ -415,6 +415,8 @@
   }
   function applyBest() {
     ["#cBest", "#sBest"].forEach((s) => { $(s).classList.toggle("on", V.best); $(s).setAttribute("aria-pressed", String(V.best)); });
+    const ideas = SET.ideas !== false;
+    ["#cIdeas", "#sIdeas"].forEach((s) => { $(s).classList.toggle("on", ideas); $(s).setAttribute("aria-pressed", String(ideas)); });
   }
   const FIG = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘" };
   const fig = (san) => san.replace(/^[KQRBN]/, (m) => FIG[m] + "\uFE0E");
@@ -564,6 +566,9 @@
     // like on chess.com: the arrow shows the better move *before* it is your turn, "next" then plays what happened in the game
     const nx = rec.moves[ply], best = V.best && nx && rec.pos[ply] && rec.pos[ply].lines[0];
     BOARD.setHint(best && best.uci !== nx.from + nx.to + (nx.promotion || "") ? best.uci : null);
+    // yellow arrows: what the move that was just played does (check it blocks, piece it defends or attacks)
+    V.idea = mv && SET.ideas !== false ? FGRCore.ideas(rec.fens[ply - 1], mv.from + mv.to + (mv.promotion || "")) : null;
+    BOARD.setIdeas(V.idea ? V.idea.arrows : []);
   }
   function renderInfo() {
     const { rec, ply } = V, mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
@@ -583,7 +588,9 @@
       const info = c ? CLS[c] : null;
       let sub = "";
       const best = rec.pos[ply - 1].lines[0], played = mv.from + mv.to + (mv.promotion || "");
-      if (best && best.uci !== played) sub = `<div class="sub">${t("Better was {move}", { move: `<b>${esc(sanOf(rec.fens[ply - 1], best.uci))}</b>` })}</div>`;
+      const n = V.idea && V.idea.note, idea = n ? t(n.key, n.vars ? { piece: t("the " + n.vars.piece), sq: n.vars.sq } : undefined) : "";
+      const better = best && best.uci !== played ? t("Better was {move}", { move: `<b>${esc(sanOf(rec.fens[ply - 1], best.uci))}</b>` }) : "";
+      if (idea || better) sub = `<div class="sub">${[idea && `<span class="idea">${esc(idea)}</span>`, better].filter(Boolean).join(" · ")}</div>`;
       html = `<div><b>${esc(mv.san)}</b>${info ? ` <span class="tag" style="background:${info.col}">${info.name}</span>` : ""}${txt ? ` <span class="pill">${esc(txt.replace("+", ""))}</span>` : ""}</div>${sub}`;
       if (ply === rec.moves.length && (rec.headers || {}).Result) html += `<div class="sub muted">${esc(rec.headers.Result)}</div>`;
     }
@@ -761,6 +768,8 @@
     $("#aOpt").onclick = () => document.body.classList.toggle("sheet-open");
     $("#sClose").onclick = () => document.body.classList.remove("sheet-open");
     const best = () => { V.best = !V.best; applyBest(); renderBoard(); };
+    const ideas = () => { SET.ideas = SET.ideas === false; saveSet(); applyBest(); renderBoard(); renderInfo(); };
+    $("#cIdeas").onclick = ideas; $("#sIdeas").onclick = ideas;
     $("#cBest").onclick = best; $("#sBest").onclick = best;
     $("#graph").addEventListener("click", (e) => {
       const r = e.currentTarget.getBoundingClientRect();

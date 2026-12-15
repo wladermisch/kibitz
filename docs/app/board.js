@@ -132,14 +132,18 @@
       if (B.badge) { const [x, y] = pos(B.badge.sq); h += `<div class="kbb-badge" style="left:${x + 8}%;top:${y - 2}%;background:${B.badge.col}">${B.badge.sym}</div>`; }
       L.hl.innerHTML = h;
     }
+    // Arrows like on a real board: knight jumps are drawn as an "L" (first the long leg, then the short one)
     function arrowSvg(a, preview) {
-      const c = (q) => { const [x, y] = pos(q); return [x * 0.8 + 5, y * 0.8 + 5]; }
-      const [x1, y1] = c(a.from), [x2, y2] = c(a.to), ang = Math.atan2(y2 - y1, x2 - x1), hl = 3.2, w = a.w || 1.6;
-      const ex = x2 - Math.cos(ang) * hl * 0.8, ey = y2 - Math.sin(ang) * hl * 0.8;
-      return `<g opacity="${preview ? 0.5 : 0.85}" fill="${a.color}" stroke="${a.color}"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke-width="${w}" stroke-linecap="round"/><polygon stroke="none" points="${x2},${y2} ${x2 - Math.cos(ang - 0.5) * hl},${y2 - Math.sin(ang - 0.5) * hl} ${x2 - Math.cos(ang + 0.5) * hl},${y2 - Math.sin(ang + 0.5) * hl}"/></g>`;
+      const c = (q) => { const [x, y] = pos(q); return [x * 0.8 + 5, y * 0.8 + 5]; };
+      const [x1, y1] = c(a.from), [x2, y2] = c(a.to), hl = 3.2, w = a.w || 1.6, op = a.op || (preview ? 0.5 : 0.85);
+      const dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1), knight = Math.round(Math.min(dx, dy)) === 10 && Math.round(Math.max(dx, dy)) === 20; // one square = 10 units
+      const [mx, my] = knight ? (dx > dy ? [x2, y1] : [x1, y2]) : [x1, y1]; // corner of the "L"
+      const ang = Math.atan2(y2 - my, x2 - mx), ex = x2 - Math.cos(ang) * hl * 0.8, ey = y2 - Math.sin(ang) * hl * 0.8;
+      const line = `${x1},${y1} ${knight ? `${mx},${my} ` : ""}${ex},${ey}`;
+      return `<g opacity="${op}" fill="${a.color}" stroke="${a.color}"><polyline points="${line}" fill="none" stroke-width="${w}" stroke-linecap="${knight ? "butt" : "round"}" stroke-linejoin="miter"/><polygon stroke="none" points="${x2},${y2} ${x2 - Math.cos(ang - 0.5) * hl},${y2 - Math.sin(ang - 0.5) * hl} ${x2 - Math.cos(ang + 0.5) * hl},${y2 - Math.sin(ang + 0.5) * hl}"/></g>`;
     }
     function drawOv() {
-      let h = B.arrows.map((a) => arrowSvg(a)).join("");
+      let h = (B.ideas || []).map((a) => arrowSvg({ ...a, color: "#f6c043", w: 1.8, op: 0.78 })).join("") + B.arrows.map((a) => arrowSvg(a)).join("");
       if (B.hint) h += arrowSvg({ ...B.hint, w: 2 });
       if (B.ar && B.ar.to && B.ar.to !== B.ar.from) h += arrowSvg(B.ar, true);
       L.ov.innerHTML = h;
@@ -210,6 +214,7 @@
     B.restyle = () => B.pieces.forEach((el) => face(el, el.dataset.p));
     B.setBadge = (sq, sym, col) => { B.badge = sq ? { sq, sym, col } : null; drawHl(); };
     B.setHint = (uci) => { B.hint = uci ? { from: uci.slice(0, 2), to: uci.slice(2, 4), color: "#81b64c" } : null; drawOv(); };
+    B.setIdeas = (list) => { B.ideas = list || []; drawOv(); }; // yellow arrows: what the last move does
     B.setHintSquare = (sq) => { B.hintSq = sq; drawHl(); };
     B.clearMarks = () => { B.arrows = []; B.marks = {}; drawHl(); drawOv(); };
     B.select = (sq) => { B.sel = sq; B.targets = sq && o.legal ? o.legal(sq) : []; drawHl(); };

@@ -365,3 +365,4 @@ body.reviewing .info-col { background: var(--grad); }
 #board.kbb { flex: 1; min-width: 0; width: auto; touch-action: pan-y; }
 #v-settings .kbs { padding-top: 4px; } [data-st][hidden] { display: none !important; }
 @media (max-width: 760px) { #board.kbb { border-radius: 0; } }
+.bubble .idea { color: #f6c043; }
