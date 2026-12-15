@@ -1,6 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: in the web app on computers the review did not fit in the window (your own name and the last line were cut off). Board and side panel now fit the window height exactly.
+- Changed: review controls like on chess.com: big arrow buttons in one row, below them labelled switches for flip, best move and ideas.
+- Changed: the web app starts in English; another language can be picked in the settings and is remembered.
 
 ## 0.7.5
 - Fix: in Training on iPhones, moving pieces left thin streaks on the board.

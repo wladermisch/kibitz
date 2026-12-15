@@ -431,6 +431,17 @@
 
   // ---------- Review ----------
   let V = null; // { rec, ply, flipped, best }
+  // On computers board and side panel fill the window height exactly: measured, because the header and the
+  // title above the board change their height (long names, zoom)
+  function fitDesk() {
+    if (!document.body.classList.contains("deskmode") || current !== "view") return;
+    const grid = $(".review-grid"), col = $(".board-col"), top = $("#pbTop");
+    if (!grid || !col || !top || grid.offsetParent === null) return;
+    const y = col.getBoundingClientRect().top + window.scrollY, bars = 2 * top.offsetHeight + 4;
+    const bw = Math.floor(Math.max(260, Math.min(window.innerHeight - y - bars - 14, window.innerWidth - 600, 900)));
+    grid.style.setProperty("--bw", bw + "px");
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(fitDesk));
   function openRecord(rec) {
     show("view");
     $("#progress").hidden = true; $("#viewErr").textContent = "";
@@ -440,6 +451,7 @@
     applyBest();
     renderReview();
     go(0);
+    requestAnimationFrame(fitDesk);
   }
   function applyBest() {
     ["#cBest", "#sBest"].forEach((s) => { $(s).classList.toggle("on", V.best); $(s).setAttribute("aria-pressed", String(V.best)); });
@@ -597,6 +609,7 @@
     // yellow arrows: what the move that was just played does (check it blocks, piece it defends or attacks)
     V.idea = mv && SET.ideas !== false ? FGRCore.ideas(rec.fens[ply - 1], mv.from + mv.to + (mv.promotion || "")) : null;
     BOARD.setIdeas(V.idea ? V.idea.arrows : []);
+    fitDesk(); // cheap, and right after the review appears the first measurement can come too early
   }
   function renderInfo() {
     const { rec, ply } = V, mv = ply > 0 ? rec.moves[ply - 1] : null, c = ply > 0 ? rec.cls[ply - 1] : null;
@@ -865,7 +878,7 @@
 
   KB_I18N.ready.then(() => {
     // i18n.js runs before the locale files are loaded, so the saved language has to be applied here
-    KB_I18N.setLang(localStorage.getItem("kb-lang") || (/^de/i.test(navigator.language || "") ? "de" : "en"));
+    KB_I18N.setLang(localStorage.getItem("kb-lang") || "en"); // English unless the user picked another language
     KB_I18N.applyDom();
     bind();
     renderChip();

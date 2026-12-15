@@ -272,11 +272,6 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
   body.deskmode.reviewing .board-wrap { max-width: none; }
   body.deskmode.reviewing .info-col { position: static; max-height: none; height: calc(var(--bw) + 92px); display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: hidden; background: var(--ink2); border: 1px solid var(--line); border-radius: 18px; }
   body.deskmode.reviewing .info-col .coach { margin: 0; order: 0; }
-  body.deskmode.reviewing .info-col .ctrls { order: 2; margin: 0; max-width: none; width: 100%; flex-wrap: nowrap; gap: 6px; }
-  body.deskmode.reviewing .info-col .ctrls button { flex: 1; min-width: 0; min-height: 44px; }
-  body.deskmode.reviewing .info-col .ctrls .tog { flex: 1.6; }
-  body.deskmode.reviewing .info-col .ctrls .sep { flex: 0 0 4px; width: 4px; }
-  body.deskmode.reviewing .kbhint { display: block; order: 3; margin: -2px 0 0; text-align: center; font-size: 12px; color: var(--mute); }
   body.deskmode.reviewing .detail { order: 1; display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
   body.deskmode.reviewing .detail > .graph { order: 1; flex: none; height: 54px; min-height: 54px; }
   body.deskmode.reviewing .detail > h3.desk { order: 2; margin: 4px 0 0; }
@@ -288,7 +283,6 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
   body.deskmode.reviewing .pbar { padding: 6px 2px; height: 44px; }
 }
 .ctrls .i-pause[hidden] { display: none; }
-body.deskmode.reviewing .info-col .ctrls .tog { white-space: nowrap; font-size: 13px; padding: 0 8px; }
 
 /* Drifting blue light behind everything (same as the dashboard) */
 body::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
@@ -366,3 +360,16 @@ body.reviewing .info-col { background: var(--grad); }
 #v-settings .kbs { padding-top: 4px; } [data-st][hidden] { display: none !important; }
 @media (max-width: 760px) { #board.kbb { border-radius: 0; } }
 .bubble .idea { color: #f6c043; }
+/* Review controls on computers, like chess.com: big arrows in one row, small labelled switches below */
+.ctrls { display: grid; gap: 8px; }
+.ctrls .navrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.ctrls .navrow button { min-height: 48px; display: grid; place-items: center; border-radius: 10px; border: 0; background: #262c50; color: var(--ivory); cursor: pointer; }
+.ctrls .navrow button:hover { background: #313866; } .ctrls .navrow button:disabled { opacity: .35; cursor: default; }
+.ctrls .navrow #cPlay { background: #313866; }
+.ctrls .toolrow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ctrls .toolrow button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; color: var(--mute); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.ctrls .toolrow button:hover { background: var(--surface); color: var(--ivory); }
+.ctrls .toolrow .tog.on { color: var(--good); } .ctrls .toolrow #cIdeas.on { color: #f6c043; }
+.ctrls .kbhint { display: none; margin-left: auto; font-size: 12px; color: var(--mute); }
+@media (min-width: 1100px) { body.deskmode.reviewing .ctrls .kbhint { display: inline; } }
+body.deskmode.reviewing .info-col .ctrls { order: 2; margin: 0; width: 100%; }
