@@ -180,6 +180,7 @@ nav a.active::after { animation: grow-x .25s ease-out; }
 .foot { display: flex; flex-wrap: wrap; gap: 6px 24px; justify-content: space-between; }
 .foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .foot a:hover { color: var(--text); }
+#syncStatus { white-space: nowrap; }
 @media (max-width: 1180px) { #kofiBtn span:last-child { display: none; } #syncStatus { display: none; } }
 
 /* Analyse games panel */

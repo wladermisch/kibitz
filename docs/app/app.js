@@ -211,7 +211,7 @@
   function itemHtml(g, i, saved) {
     const done = saved.has(g.id);
     return `<li><button class="item" data-i="${i}"><span class="res ${g.res}">${RES()[g.res]}</span>
-      <span class="main"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small><small class="sub">${esc(g.tc)} · ${ago(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t("chess.com accuracy {n}", { n: f1(g.acc) }) : ""}</small></span>
+      <span class="main"><span class="nm"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small></span><small class="sub">${esc(g.tc)} · ${ago(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t("chess.com accuracy {n}", { n: f1(g.acc) }) : ""}</small></span>
       <span class="go${done ? " done" : ""}">${done ? t("View") : t("Analyse")}</span></button></li>`;
   }
   const bindItems = (root) => root.querySelectorAll(".item[data-i]").forEach((b) => (b.onclick = () => startGame(LIST[+b.dataset.i])));
@@ -379,11 +379,12 @@
     renderSaved();
   }
   async function renderSaved() {
-    const rows = await dbAll();
+    const inList = new Set(LIST.map((g) => String(g.id)));
+    const rows = (await dbAll()).filter((r) => !inList.has(String(r.id)));
     $("#savedWrap").hidden = !rows.length;
     $("#saved").innerHTML = rows.map((r) => {
       const H = r.headers || {};
-      return `<li class="saved-row"><button class="item" data-id="${esc(r.id)}"><span class="main"><b>${esc(H.White || "?")} – ${esc(H.Black || "?")}</b>
+      return `<li class="saved-row"><button class="item" data-id="${esc(r.id)}"><span class="main"><span class="nm"><b>${esc(H.White || "?")} – ${esc(H.Black || "?")}</b></span>
         <small class="sub">${esc(H.Date ? H.Date.replace(/\./g, "-") : fmtDate(r.ts))} · ${t("Accuracy")} ${f1(r.acc.w)} / ${f1(r.acc.b)}</small></span><span class="go done">${t("View")}</span></button>
         <button class="x" data-del="${esc(r.id)}" aria-label="${t("Delete")}">×</button></li>`;
     }).join("");
@@ -548,7 +549,8 @@
     $("#gArea").setAttribute("points", `0,60 ${rec.graph.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")} 400,60`);
     // counts table
     const rows = ORDER.filter((k) => (rec.cnt.w[k] || 0) + (rec.cnt.b[k] || 0));
-    $("#chips").innerHTML = `<table><thead><tr><th></th><th>${esc(H.White || t("White"))}</th><th>${esc(H.Black || t("Black"))}</th></tr></thead><tbody>${rows.map((k) => `<tr><td><i style="background:${CLS[k].col}"></i>${CLS[k].name}</td><td>${rec.cnt.w[k] || 0}</td><td>${rec.cnt.b[k] || 0}</td></tr>`).join("")}</tbody></table>`;
+    // on computers folded away (the moves get the room), on phones open in the options sheet
+    $("#chips").innerHTML = `<details class="qual"${document.body.classList.contains("deskmode") ? "" : " open"}><summary>${t("Move quality")}</summary><table><thead><tr><th></th><th>${esc(H.White || t("White"))}</th><th>${esc(H.Black || t("Black"))}</th></tr></thead><tbody>${rows.map((k) => `<tr><td><i style="background:${CLS[k].col}"></i>${CLS[k].name}</td><td>${rec.cnt.w[k] || 0}</td><td>${rec.cnt.b[k] || 0}</td></tr>`).join("")}</tbody></table></details>`;
     // key moments
     const mm = rec.moments.filter((m) => BADGE.includes(m.cls));
     $("#moments").innerHTML = mm.length ? mm.map((m) => {
@@ -991,6 +993,7 @@
       go(Math.round(((e.clientX - r.left) / r.width) * V.rec.moves.length));
     });
     $("#cPlay").onclick = () => togglePlay();
+    if ($("#cKey")) $("#cKey").onclick = () => { stopPlay(); nextKey(); };
     // options sheet on phones: play, start, end (the sheet closes so the board can be seen)
     const sheetDo = (f) => () => { document.body.classList.remove("sheet-open"); f(); };
     const sb = (id, f) => { const b = $(id); if (b) b.onclick = sheetDo(f); };

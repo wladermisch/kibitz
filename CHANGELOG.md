@@ -1,6 +1,13 @@
 ﻿# Changelog
 
 ## Unreleased
+- Fix: opening names in the dashboard were cut from the chess.com link ("Petrovs Defense Three"); they now come from the moves and the Lichess opening list ("Petrov's Defense"). The history is loaded again once for this.
+- Fix: long opponent names broke mid-word and could make the phone app wider than the screen.
+- Changed: the Games tab of the phone app lists only saved analyses that are not already in "Your games" (imports, older games), so nothing appears twice.
+- Changed: the review on computers has one scrolling list (the moves); move quality folds out, "Key moment" jumps to the next one.
+- Changed: the web app's settings no longer show switches that only matter for the extension.
+- New: the web app fades between pages, the options sheet slides up, toasts appear softly and buttons react to touch.
+- Fix: the update time in the dashboard header no longer wraps onto two lines.
 - Fix: changing pieces, colours or sounds in the settings no longer makes all pictures flicker (extension and web app).
 - New: the phone web app can analyse several games at once (Games tab: latest 3 / 5 / 10 / 20 / 50 or all), one after the other; the screen stays on meanwhile.
 - Changed: on phones the review no longer scrolls and a double tap on the board no longer zooms in.

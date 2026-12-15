@@ -55,6 +55,8 @@
     GAMES = r.games || {}; HIST = r.hist || {}; PROFILE = r.profile || null; SYNC = r.sync || { months: {} }; ACCOUNT = r.account || null;
     const legacy = SYNC.user || (ACCOUNT && ACCOUNT.username) || SET.username || "";
     Object.values(HIST).forEach((h) => { if (!h.u && legacy) h.u = legacy; });
+    // history from before the opening list (ov) is loaded again once, for the right opening names
+    if (Object.values(HIST).some((h) => !h.ov)) SYNC.months = {};
     if (SYNC.months) Object.keys(SYNC.months).forEach((k) => { if (!k.includes(":") && legacy) { SYNC.months[lc(legacy) + ":" + k] = SYNC.months[k]; delete SYNC.months[k]; } });
   }
   const saveSet = () => { if (window.KB_WEB) try { localStorage.setItem("kb-model", SET.model || "lite"); localStorage.setItem("kb-maia", SET.maia === false ? "0" : "1"); } catch {} return chrome.storage.local.set({ settings: SET }); };
@@ -93,6 +95,18 @@
   // Which side did the current user play in an analysed game? null = a game of another account
   const sideOf = (g) => { const u = lc(user()); return u && lc(g.black) === u ? "b" : u && lc(g.white) === u ? "w" : null; };
   const myGames = () => Object.values(GAMES).filter((g) => g && g.cnt && sideOf(g));
+  // Opening family of a game ("Sicilian Defense") from its first moves, looked up in the Lichess opening list
+  function openingOf(pgn) {
+    if (!pgn || !window.KBOpenings) return "";
+    try {
+      const body = pgn.replace(/^\[.*\]\s*$/gm, "").replace(/\{[^}]*\}/g, " ").replace(/\([^)]*\)/g, " ");
+      const sans = body.split(/\s+/).filter((w) => w && !/^\d+\.+$/.test(w) && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(w)).slice(0, 30);
+      const c = new Chess(), fens = [c.fen()];
+      for (const s of sans) { if (!c.move(s)) break; fens.push(c.fen()); }
+      const o = KBOpenings.find(fens);
+      return o ? o.name.split(":")[0] : "";
+    } catch { return ""; }
+  }
   function compact(g, u) {
     const isW = (g.white.username || "").toLowerCase() === u.toLowerCase();
     const me = isW ? g.white : g.black, opp = isW ? g.black : g.white;
@@ -100,8 +114,8 @@
     const res = me.result === "win" ? "w" : DRAWS.includes(me.result) ? "d" : "l";
     const how = res === "w" ? opp.result : me.result;
     const slug = (/\[ECOUrl "([^"]+)"\]/.exec(g.pgn || "") || [])[1];
-    let op = "";
-    if (slug) {
+    let op = openingOf(g.pgn);
+    if (!op && slug) {
       const words = slug.split("/").pop().split("-");
       const cut = words.findIndex((w) => /\d/.test(w));
       const w = (cut >= 0 ? words.slice(0, cut) : words).slice(0, 3);
@@ -113,7 +127,7 @@
     return {
       u: u, id: url.split("/").pop(), k: url.includes("/daily/") ? "daily" : "live", t: g.end_time, tc: g.time_class, r: g.rules,
       c: isW ? "w" : "b", me: me.rating, opp: opp.username, oR: opp.rating, res, how,
-      acc: g.accuracies ? [isW ? g.accuracies.white : g.accuracies.black, isW ? g.accuracies.black : g.accuracies.white] : null, op, mv,
+      acc: g.accuracies ? [isW ? g.accuracies.white : g.accuracies.black, isW ? g.accuracies.black : g.accuracies.white] : null, op, mv, ov: 1,
     };
   }
   async function sync(force) {
@@ -680,8 +694,8 @@
       <a class="btn" href="https://wladermisch.github.io/kibitz/documentation/" target="_blank" rel="noopener">📖 ${t("Open the documentation")}</a></div>
     <div class="card" style="grid-column:1/-1"><h2>${t("Appearance")}</h2>
       <div class="field switch"><div><b>${t("Show Support button in the header")}</b><div class="hint">${t("The Ko-fi button at the top right of this dashboard.")}</div></div><input type="checkbox" id="showKofi" ${SET.showKofi !== false ? "checked" : ""}></div>
-      <div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
-      <div class="field switch"><div><b>${t("Show Kibitz in the chess.com sidebar")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div></div>
+      ${window.KB_WEB ? "" : `<div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
+      <div class="field switch"><div><b>${t("Show Kibitz in the chess.com sidebar")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div>`}</div>
     <div class="card support"><h2>${t("Support Kibitz")}</h2>
       <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
       <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>`,

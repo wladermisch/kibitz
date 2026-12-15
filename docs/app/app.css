@@ -57,7 +57,7 @@ input[type=range] { width: 100%; accent-color: var(--indigo); margin: 4px 0 12px
 .install p { margin: 2px 0 0; color: var(--mute); font-size: 14px; }
 .importer summary { cursor: pointer; font-weight: 600; min-height: 28px; }
 
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .saved-row { display: flex; gap: 6px; }
 .item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 64px; cursor: pointer; }
 .item:hover { border-color: var(--indigo); }
@@ -408,3 +408,34 @@ body.deskmode.reviewing .detail > h3.opline { flex: none; color: var(--ivory); f
 #bulkRun .prog { width: 100%; height: 8px; background: var(--ink); border-radius: 99px; overflow: hidden; }
 #bulkRun .prog > div { height: 100%; width: 0; background: var(--indigo); border-radius: 99px; transition: width .25s ease; }
 #bulkRun .hint { margin: 0; }
+
+/* ---------- Motion: views fade in, the options sheet slides up, buttons answer a touch ---------- */
+.view:not([hidden]) { animation: kbfade .2s ease-out; }
+@keyframes kbfade { from { opacity: 0; } }
+@keyframes kbsheet { from { transform: translateY(100%); } }
+@keyframes kbtoast { from { opacity: 0; transform: translate(-50%, 10px); } }
+.toast:not([hidden]) { animation: kbtoast .2s ease-out; }
+body.sheet-open::after { animation: kbfade .2s ease-out; }
+body.sheet-open .detail { animation: kbsheet .28s cubic-bezier(.2, .8, .2, 1); }
+.btn, .item, .tabs a, .ctrls button, .moves .mv, .strip .mv, .actbar button, .moments button, .kbs-row button, #setTabs button, .bubble .varline button {
+  transition: background-color .15s, border-color .15s, color .15s, transform .12s;
+}
+.btn:active, .item:active, .actbar button:active, .ctrls button:active:not(:disabled) { transform: scale(.97); }
+.item:active { transform: scale(.99); }
+.item .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .nm b { overflow-wrap: normal; }
+
+/* ---------- Review on computers: one scrolling list (the moves), like on chess.com ---------- */
+@media (min-width: 900px) {
+  body.deskmode.reviewing .detail { overflow: hidden; padding-right: 0; }
+  body.deskmode.reviewing .detail > .moves { flex: 1 1 auto; height: auto; min-height: 120px; }
+  body.deskmode.reviewing .detail > h3:not(.desk), body.deskmode.reviewing .detail > .moments { display: none; }
+  body.deskmode.reviewing .detail > #chips { flex: none; max-height: 45%; overflow: auto; }
+  body.deskmode.reviewing #chips table { margin-top: 0; font-size: 13px; }
+  body.deskmode.reviewing #chips td { padding: 3px 6px; }
+}
+#chips .qual summary { cursor: pointer; color: var(--mute); font-size: 13px; font-weight: 600; padding: 4px 0; list-style: none; display: flex; align-items: center; gap: 6px; }
+#chips .qual summary::-webkit-details-marker { display: none; }
+#chips .qual summary::before { content: "▸"; transition: transform .15s; }
+#chips .qual[open] summary::before { transform: rotate(90deg); }
+body:not(.deskmode) #chips .qual summary { display: none; }
