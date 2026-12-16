@@ -565,8 +565,10 @@
   // Fair play: the analysis must never stay on a page that is not the analysed game (for example after a
   // rematch or a new game started from the game-over window, where chess.com changes the page without reloading).
   function pageIsOtherGame() {
-    const m = /\d{6,}/.exec(location.pathname);
-    if (!m || m[0] !== String(S.gameId)) return true;
+    // the game id may stand in the path, the query or the hash; games against the coach or a bot are reviewed on the
+    // play page itself (/play/coach, /play/computer), whose address holds no id: there only leaving that page counts
+    const ids = (location.pathname + location.search + location.hash).match(/\d{6,}/g);
+    if (ids ? !ids.includes(String(S.gameId)) : location.pathname !== S.startPath) return true;
     // a live game is in progress: its move list stays shorter than the analysed game (debounced, the list re-renders)
     if (S.moves.length > 0 && moveNodes().length < S.moves.length) return ++S.shortTicks > 8;
     S.shortTicks = 0;
@@ -621,7 +623,7 @@
     const run = ++S.run;
     await loadSettings();
     if (run !== S.run) return; // another game was opened meanwhile
-    S.active = true; S.shortTicks = 0; S.gameId = id; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = t("Loading game …");
+    S.active = true; S.shortTicks = 0; S.gameId = id; S.startPath = location.pathname; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = t("Loading game …");
     S.headers = {}; S.moves = []; S.fens = []; S.pos = []; S.cls = []; S.acc = {};
     if (!mount()) {
       // Keine Brett-Ansicht (z.B. Profil/Partieliste): zur Partieseite wechseln und dort automatisch starten
