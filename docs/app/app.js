@@ -298,6 +298,8 @@
   const TRAINING = KBTraining.create({
     cls: CLS, user: () => USER, toast, moments: () => MINE,
     engine: () => ({ model: "lite", depth: 12 }), open: (cfg) => openWebEngine(cfg),
+    rating: () => { const r = (PROFILE && PROFILE.ratings) || {}; return r.rapid || r.blitz || r.daily || r.bullet || 0; },
+    maia: () => localStorage.getItem("kb-maia") !== "0",
     storage: {
       get: async () => { const db = await DESK; return db ? dreq(db.transaction("kv").objectStore("kv").get("train")) : LS.get("kb-train", null); },
       set: async (v) => { const db = await DESK; if (db) db.transaction("kv", "readwrite").objectStore("kv").put(v, "train"); else LS.set("kb-train", v); },

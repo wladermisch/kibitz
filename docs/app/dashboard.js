@@ -606,6 +606,13 @@
     cls: CLS, user, toast: (m) => toast(m),
     moments: () => myMoments().moments.map((m) => ({ ...m, id: m.g.id })),
     engine: () => ({ model: SET.model, depth: SET.depth }), open: (cfg) => FGRCore.openEngine(cfg),
+    // the coach starts at the user's rating: the main chess.com rating, else the newest game
+    rating: () => {
+      const s = (PROFILE && PROFILE.stats) || {};
+      for (const k of ["rapid", "blitz", "daily", "bullet"]) { const x = s["chess_" + k]; if (x && x.last && x.last.rating) return x.last.rating; }
+      const h = Object.values(HIST).sort((a, b) => b.t - a.t)[0]; return h ? h.me : 0;
+    },
+    maia: () => SET.maia !== false,
     storage: { get: async () => (await chrome.storage.local.get("train")).train, set: (v) => chrome.storage.local.set({ train: v }) },
     go: (sub) => goTraining(sub),
     noMistakes: () => `<div style="max-width:360px;margin:12px auto 0">${batchPanel()}</div>`,

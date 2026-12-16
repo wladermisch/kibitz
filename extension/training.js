@@ -9,7 +9,7 @@
 //   background  optional, analyses more of the user's games while they train:
 //               { pending() -> number, start() -> Promise, next(onProgress(p, label), isCancelled) -> Promise<{ label } | null>, stop() }
 window.KBTraining = (() => {
-  const Chess = window.__Chess, BAD = ["blunder", "mistake", "miss"], SUBS = ["daily", "weaknesses", "openings", "endgames"];
+  const Chess = window.__Chess, BAD = ["blunder", "mistake", "miss"], SUBS = ["daily", "coach", "weaknesses", "openings", "endgames"];
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const $ = (s, r = document) => r.querySelector(s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -111,7 +111,7 @@ window.KBTraining = (() => {
 
     // ---------- Pages ----------
     let sub = "daily", sort = "loss", shown = 24;
-    const SUB = { daily: "Daily puzzle", weaknesses: "Weaknesses", openings: "Openings", endgames: "Endgames" };
+    const SUB = { daily: "Daily puzzle", coach: "Coach", weaknesses: "Weaknesses", openings: "Openings", endgames: "Endgames" };
     function view(want) {
       if (SUBS.includes(want)) sub = want;
       const s = streak();
@@ -119,7 +119,7 @@ window.KBTraining = (() => {
         <div class="trn-streak">${flame(s)}<div><b>${s.cur ? t("{n} in a row", { n: nDays(s.cur) }) : t("No streak yet")}</b>
           <span>${s.today ? t("Trained today.") : s.cur ? t("Train today to keep your streak.") : t("Finish any exercise to start one.")} ${s.best > 1 ? t("Best: {n}", { n: nDays(s.best) }) : ""}</span></div>${dots(s)}</div>
         <div class="trn-tabs" role="tablist">${SUBS.map((k) => `<button role="tab" aria-selected="${k === sub}" class="${k === sub ? "on" : ""}" data-sub="${k}">${t(SUB[k])}</button>`).join("")}</div>
-        <div class="trn-page">${{ daily: pageDaily, weaknesses: pageWeak, openings: pageOpenings, endgames: pageEndgames }[sub]()}</div></div>`;
+        <div class="trn-page">${{ daily: pageDaily, coach: pageCoach, weaknesses: pageWeak, openings: pageOpenings, endgames: pageEndgames }[sub]()}</div></div>`;
     }
     function pageDaily() {
       const j = dailyJob(), done = dailyDone();
@@ -130,6 +130,41 @@ window.KBTraining = (() => {
           <button class="trn-btn primary" data-daily="0">${done ? t("Play again") : t("Solve puzzle")}</button></div></div>
         <h3>${t("Earlier days")}</h3>
         <div class="trn-grid small">${[1, 2, 3, 4, 5, 6].map((n) => { const d = ago(n), x = dailyJob(d); return card({ attr: `data-daily="${n}"`, fen: afterFirst(x), flip: x.side === "b", title: d.toLocaleDateString(KB_I18N.locale(), { weekday: "short", day: "numeric", month: "short" }), sub: level(x.rating), done: dailyDone(d) }); }).join("")}</div>`;
+    }
+    // Coach: pick colour and strength, then play a whole game
+    function pageCoach() {
+      const c = coachCfg(), me = myRating();
+      const seg = (g, opts) => `<div class="trn-seg" role="radiogroup" data-g="${g}">${opts.map(([v, label]) => `<button role="radio" aria-checked="${c[g] === v}" class="${c[g] === v ? "on" : ""}" data-v="${v}">${label}</button>`).join("")}</div>`;
+      return `<div class="trn-hero trn-coach"><div class="trn-mini">${boardSvg(startFen, c.color === "b")}</div>
+        <div><h2>${t("Play against the coach")}</h2>
+          <p>${t("A whole game against the computer at the strength you choose. The coach comments on every move, you can take back up to {n} moves, and after a bad one the coach sometimes asks whether you want to.", { n: TAKES })}</p>
+          <div class="trn-field"><span>${t("Your colour")}</span>${seg("color", [["w", t("White")], ["r", t("Random")], ["b", t("Black")]])}</div>
+          <div class="trn-field"><span>${t("Strength")}</span>${seg("mode", [["me", me ? t("Your rating ({n})", { n: me }) : t("Your rating")], ["adapt", t("Adaptive")], ["fixed", t("Choose")]])}</div>
+          <div class="trn-field" data-elo ${c.mode === "fixed" ? "" : "hidden"}><span>${t("Elo")}</span><div class="trn-elo"><input type="range" min="${ELO_MIN}" max="${ELO_MAX}" step="50" value="${c.elo}" aria-label="${t("Elo")}"><b>${c.elo}</b></div></div>
+          <p class="trn-small" data-modehint>${modeHint(c)}</p>
+          <p class="trn-small" data-engine>&nbsp;</p>
+          <button class="trn-btn primary" data-coach>${t("Start game")}</button></div></div>`;
+    }
+    function modeHint(c) {
+      if (c.mode === "adapt") return t("Starts at {elo}. Good moves make the coach stronger, mistakes make it weaker; the level is kept for the next game.", { elo: startElo(c) });
+      if (c.mode === "me") return myRating() ? t("The coach plays at your current chess.com rating.") : t("No rating known yet: load your games first. Until then the coach plays at 1200.");
+      return t("The coach plays at the Elo you set.");
+    }
+    function bindCoach(root) {
+      const box = root.querySelector(".trn-coach"); if (!box) return;
+      const c = coachCfg(), save = () => env.storage.set(P);
+      box.querySelectorAll("[data-g] button").forEach((b) => (b.onclick = () => {
+        const g = b.parentElement.dataset.g; c[g] = b.dataset.v; save();
+        b.parentElement.querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
+        box.querySelector("[data-elo]").hidden = c.mode !== "fixed";
+        box.querySelector("[data-modehint]").textContent = modeHint(c);
+        if (g === "color") box.querySelector(".trn-mini").innerHTML = boardSvg(startFen, c.color === "b");
+      }));
+      const r = box.querySelector("[data-elo] input"), out = box.querySelector("[data-elo] b");
+      r.oninput = () => { c.elo = +r.value; out.textContent = r.value; };
+      r.onchange = save;
+      box.querySelector("[data-coach]").onclick = () => start([coachJob()], 0, t("Coach"));
+      maiaOk().then((ok) => { const el = box.querySelector("[data-engine]"); if (el) el.textContent = ok ? t("The coach uses Maia and plays like a human of that rating.") : t("The coach uses a held-back Stockfish. For more human-like moves, download Maia in the settings."); });
     }
     const card = (c) => `<button class="trn-card" ${c.attr}>${boardSvg(c.fen, c.flip)}<span class="trn-cap"><b>${c.lead || ""}${esc(c.title)}</b>${c.done ? `<i class="trn-ok" title="${t("Solved")}">✓</i>` : ""}</span><span class="trn-sub">${esc(c.sub)}</span></button>`;
     function pageWeak() {
@@ -170,6 +205,7 @@ window.KBTraining = (() => {
         start(open.length ? open : L, 0, t("Endgame puzzles"));
       });
       const s = root.querySelector("[data-sort]"); if (s) s.onchange = () => { sort = s.value; env.go(sub); };
+      bindCoach(root);
       bgBind(root);
       bgRun(); // whoever is in Training gets more puzzles in the background
       if (env.bindNoMistakes) env.bindNoMistakes(root);
@@ -243,7 +279,7 @@ window.KBTraining = (() => {
       document.addEventListener("keydown", (e) => {
         if (!T || e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase(), hit = (id) => { const b = $(id); if (b) { e.preventDefault(); b.click(); } };
-        if (k === "escape") close(); else if (k === "h") hit("#trHint"); else if (k === "r") { hit("#trRetry"); hit("#trLook"); } else if (k === "n") hit("#trNext");
+        if (k === "escape") close(); else if (k === "h") hit("#trHint"); else if (k === "r") { hit("#trRetry"); hit("#trLook"); } else if (k === "n") hit("#trNext"); else if (k === "arrowleft") hit("#trUndo");
       });
     }
     const soundBtn = () => { const b = $("#trSnd"); b.textContent = KBBoard.soundOn() ? "🔊" : "🔇"; b.title = KBBoard.soundOn() ? t("Sound on") : t("Sound off"); b.setAttribute("aria-label", b.title); };
@@ -253,7 +289,7 @@ window.KBTraining = (() => {
       T = { jobs, i };
       $("#trfull").hidden = false; document.body.classList.add("trn-open");
       $("#trBack").textContent = "← " + t("Training"); $("#trHead").textContent = head;
-      $("#trHelp").textContent = t("Right-click and drag draws arrows, right-click a square marks it. Keys: H hint, R retry, N next.");
+      $("#trHelp").textContent = T.jobs[0].type === "coach" ? t("Right-click and drag draws arrows, right-click a square marks it. Key: H hint.") : t("Right-click and drag draws arrows, right-click a square marks it. Keys: H hint, R retry, N next, ← back.");
       soundBtn();
       if (board) board.destroy();
       board = KBBoard.create($("#trBoard"), {
@@ -291,6 +327,7 @@ window.KBTraining = (() => {
         play(T.ch.move(asMove(job.moves[0]))); T.ply = 1;
         await sleep(250); if (alive(id)) ready();
       } else if (job.type === "opening") await openingStep(id);
+      else if (job.type === "coach") await coachStart(id);
       else ready();
     }
     // Shows what was played in the game, then takes it back
@@ -307,13 +344,12 @@ window.KBTraining = (() => {
     function ready() { T.state = "play"; panel(); }
 
     // ----- engine -----
-    async function analyse(fen) {
-      const k = FGRCore.fenKey(fen);
+    async function analyse(fen, depth) {
+      const cfg = env.engine(), d = depth || Math.min(cfg.depth || 14, 14), k = FGRCore.fenKey(fen) + "@" + d;
       if (cache[k]) return cache[k];
-      const cfg = env.engine();
       if (!engineP) engineP = env.open({ workers: 1, model: cfg.model, quick: false, quickDepth: 8, decisive: 3000 });
       let lines;
-      try { lines = await (await engineP).analyse(fen, Math.min(cfg.depth || 14, 14)); } catch (e) { engineP = null; throw e; } // the next move starts a fresh engine
+      try { lines = await (await engineP).analyse(fen, d); } catch (e) { engineP = null; throw e; } // the next move starts a fresh engine
       if (!lines || !lines.length) throw new Error("no line");
       return (cache[k] = lines);
     }
@@ -343,13 +379,15 @@ window.KBTraining = (() => {
         env.toast(t("The engine could not check this move."));
         ch.undo(); await board.undoMove(mv); return alive(id) && ready();
       }
-      if (job.type === "mistake") mistakeMove(id, e); else endgameMove(id, e);
+      if (job.type === "coach") coachMove(id, e); else if (job.type === "mistake") mistakeMove(id, e); else endgameMove(id, e);
     }
     function good(e, text) { e.ok = true; e.text = text; T.log.push(e); board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); }
     function wrong(e, text) { T.fails++; T.state = "fail"; T.fail = { ...e, text }; T.showSol = false; board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); KBBoard.sound("wrong"); panel(); }
     async function opponent(id, uci, wait = 600) {
       T.state = "wait"; panel(); await sleep(wait); if (!alive(id)) return false;
-      const mv = T.ch.move(asMove(uci)); T.lastReply = sayFull(mv); play(mv); return true;
+      const mv = T.ch.move(asMove(uci)), last = T.log[T.log.length - 1];
+      if (last && !last.reply) last.reply = mv; // Back takes both moves back
+      T.lastReply = sayFull(mv); play(mv); return true;
     }
     function finish() {
       T.state = "solved"; KBBoard.sound("done");
@@ -365,12 +403,13 @@ window.KBTraining = (() => {
       if (same || !["best", "excellent", "good"].includes(e.cls)) {
         return wrong(e, `${same ? t("That is the move from your game.") : t("This costs {n}% win chance.", { n: Math.round(e.loss * 100) })} ${e.after ? replyText(T.ch.fen(), e.after[0]) : ""} ${e.after ? evalText(e) : ""}`);
       }
-      // a decent move, but a clearly better one exists: say so once and let the player decide
-      if (!isBest && betterExists(e) && !T.asked.has(e.fen)) {
-        T.asked.add(e.fen); T.offer = e; T.state = "better"; board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); KBBoard.sound("correct");
-        return panel();
-      }
+      // a decent move, but a better one exists: every time, the player decides whether to look for it
+      if (!isBest && (e.cls === "good" || betterExists(e))) return offerBetter(e, accept);
       accept(id, e);
+    }
+    function offerBetter(e, go) {
+      e.go = go; T.offer = e; T.state = "better"; board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); KBBoard.sound("correct");
+      panel();
     }
     // Worth another look: at least 3% win chance more, or a forced mate that was missed. Tiny differences are only engine noise.
     function betterExists(e) {
@@ -390,7 +429,23 @@ window.KBTraining = (() => {
       T.state = "wait"; T.offer = null; T.hintShown = false; T.ch.undo();
       await board.undoMove(e.mv); if (alive(id)) ready();
     }
-    const takeIt = () => { if (T && T.offer) accept(run, T.offer); };
+    const takeIt = () => { if (T && T.offer) T.offer.go(run, T.offer); };
+    // Back: takes your last move (and the answer to it) back, to look for a better one. Openings run on their own, the coach counts takebacks.
+    const canBack = () => !!T && ["mistake", "puzzle", "endgame"].includes(T.job.type) && ["play", "solved"].includes(T.state) && T.log.length > 0;
+    async function back() {
+      if (!canBack()) return;
+      const id = run, e = T.log.pop(), { job } = T;
+      T.state = "wait"; T.hintShown = false; board.setHint(null); panel();
+      if (e.reply) { T.ch.undo(); await board.undoMove(e.reply); if (!alive(id)) return; }
+      T.ch.undo(); await board.undoMove(e.mv); if (!alive(id)) return;
+      if (job.type === "puzzle") T.ply -= e.reply ? 2 : 1;
+      if (job.type === "endgame") T.own = Math.max(0, T.own - 1);
+      const prev = T.log[T.log.length - 1];
+      T.lastReply = prev && prev.reply ? sayFull(prev.reply) : "";
+      if (prev && prev.reply) board.setLast(prev.reply.from, prev.reply.to);
+      else if (job.type === "puzzle") board.setLast(job.moves[0].slice(0, 2), job.moves[0].slice(2, 4));
+      ready();
+    }
     async function puzzleMove(id, e) {
       const { job, ch } = T, want = job.moves[T.ply];
       if (e.uci === want || ch.isCheckmate()) {
@@ -445,7 +500,15 @@ window.KBTraining = (() => {
         if (["best", "excellent", "good"].includes(e.cls)) e.cls = "mistake";
         return wrong(e, ch.isStalemate() ? t("Stalemate: your opponent has no move, so it is a draw.") : `${win ? t("Now the win is gone.") : t("Now the position is lost.")} ${e.after ? replyText(ch.fen(), e.after[0]) : ""}`);
       }
+      const exact = e.cls === "best";
       if (!["best", "excellent", "good"].includes(e.cls)) e.cls = "good"; // still reaches the goal
+      // reaches the goal, but noticeably slower than the best move: the player may look for it
+      if (!exact && e.loss >= 0.02 && !e.over && !(g.goal === "promote" && e.mv.promotion)) return offerBetter(e, endgameGo);
+      endgameGo(id, e);
+    }
+    async function endgameGo(id, e) {
+      const { job, ch } = T, g = job.e, win = g.goal !== "draw";
+      T.offer = null;
       T.own++; good(e, whyMove(e.fen, e.uci, win && e.uci === e.before[0].uci ? e.before[0] : null));
       if (ch.isCheckmate() || (g.goal === "promote" && e.mv.promotion) || (!win && (e.over || T.own >= g.moves))) return finish();
       if (!(await opponent(id, e.after[0].uci, 450))) return;
@@ -454,6 +517,146 @@ window.KBTraining = (() => {
         T.fails++; T.state = "fail"; T.fail = null; KBBoard.sound("wrong"); return panel();
       }
       ready();
+    }
+
+    // ----- coach: a whole game against the engine at a chosen strength -----
+    // Strength: "me" = the user's chess.com rating, "adapt" = follows how well you play, "fixed" = the number on the slider.
+    const TAKES = 3, ELO_MIN = 400, ELO_MAX = 2500;
+    const clampElo = (n) => Math.max(ELO_MIN, Math.min(ELO_MAX, Math.round(n / 10) * 10));
+    const myRating = () => { const r = env.rating ? +env.rating() || 0 : 0; return r > 0 ? r : 0; };
+    function coachCfg() { // kept in the training progress, so it syncs with it
+      const d = { color: "w", mode: myRating() ? "me" : "adapt", elo: clampElo(myRating() || 1200), adapt: 0 };
+      if (!P.coach || typeof P.coach !== "object") P.coach = {};
+      Object.keys(d).forEach((k) => { if (P.coach[k] === undefined) P.coach[k] = d[k]; });
+      return P.coach;
+    }
+    const startElo = (c) => clampElo(c.mode === "fixed" ? c.elo : c.mode === "adapt" ? c.adapt || myRating() || 1200 : myRating() || 1200);
+    const coachJob = () => { const c = coachCfg(), side = c.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : c.color; return { type: "coach", key: "coach", side, fen: startFen, mode: c.mode, elo: startElo(c) }; };
+    async function maiaOk() {
+      try { return !!(env.maia && env.maia() && window.KBMaia && window.KBEngines && (await KBEngines.installed("maia"))); } catch { return false; }
+    }
+    const coachName = () => `${t("Coach")} (${T.c.elo})`;
+    const coachWho = () => { $("#trTop").innerHTML = `<span class="trn-pc ${T.job.side === "w" ? "b" : "w"}"></span><b>${esc(coachName())}</b>`; };
+    const sayC = (text, extra) => { T.c.chat.push({ text, ...extra }); };
+    async function coachStart(id) {
+      const { job } = T;
+      T.c = { elo: job.elo, mode: job.mode, takes: TAKES, asks: 0, chat: [], n: {}, moves: 0, over: null, maia: false };
+      panel(); T.c.maia = await maiaOk();
+      if (!alive(id)) return;
+      coachWho();
+      sayC(t("Hi! I play at about {elo} today.", { elo: T.c.elo }) + " " + (T.c.mode === "adapt" ? t("I get stronger when you play well and weaker after mistakes.") + " " : "") + t("You can take back up to {n} moves.", { n: TAKES }));
+      if (job.side === "b") return coachReply(id);
+      ready();
+    }
+    // the move the coach plays: Maia (human-like, if downloaded) or Stockfish held back by depth and the odd weaker move
+    async function pickMove(fen) {
+      const C = T.c, elo = C.elo;
+      if (C.maia) {
+        try {
+          const r = await KBMaia.predict(fen, Math.max(600, Math.min(2600, elo)), Math.max(600, Math.min(2600, myRating() || elo)));
+          const L = r.moves.filter((m, i) => i === 0 || m.p >= 0.04).slice(0, 6), sum = L.reduce((a, m) => a + m.p, 0);
+          let x = Math.random() * sum; for (const m of L) { x -= m.p; if (x <= 0) return m.uci; }
+          return L[0].uci;
+        } catch { C.maia = false; }
+      }
+      const legal = new Chess(fen).moves({ verbose: true }), rnd = (a) => a[Math.floor(Math.random() * a.length)];
+      if (Math.random() < Math.max(0, Math.min(0.3, (1500 - elo) / 2500))) return uciOf(rnd(legal));
+      const lines = await analyse(fen, Math.max(2, Math.min(14, Math.round(2 + (elo - 400) / 150))));
+      const slack = Math.max(0.02, Math.min(0.4, (2400 - elo) / 4000));
+      if (lines[1] && Math.random() < Math.max(0, Math.min(0.3, (2300 - elo) / 3000)) && winOf(lines[0]) - winOf(lines[1]) <= slack) return lines[1].uci;
+      return lines[0].uci;
+    }
+    async function coachReply(id) {
+      const { ch } = T, fen = ch.fen(), t0 = Date.now();
+      T.state = "wait"; panel();
+      let uci = null;
+      try { uci = await pickMove(fen); } catch {}
+      if (!alive(id) || ch.fen() !== fen) return;
+      if (!uci) uci = uciOf(ch.moves({ verbose: true })[0]);
+      await sleep(Math.max(150, 450 + Math.random() * 500 - (Date.now() - t0))); if (!alive(id)) return;
+      const mv = ch.move(asMove(uci)), last = T.log[T.log.length - 1];
+      if (last && !last.reply) last.reply = mv;
+      T.lastReply = sayFull(mv); play(mv);
+      if (ch.isGameOver()) return coachOver();
+      ready();
+    }
+    const DELTA = { brilliant: 25, great: 25, best: 20, excellent: 12, book: 0, good: 4, inaccuracy: -15, mistake: -35, blunder: -60 };
+    function adapt(d) {
+      const C = T.c; if (C.mode !== "adapt" || !d) return 0;
+      const was = C.elo; C.elo = clampElo(C.elo + d); P.coach.adapt = C.elo; env.storage.set(P); coachWho();
+      return C.elo - was;
+    }
+    function coachText(e, book) {
+      const best = e.before[0], bm = tryMove(e.fen, best.uci), bs = bm && bm.mv ? sayFull(bm.mv) : "";
+      const answer = e.after ? replyText(T.ch.fen(), e.after[0]) : "";
+      switch (e.cls) {
+        case "book": return t("A book move.") + (book ? " " + t("This is the {name}.", { name: book.name }) : "");
+        case "best": return t("The best move!") + " " + whyMove(e.fen, e.uci, best);
+        case "excellent": return t("Excellent.") + " " + whyMove(e.fen, e.uci);
+        case "good": return t("Good move. {m} was a little stronger.", { m: bs });
+        case "inaccuracy": return t("Not quite precise. {m} was better.", { m: bs });
+        case "mistake": return `${t("A mistake.")} ${answer} ${t("{m} was better.", { m: bs })}`;
+        default: return `${t("That is a blunder.")} ${answer} ${t("{m} was better.", { m: bs })}`;
+      }
+    }
+    function coachMove(id, e) {
+      const { ch } = T, C = T.c, book = window.KBOpenings && ch.history().length <= 30 ? KBOpenings.at(ch.fen()) : null;
+      if (e.uci === e.before[0].uci) e.cls = "best"; else e.cls = clsOf(e.loss);
+      if (book && e.loss <= 0.05) e.cls = "book";
+      e.text = coachText(e, book); e.ok = true;
+      T.log.push(e); C.moves++; C.n[e.cls] = (C.n[e.cls] || 0) + 1;
+      e.delta = adapt(DELTA[e.cls]);
+      e.say = C.chat.length; sayC(e.text, { cls: e.cls, title: e.title });
+      board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col);
+      if (ch.isGameOver()) return coachOver();
+      // now and then, after a real mistake, the coach offers to take it back (it uses up a takeback)
+      const chance = e.cls === "blunder" ? 0.7 : e.cls === "mistake" ? 0.4 : 0;
+      if (chance && C.takes > 0 && C.asks < TAKES && Math.random() < chance) {
+        C.asks++; T.offer = e; T.state = "ask"; KBBoard.sound("wrong");
+        sayC(t("Do you want to take that back?"));
+        return panel();
+      }
+      coachReply(id);
+    }
+    async function takeBack() {
+      const C = T && T.c; if (!C || C.takes <= 0 || !["play", "ask"].includes(T.state) || !T.log.length) return;
+      const id = run, e = T.log.pop();
+      T.state = "wait"; T.offer = null; T.hintShown = false; board.setHint(null); panel();
+      if (e.reply) { T.ch.undo(); await board.undoMove(e.reply); if (!alive(id)) return; }
+      T.ch.undo(); await board.undoMove(e.mv); if (!alive(id)) return;
+      C.takes--; C.moves--; C.n[e.cls]--;
+      if (e.delta) adapt(-e.delta);
+      C.chat[e.say].undone = true;
+      sayC(C.takes ? t(C.takes === 1 ? "Taken back. You have 1 takeback left." : "Taken back. You have {n} takebacks left.", { n: C.takes }) : t("Taken back. That was your last takeback."));
+      const prev = T.log[T.log.length - 1];
+      if (prev && prev.reply) board.setLast(prev.reply.from, prev.reply.to);
+      ready();
+    }
+    function playOn() { if (!T || T.state !== "ask") return; T.offer = null; sayC(t("All right, let's play on.")); coachReply(run); }
+    function coachOver(resigned) {
+      const { ch, job } = T, C = T.c;
+      const res = resigned ? "loss" : ch.isCheckmate() ? (ch.turn() === job.side ? "loss" : "win") : "draw";
+      const why = resigned ? t("You resigned.") : ch.isCheckmate() ? t("Checkmate.") : ch.isStalemate() ? t("Stalemate.") : ch.isInsufficientMaterial() ? t("Not enough material to mate.") : ch.isThreefoldRepetition() ? t("The same position came up three times.") : t("Fifty moves without a capture or pawn move.");
+      C.over = { res, why };
+      adapt(res === "win" ? 50 : res === "loss" ? -50 : 0);
+      sayC(`${why} ${res === "win" ? t("Well played, you win!") : res === "loss" ? t("I win this time. Shall we play again?") : t("The game is a draw.")}`);
+      T.state = "over"; KBBoard.sound("done");
+      if (C.moves >= 5) { record(job, res === "win"); const s = streak(); $("#trStreak").innerHTML = `${flame(s)} ${nDays(s.cur)}`; }
+      panel();
+    }
+    const RES_ORDER = ["book", "best", "excellent", "good", "inaccuracy", "mistake", "blunder"];
+    function coachTask() {
+      const C = T.c; if (!C) return "";
+      const mode = C.mode === "adapt" ? t("Adaptive") : C.mode === "me" ? t("Like your rating") : t("Fixed");
+      return `<h2>${C.over ? (C.over.res === "win" ? t("You won") : C.over.res === "loss" ? t("You lost") : t("Draw")) : t("Game against the coach")}</h2>
+        <p>${t("Coach")} ${C.elo} · ${esc(mode)} · ${C.maia ? t("plays like a human (Maia)") : "Stockfish"}</p>
+        ${C.over ? `<p class="trn-tally">${RES_ORDER.filter((k) => C.n[k]).map((k) => `<span>${badge(k)} ${C.n[k]}</span>`).join("")}</p>` : ""}`;
+    }
+    const chatHtml = () => `<div class="trn-chat">${T.c.chat.map((m) => `<div class="trn-msg${m.undone ? " undone" : ""}"><span class="trn-av" aria-hidden="true">♞</span><div>${m.cls ? `<p class="trn-mv">${badge(m.cls)}<b>${esc(m.title)}</b></p>` : ""}<p>${esc(m.text)}</p></div></div>`).join("")}</div>`;
+    function resign() {
+      if (!T || !T.c || T.c.over) return;
+      if (T.state === "resign") return coachOver(true);
+      if (T.state === "play") { T.state = "resign"; panel(); }
     }
 
     // ----- buttons -----
@@ -495,9 +698,26 @@ window.KBTraining = (() => {
     const next = () => { T.i++; loadJob(); };
 
     // ----- side panel -----
+    function coachPanel() {
+      const { state } = T, C = T.c, B = [], btn = (id, label, primary, off) => B.push(`<button class="trn-btn${primary ? " primary" : ""}" id="${id}"${off ? " disabled" : ""}>${label}</button>`);
+      let h = C ? chatHtml() : "";
+      if (state === "check") h += `<p class="trn-prompt">${t("Checking your move …")}</p>`;
+      else if (state === "wait" && C && !C.over) h += `<p class="trn-prompt trn-think">${t("The coach is thinking …")}</p>`;
+      if (state === "play") {
+        btn("trTakeBack", `${t("Take back")} (${C.takes})`, false, !C.takes || !T.log.length); btn("trHint", t("Hint")); btn("trResign", t("Resign"));
+      } else if (state === "ask") { btn("trTakeBack", `${t("Take back")} (${C.takes})`, true); btn("trPlayOn", t("Play on")); }
+      else if (state === "resign") { h += `<p class="trn-prompt">${t("Really resign this game?")}</p>`; btn("trResign", t("Resign"), true); btn("trCancel", t("Cancel")); }
+      else if (state === "over") { btn("trNewGame", t("New game"), true); btn("trDone", t("Back to training")); }
+      $("#trRes").innerHTML = h; $("#trBtns").innerHTML = B.join("");
+      const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+      on("#trTakeBack", takeBack); on("#trHint", hint); on("#trResign", resign); on("#trPlayOn", playOn); on("#trCancel", ready); on("#trDone", close);
+      on("#trNewGame", () => { T.jobs[T.i] = coachJob(); loadJob(); });
+      $("#trRes").scrollTop = $("#trRes").scrollHeight;
+    }
     const row = (cls, title, text, kind) => `<div class="trn-verdict ${kind}">${badge(cls)}<div><b>${esc(title)}</b><div>${esc(text)}</div></div></div>`;
     function task() {
       const { job, state } = T;
+      if (job.type === "coach") return coachTask();
       if (job.type === "mistake") {
         const r = tryMove(job.fen, job.m.uci), mv = r && r.mv;
         const when = `${t("vs {opp}", { opp: job.m.opp || "?" })} · ${new Date(job.m.ts * 1000).toLocaleDateString(KB_I18N.locale())} · ${t("Move {n}", { n: Math.ceil(job.m.p / 2) })}`;
@@ -514,6 +734,7 @@ window.KBTraining = (() => {
       Object.assign($("#trfull").dataset, { state, moves: T.log.length ? "some" : "none" }); // phones show less in some states, see training.css
       $("#trTask").innerHTML = task();
       $("#trSteps").innerHTML = T.max > 1 ? Array.from({ length: T.max }, (_, i) => `<i class="${i < T.log.length ? "done" : i === T.log.length && !["solved", "learned"].includes(state) ? "cur" : ""}"></i>`).join("") : "";
+      if (job.type === "coach") return coachPanel();
       const L = job.type === "opening" || job.type === "endgame" ? T.log.slice(-1) : T.log;
       let h = state === "play" && job.type === "opening" ? "" : L.map((e) => row(e.cls, e.title, e.text, "ok")).join("");
       const say1 = (x) => (h += `<p class="trn-prompt">${esc(x)}</p>`), btn = (id, label, primary) => B.push(`<button class="trn-btn${primary ? " primary" : ""}" id="${id}">${label}</button>`);
@@ -522,11 +743,13 @@ window.KBTraining = (() => {
           if (!job.recall) h += `<div class="trn-note"><b>${esc(sayFull(T.next))}</b><p>${esc(T.note)}</p></div>`; else say1(t("What do you play here?"));
         } else say1(T.log.length ? t("Good. Now find the next move.") : t("Move a piece to answer."));
         if (job.type !== "opening" || job.recall) btn("trHint", t("Hint"));
+        if (canBack()) btn("trUndo", "← " + t("Back"));
         if (job.type === "mistake" && !T.log.length) btn("trReplay", `<span class="trn-long">${t("Show my move again")}</span><span class="trn-short">${t("My move")}</span>`);
         if (more) btn("trNext", t("Skip"));
       } else if (state === "better") {
         const e = T.offer, n = Math.round(e.loss * 100);
-        h += row(e.cls, e.title, `${t("A good move. But there is an even better one here.")} ${n >= 1 ? t("It would bring {n}% more win chance.", { n }) : t("There is a forced checkmate.")}`, "ok");
+        const more1 = n >= 1 ? t("It would bring {n}% more win chance.", { n }) : e.before[0].mate > 0 ? t("There is a forced checkmate.") : t("It is only a little stronger.");
+        h += row(e.cls, e.title, `${t("A good move. But there is an even better one here.")} ${more1}`, "ok");
         btn("trLook", t("Look for it"), true); btn("trTake", t("Keep my move"));
       } else if (state === "check") say1(t("Checking your move …"));
       else if (state === "fail") {
@@ -537,17 +760,17 @@ window.KBTraining = (() => {
       } else if (state === "learned") { say1(t("That is the whole line. Now try it without help.")); btn("trRecall", t("Play from memory"), true); btn("trOver", t("Once more with arrows")); }
       else if (state === "solved") {
         h += `<p class="trn-done">${T.fails || T.hints ? t("Solved.") : t("Solved without help!")}</p>`;
-        if (more) btn("trNext", t("Next"), true); btn("trDone", t("Back to training"), !more); if (job.type === "opening" || job.type === "endgame") btn("trOver", t("Play again"));
+        if (more) btn("trNext", t("Next"), true); btn("trDone", t("Back to training"), !more); if (canBack()) btn("trUndo", "← " + t("Back")); if (job.type === "opening" || job.type === "endgame") btn("trOver", t("Play again"));
       }
       $("#trRes").innerHTML = h; $("#trBtns").innerHTML = B.join("");
       const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-      on("#trHint", hint); on("#trReplay", replay); on("#trNext", next); on("#trRetry", retry); on("#trSol", solution); on("#trAgain", afterSolution); on("#trDone", close); on("#trOver", loadJob); on("#trLook", lookAgain); on("#trTake", takeIt);
+      on("#trHint", hint); on("#trReplay", replay); on("#trNext", next); on("#trRetry", retry); on("#trSol", solution); on("#trAgain", afterSolution); on("#trDone", close); on("#trOver", loadJob); on("#trLook", lookAgain); on("#trTake", takeIt); on("#trUndo", back);
       on("#trRecall", () => { T.jobs[T.i] = openingJob(job.o, true); loadJob(); });
       const last = [...$("#trRes").querySelectorAll(".trn-verdict")].pop(); // start of the newest card, not its end
       $("#trRes").scrollTop = last ? last.offsetTop - $("#trRes").offsetTop : 0;
     }
 
-    return { load, view, bind, dailyTile, dailyDone, openDaily, openMistake, close, isOpen: () => !!T, mistakes, keyOf, stopBackground };
+    return { load, view, bind, openCoach: () => start([coachJob()], 0, t("Coach")), dailyTile, dailyDone, openDaily, openMistake, close, isOpen: () => !!T, mistakes, keyOf, stopBackground };
   }
   return { create, SUBS };
 })();

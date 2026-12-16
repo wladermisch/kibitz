@@ -120,3 +120,31 @@ html:has(body.trn-open), body.trn-open { overflow: hidden; overscroll-behavior: 
 .trn-bgtxt { flex: 1 1 200px; color: var(--t-text); font-size: 14px; }
 .trn-bgbar { flex: 1 1 100%; order: 3; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; } .trn-bgbar i { display: block; height: 100%; background: var(--t-accent); transition: width .3s; }
 .trn-bg .trn-btn { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+/* Coach: setup page */
+.trn-coach { align-items: start; }
+.trn-field { display: grid; gap: 6px; margin: 14px 0 0; } .trn-field > span { color: var(--t-mute); font-size: 13px; font-weight: 600; }
+.trn-field[hidden] { display: none; }
+.trn-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.trn-seg button { min-height: 42px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--t-line); background: transparent; color: var(--t-text); font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.trn-seg button:hover { background: rgba(255,255,255,.06); } .trn-seg button.on { border-color: var(--t-accent); box-shadow: inset 0 0 0 1px var(--t-accent); background: rgba(122,136,255,.14); }
+.trn-elo { display: flex; align-items: center; gap: 12px; max-width: 420px; } .trn-elo input { flex: 1; min-width: 0; accent-color: var(--t-accent); } .trn-elo b { min-width: 48px; text-align: right; font-size: 18px; }
+.trn p.trn-small { font-size: 13.5px; margin: 12px 0 0; } .trn-coach .trn-btn.primary { margin-top: 16px; min-width: 160px; }
+/* Coach: comments during the game */
+.trn-chat { display: grid; gap: 8px; }
+.trn-msg { display: flex; gap: 10px; align-items: flex-start; animation: trnIn .22s ease-out; }
+.trn-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--t-accent); color: #0b0e24; font-size: 17px; }
+.trn-msg > div { background: rgba(255,255,255,.06); border-radius: 4px 12px 12px 12px; padding: 8px 11px; min-width: 0; }
+.trn-msg p { margin: 0; color: #d4d7e8; font-size: 14px; line-height: 1.45; } .trn-msg p.trn-mv { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; color: var(--t-text); }
+.trn-msg .trn-badge { width: 20px; height: 20px; font-size: 10px; }
+.trn-msg.undone > div { opacity: .45; } .trn-msg.undone .trn-mv b { text-decoration: line-through; }
+.trn-think { animation: trnPulse 1.2s ease-in-out infinite; margin-top: 8px; }
+.trn-tally { display: flex; flex-wrap: wrap; gap: 10px; } .trn-tally span { display: inline-flex; align-items: center; gap: 5px; color: var(--t-text); font-weight: 700; } .trn-tally .trn-badge { width: 20px; height: 20px; font-size: 10px; }
+.trn-btn:disabled { opacity: .45; cursor: default; } .trn-btn:disabled:hover { background: transparent; }
+@keyframes trnIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes trnPulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .trn-msg, .trn-think { animation: none; } }
+@media (max-width: 860px) {
+  /* on phones only the newest comments fit: the list scrolls, the start is hidden behind */
+  .trn-msg p { font-size: 13.5px; } .trn-av { width: 26px; height: 26px; font-size: 15px; } .trn-chat { gap: 6px; }
+}
+@media (max-width: 560px) { .trn-coach .trn-mini { display: none; } .trn-coach .trn-btn.primary { width: 100%; } .trn-seg button { flex: 1 1 auto; padding: 6px 10px; } }

@@ -1,6 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: Coach in Training. Play a whole game against the computer at your chess.com rating, at a level you choose, or adaptively (good moves make the coach stronger, mistakes weaker; the level is kept). The coach comments on every move, names book openings, allows up to 3 takebacks and, after some mistakes, asks whether you want to take the move back. With Maia downloaded it plays like a human of that rating, otherwise a held-back Stockfish.
+- New: a Back button in the trainer (also the left arrow key) takes your last move and the answer back, to look for a better one.
+- Changed: after a good but not best move the trainer now always offers to look for the better one, also in endgames.
 
 ## 0.7.6
 - Fix: opening names in the dashboard were cut from the chess.com link ("Petrovs Defense Three"); they now come from the moves and the Lichess opening list ("Petrov's Defense"). The history is loaded again once for this.
