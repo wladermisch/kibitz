@@ -1,7 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
-- Fix: the phone review did not fit in Safari with its address bar. The head is now one line (date, result, opening; the names stand at the board) and the board gets smaller when the screen is short, so the coach text and the button bar always fit. The coach bubble keeps the same height from move to move (room for the move and two lines of text), and the Maia line below it is one row.
+- Fix: the phone review did not fit in Safari with its address bar. The head is now one line (date, result, opening; the names stand at the board) and the board gets smaller when the screen is short, so the coach text and the button bar always fit. The coach bubble keeps the same height from move to move (room for the move and two lines of text); the result of the game stands beside the last move. Phones no longer show Maia's moves (no room), and nothing can push the page wider than the screen anymore (it moved sideways between moves).
+- Tablets held sideways (iPad) show the review like a computer: board as high as the screen, panel with Maia beside it.
 - New: Coach in Training. Play a whole game against the computer at your chess.com rating, at a level you choose, or adaptively (good moves make the coach stronger, mistakes weaker; the level is kept). The coach comments on every move, names book openings, allows up to 3 takebacks and, after some mistakes, asks whether you want to take the move back. With Maia downloaded it plays like a human of that rating, otherwise a held-back Stockfish.
 - New: the coach has an engine choice. Maia (human-like) is the default and is downloaded once with a progress bar when the first game starts; Stockfish needs no download.
 - New: a Back button in the trainer (also the left arrow key) takes your last move and the answer back, to look for a better one.

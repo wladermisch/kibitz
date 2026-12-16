@@ -87,6 +87,7 @@
     ["onboard", "home", "training", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
     document.body.classList.toggle("reviewing", name === "view");
+    syncDeskClass();
     document.documentElement.classList.toggle("kb-lock", name === "view" && !document.body.classList.contains("deskmode"));
     if (name !== "view") { stopPlay(); closeVarEngine(); }
     document.body.classList.remove("sheet-open");
@@ -98,9 +99,15 @@
   const qv = new URLSearchParams(location.search).get("view");
   if (qv === "mobile" || qv === "desktop") { sessionStorage.setItem("kb-view", qv); history.replaceState(null, "", location.pathname + location.hash); }
   // by device type only: touch screens on Windows laptops report a coarse pointer, so pointer media queries are not reliable
-  const isDesktop = () => !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-  const wantDash = () => isDesktop() && sessionStorage.getItem("kb-view") !== "mobile";
-  const syncDeskClass = () => document.body.classList.toggle("deskmode", wantDash());
+  function isDesktop() { return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)); }
+  function wantDash() { return isDesktop() && sessionStorage.getItem("kb-view") !== "mobile"; }
+  // a tablet held sideways has room for the computer review (board as high as the screen, panel beside it), with the app's own header
+  function tabletWide() { return !wantDash() && current === "view" && matchMedia("(min-width: 1000px) and (orientation: landscape)").matches; }
+  function syncDeskClass() {
+    const tab = tabletWide();
+    document.body.classList.toggle("deskmode", wantDash() || tab);
+    document.body.classList.toggle("tablet", tab);
+  }
   syncDeskClass(); // right away: early.js keeps the page hidden until the layout is known
   function route() {
     const h = location.hash;
@@ -505,7 +512,15 @@
     const bw = Math.floor(Math.max(260, Math.min(window.innerHeight - y - bars - 14, window.innerWidth - 600, 900)));
     grid.style.setProperty("--bw", bw + "px");
   }
-  window.addEventListener("resize", () => requestAnimationFrame(fitDesk));
+  const relayout = () => requestAnimationFrame(() => {
+    // turning a tablet switches between the phone and the computer review
+    const was = document.body.classList.contains("deskmode");
+    syncDeskClass();
+    if (V && current === "view" && was !== document.body.classList.contains("deskmode")) { show("view"); renderInfo(); }
+    fitDesk();
+  });
+  window.addEventListener("resize", relayout);
+  matchMedia("(min-width: 1000px) and (orientation: landscape)").addEventListener("change", relayout);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", () => requestAnimationFrame(fitDesk));
   function openRecord(rec) {
     show("view");
@@ -623,8 +638,11 @@
   }
   // Maia 3: how likely would a human of this rating have played each move (only if downloaded)
   let maiaSeq = 0;
+  const PHONE = matchMedia("(max-width: 759px)");
+  PHONE.addEventListener("change", () => { if (V && current === "view" && !V.vr) maiaUpdate(); });
   async function maiaUpdate() {
     const box = $("#maiaBox"), { rec, ply } = V, mySeq = ++maiaSeq;
+    if (PHONE.matches && !document.body.classList.contains("deskmode")) { box.hidden = true; return; } // no room on phones (CSS hides it too); computed again when the screen gets wider
     if (localStorage.getItem("kb-maia") === "0" || !(await KBEngines.installed("maia"))) { box.hidden = true; return; }
     if (mySeq !== maiaSeq) return;
     // the box keeps its place while the next result is computed
@@ -816,8 +834,9 @@
       const op = c === "book" && !document.body.classList.contains("deskmode") && window.KBOpenings ? KBOpenings.find(rec.fens, ply) : null; // computers show it above the moves
       if (op) sub = `<div class="sub op">${esc(op.name)}</div>`;
       else if (idea || better) sub = `<div class="sub">${[idea && `<span class="idea">${esc(idea)}</span>`, better].filter(Boolean).join(" · ")}</div>`;
-      html = `<div><b>${esc(mv.san)}</b>${info ? ` <span class="tag" style="background:${info.col}">${info.name}</span>` : ""}${txt ? ` <span class="pill">${esc(txt.replace("+", ""))}</span>` : ""}</div>${sub}`;
-      if (ply === rec.moves.length && (rec.headers || {}).Result) html += `<div class="sub muted">${esc(rec.headers.Result)}</div>`;
+      // the result stands at the right of the move line, so the bubble keeps its height at the last move
+      const res = ply === rec.moves.length && (rec.headers || {}).Result ? `<span class="res">${esc(rec.headers.Result)}</span>` : "";
+      html = `<div>${res}<b>${esc(mv.san)}</b>${info ? ` <span class="tag" style="background:${info.col}">${info.name}</span>` : ""}${txt ? ` <span class="pill">${esc(txt.replace("+", ""))}</span>` : ""}</div>${sub}`;
     }
     $("#bubble").innerHTML = html;
     $("#bubble").querySelectorAll("[data-vi]").forEach((b) => (b.onclick = () => goVar(+b.dataset.vi)));

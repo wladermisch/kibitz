@@ -84,7 +84,7 @@ input[type=range] { width: 100%; accent-color: var(--indigo); margin: 4px 0 12px
 .prog > div { height: 100%; width: 0; background: var(--indigo); border-radius: 99px; transition: width .25s ease; }
 
 /* Review */
-.review-grid { display: grid; gap: 20px; }
+.review-grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); } /* minmax: nothing inside may make the page wider than the screen */
 @media (min-width: 900px) { .review-grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .info-col { max-height: calc(100dvh - 110px); overflow: auto; position: sticky; top: 76px; padding-right: 4px; } }
 .board-wrap { display: flex; gap: 8px; width: 100%; max-width: min(100%, 720px); margin: 0 auto; }
 .evalbar { position: relative; flex: none; width: 22px; border-radius: 6px; overflow: hidden; background: #1b1f3a; border: 1px solid var(--line); }
@@ -107,6 +107,7 @@ input[type=range] { width: 100%; accent-color: var(--indigo); margin: 4px 0 12px
 .bubble { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 10px 14px; min-height: 44px; }
 .bubble b { font-size: 18px; font-family: var(--display); }
 .bubble .sub { color: var(--mute); font-size: 14px; margin-top: 2px; }
+.bubble .res { float: right; color: var(--mute); font-size: 14px; font-weight: 700; line-height: 26px; }
 .bubble .sub b { font-size: 14px; color: var(--good); font-family: var(--body); }
 .tag { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; padding: 1px 8px; border-radius: 99px; vertical-align: 2px; }
 .pill { display: inline-block; font-size: 12px; font-weight: 700; background: #2a2f4c; padding: 1px 8px; border-radius: 99px; vertical-align: 2px; }
@@ -224,11 +225,8 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
   body.reviewing .board-col { max-width: var(--pb, 100%); }
   /* the bubble always keeps room for the move line and two lines of text, so it does not jump between moves */
   body.reviewing .bubble { min-height: 92px; }
-  /* Maia in one line below the bubble */
-  body.reviewing .maia { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 6px 10px; }
-  body.reviewing .maia .mh { margin: 0; flex: none; }
-  body.reviewing .maia .mrow { flex-wrap: nowrap; overflow: hidden; }
-  body.reviewing .maia .mm { flex: none; white-space: nowrap; }
+  /* no room for Maia on a phone screen: tablets and computers show it */
+  body.reviewing:not(.deskmode) .maia { display: none; }
   #progress, #viewErr { margin-left: 12px; margin-right: 12px; }
   .strip { display: flex; align-items: center; gap: 2px; overflow-x: auto; padding: 6px 12px; scrollbar-width: none; background: var(--ink); border-bottom: 1px solid var(--line); position: sticky; top: calc(env(safe-area-inset-top) + 50px); z-index: 4; }
   .strip::-webkit-scrollbar { display: none; }
@@ -315,11 +313,11 @@ body.reviewing .info-col { background: var(--grad); }
 /* On computers the header looks like the dashboard's */
 .deskbar-nav { display: none; }
 @media (min-width: 900px) {
-  body.deskmode .bar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 28px; padding: 12px 32px; background: rgba(13,16,32,.72); backdrop-filter: blur(14px); }
-  body.deskmode .bar .brand { font-size: 21px; gap: 10px; } body.deskmode .bar .brand img { width: 34px; height: 34px; border-radius: 9px; }
-  body.deskmode .bar-end { justify-self: end; }
-  body.deskmode #refreshBtn { display: none; }
-  body.deskmode:not(.onboarding) .deskbar-nav { display: flex; gap: 2px; }
+  body.deskmode:not(.tablet) .bar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 28px; padding: 12px 32px; background: rgba(13,16,32,.72); backdrop-filter: blur(14px); }
+  body.deskmode:not(.tablet) .bar .brand { font-size: 21px; gap: 10px; } body.deskmode:not(.tablet) .bar .brand img { width: 34px; height: 34px; border-radius: 9px; }
+  body.deskmode:not(.tablet) .bar-end { justify-self: end; }
+  body.deskmode:not(.tablet) #refreshBtn { display: none; }
+  body.deskmode:not(.onboarding):not(.tablet) .deskbar-nav { display: flex; gap: 2px; }
   .deskbar-nav a { padding: 8px 12px; color: var(--mute); font-weight: 560; border-radius: 8px; text-decoration: none; }
   .deskbar-nav a:hover { color: var(--ivory); background: var(--surface); }
 }
@@ -327,11 +325,11 @@ body.reviewing .info-col { background: var(--grad); }
 /* Header on computers = dashboard header (Support, Refresh, account chip) */
 .kofibtn, .refreshtxt { display: none; }
 @media (min-width: 900px) {
-  body.deskmode:not(.onboarding) .bar-end { gap: 12px; }
-  body.deskmode:not(.onboarding) .kofibtn { display: inline-flex; align-items: center; gap: 6px; background: #ff5e5b; border: 1px solid #ff5e5b; color: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 580; text-decoration: none; font-size: 14px; }
-  body.deskmode:not(.onboarding) .kofibtn:hover { background: #ff7a77; border-color: #ff7a77; }
-  body.deskmode:not(.onboarding) .refreshtxt { display: inline-flex; align-items: center; background: transparent; border: 1px solid #343c6b; color: var(--ivory); padding: 8px 14px; border-radius: 8px; font-weight: 580; font-size: 14px; cursor: pointer; }
-  body.deskmode:not(.onboarding) .refreshtxt:hover { background: var(--surface); }
+  body.deskmode:not(.onboarding):not(.tablet) .bar-end { gap: 12px; }
+  body.deskmode:not(.onboarding):not(.tablet) .kofibtn { display: inline-flex; align-items: center; gap: 6px; background: #ff5e5b; border: 1px solid #ff5e5b; color: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 580; text-decoration: none; font-size: 14px; }
+  body.deskmode:not(.onboarding):not(.tablet) .kofibtn:hover { background: #ff7a77; border-color: #ff7a77; }
+  body.deskmode:not(.onboarding):not(.tablet) .refreshtxt { display: inline-flex; align-items: center; background: transparent; border: 1px solid #343c6b; color: var(--ivory); padding: 8px 14px; border-radius: 8px; font-weight: 580; font-size: 14px; cursor: pointer; }
+  body.deskmode:not(.onboarding):not(.tablet) .refreshtxt:hover { background: var(--surface); }
   body.deskmode .chip { background: transparent; padding: 4px 12px 4px 4px; }
   body.deskmode.reviewing .view-head { gap: 16px; margin: 6px 0 10px; }
   body.deskmode.reviewing .view-head .back { border-radius: 8px; min-height: 40px; font-weight: 580; background: transparent; border: 1px solid #343c6b; }
@@ -344,6 +342,9 @@ body.reviewing .info-col { background: var(--grad); }
   body.deskmode .dtop { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 28px; padding: 12px 32px; background: rgba(13,16,32,.72); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.55; }
   body.deskmode .bar { display: none; }
   body.deskmode.onboarding .dtop { display: none; }
+  /* tablets use the computer review but keep the app's header: the computer header leads to the dashboard */
+  body.deskmode.tablet .dtop { display: none; }
+  body.deskmode.tablet .bar { display: flex; }
   .dtop .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 21px; letter-spacing: -.02em; text-decoration: none; }
   .dtop .brand img { border-radius: 9px; }
   .dtop nav { display: flex; gap: 2px; }
