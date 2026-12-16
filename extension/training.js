@@ -142,7 +142,9 @@ window.KBTraining = (() => {
           <div class="trn-field"><span>${t("Strength")}</span>${seg("mode", [["me", me ? t("Your rating ({n})", { n: me }) : t("Your rating")], ["adapt", t("Adaptive")], ["fixed", t("Choose")]])}</div>
           <div class="trn-field" data-elo ${c.mode === "fixed" ? "" : "hidden"}><span>${t("Elo")}</span><div class="trn-elo"><input type="range" min="${ELO_MIN}" max="${ELO_MAX}" step="50" value="${c.elo}" aria-label="${t("Elo")}"><b>${c.elo}</b></div></div>
           <p class="trn-small" data-modehint>${modeHint(c)}</p>
-          <p class="trn-small" data-engine>&nbsp;</p>
+          ${canMaia() ? `<div class="trn-field"><span>${t("Engine")}</span>${seg("engine", [["maia", t("Maia (human-like)")], ["sf", "Stockfish"]])}</div>
+          <p class="trn-small" data-engine>&nbsp;</p>` : ""}
+          <div class="trn-dl" data-dl hidden><i class="trn-bgbar"><i></i></i><span></span></div>
           <button class="trn-btn primary" data-coach>${t("Start game")}</button></div></div>`;
     }
     function modeHint(c) {
@@ -159,12 +161,35 @@ window.KBTraining = (() => {
         box.querySelector("[data-elo]").hidden = c.mode !== "fixed";
         box.querySelector("[data-modehint]").textContent = modeHint(c);
         if (g === "color") box.querySelector(".trn-mini").innerHTML = boardSvg(startFen, c.color === "b");
+        if (g === "engine") engineHint();
       }));
       const r = box.querySelector("[data-elo] input"), out = box.querySelector("[data-elo] b");
       r.oninput = () => { c.elo = +r.value; out.textContent = r.value; };
       r.onchange = save;
-      box.querySelector("[data-coach]").onclick = () => start([coachJob()], 0, t("Coach"));
-      maiaOk().then((ok) => { const el = box.querySelector("[data-engine]"); if (el) el.textContent = ok ? t("The coach uses Maia and plays like a human of that rating.") : t("The coach uses a held-back Stockfish. For more human-like moves, download Maia in the settings."); });
+      const engineHint = () => maiaOk().then((ok) => {
+        const el = box.querySelector("[data-engine]"); if (!el) return;
+        el.textContent = c.engine === "sf" ? t("A held-back Stockfish: mostly strong moves with a mistake now and then. Plays less like a human.")
+          : ok ? t("Maia was trained on millions of human games and plays like a person of that rating.")
+          : t("Maia is downloaded once when you start the first game (about {mb}). After that it runs on your device, also offline.", { mb: KBEngines.fmt(KBEngines.MODELS.maia.size) });
+      });
+      engineHint();
+      const go = box.querySelector("[data-coach]"), dl = box.querySelector("[data-dl]");
+      go.onclick = async () => {
+        if (c.engine !== "sf" && canMaia() && !(await maiaOk())) { // Maia first: download it with a progress bar, then start
+          go.disabled = true; dl.hidden = false;
+          const bar = dl.querySelector("i i"), txt = dl.querySelector("span");
+          txt.textContent = t("Downloading Maia …");
+          try {
+            await KBEngines.install("maia", (got, total) => { bar.style.width = ((got / total) * 100).toFixed(1) + "%"; txt.textContent = `${t("Downloading Maia …")} ${KBEngines.fmt(got)} / ${KBEngines.fmt(total)}`; });
+          } catch (e) {
+            go.disabled = false; dl.hidden = true;
+            return env.toast(e && e.message === "checksum" ? t("Download was damaged – please try again") : t("Download failed – check your connection"));
+          }
+          go.disabled = false; dl.hidden = true; engineHint();
+          if (!box.isConnected) return; // the user left the page meanwhile
+        }
+        start([coachJob()], 0, t("Coach"));
+      };
     }
     const card = (c) => `<button class="trn-card" ${c.attr}>${boardSvg(c.fen, c.flip)}<span class="trn-cap"><b>${c.lead || ""}${esc(c.title)}</b>${c.done ? `<i class="trn-ok" title="${t("Solved")}">✓</i>` : ""}</span><span class="trn-sub">${esc(c.sub)}</span></button>`;
     function pageWeak() {
@@ -564,23 +589,23 @@ window.KBTraining = (() => {
     const clampElo = (n) => Math.max(ELO_MIN, Math.min(ELO_MAX, Math.round(n / 10) * 10));
     const myRating = () => { const r = env.rating ? +env.rating() || 0 : 0; return r > 0 ? r : 0; };
     function coachCfg() { // kept in the training progress, so it syncs with it
-      const d = { color: "w", mode: myRating() ? "me" : "adapt", elo: clampElo(myRating() || 1200), adapt: 0 };
+      const d = { color: "w", mode: myRating() ? "me" : "adapt", elo: clampElo(myRating() || 1200), adapt: 0, engine: "maia" };
       if (!P.coach || typeof P.coach !== "object") P.coach = {};
       Object.keys(d).forEach((k) => { if (P.coach[k] === undefined) P.coach[k] = d[k]; });
       return P.coach;
     }
     const startElo = (c) => clampElo(c.mode === "fixed" ? c.elo : c.mode === "adapt" ? c.adapt || myRating() || 1200 : myRating() || 1200);
-    const coachJob = () => { const c = coachCfg(), side = c.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : c.color; return { type: "coach", key: "coach", side, fen: startFen, mode: c.mode, elo: startElo(c) }; };
-    async function maiaOk() {
-      try { return !!(env.maia && env.maia() && window.KBMaia && window.KBEngines && (await KBEngines.installed("maia"))); } catch { return false; }
-    }
+    const coachJob = () => { const c = coachCfg(), side = c.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : c.color; return { type: "coach", key: "coach", side, fen: startFen, mode: c.mode, elo: startElo(c), engine: c.engine }; };
+    // Maia needs its scripts on the page; the extension's dashboard and the web app both have them
+    const canMaia = () => !!(window.KBMaia && window.KBEngines && KBEngines.MODELS && KBEngines.MODELS.maia);
+    async function maiaOk() { try { return canMaia() && (await KBEngines.installed("maia")); } catch { return false; } }
     const coachName = () => `${t("Coach")} (${T.c.elo})`;
     const coachWho = () => { $("#trTop").innerHTML = `<span class="trn-pc ${T.job.side === "w" ? "b" : "w"}"></span><b>${esc(coachName())}</b>`; };
     const sayC = (text, extra) => { T.c.chat.push({ text, ...extra }); };
     async function coachStart(id) {
       const { job } = T;
       T.c = { elo: job.elo, mode: job.mode, takes: TAKES, asks: 0, chat: [], n: {}, moves: 0, over: null, maia: false };
-      panel(); T.c.maia = await maiaOk();
+      panel(); T.c.maia = job.engine !== "sf" && (await maiaOk());
       if (!alive(id)) return;
       coachWho();
       sayC(t("Hi! I play at about {elo} today.", { elo: T.c.elo }) + " " + (T.c.mode === "adapt" ? t("I get stronger when you play well and weaker after mistakes.") + " " : "") + t("You can take back up to {n} moves.", { n: TAKES }));

@@ -741,5 +741,11 @@
   "After that: {moves}.": "Danach: {moves}.",
   "Along this line you lose material worth {n} pawns.": "In dieser Folge verlierst du Material im Wert von {n} Bauern.",
   "Along this line you lose a pawn.": "In dieser Folge verlierst du einen Bauern.",
-  "Show the answer again": "Antwort nochmal zeigen"
+  "Show the answer again": "Antwort nochmal zeigen",
+  "Engine": "Engine",
+  "Maia (human-like)": "Maia (menschlich)",
+  "A held-back Stockfish: mostly strong moves with a mistake now and then. Plays less like a human.": "Ein gebremstes Stockfish: meist starke Züge mit gelegentlichen Fehlern. Spielt weniger wie ein Mensch.",
+  "Maia was trained on millions of human games and plays like a person of that rating.": "Maia wurde mit Millionen menschlicher Partien trainiert und spielt wie ein Mensch dieser Wertung.",
+  "Maia is downloaded once when you start the first game (about {mb}). After that it runs on your device, also offline.": "Maia wird beim Start der ersten Partie einmalig heruntergeladen (etwa {mb}). Danach läuft es auf deinem Gerät, auch offline.",
+  "Downloading Maia …": "Maia wird heruntergeladen …"
 };

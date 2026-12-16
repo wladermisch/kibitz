@@ -148,3 +148,5 @@ html:has(body.trn-open), body.trn-open { overflow: hidden; overscroll-behavior: 
   .trn-msg p { font-size: 13.5px; } .trn-av { width: 26px; height: 26px; font-size: 15px; } .trn-chat { gap: 6px; }
 }
 @media (max-width: 560px) { .trn-coach .trn-mini { display: none; } .trn-coach .trn-btn.primary { width: 100%; } .trn-seg button { flex: 1 1 auto; padding: 6px 10px; } }
+.trn-dl { display: grid; gap: 6px; margin-top: 14px; max-width: 420px; color: var(--t-text); font-size: 13.5px; } .trn-dl[hidden] { display: none; }
+.trn-dl .trn-bgbar { order: 0; } .trn-dl .trn-bgbar i { width: 0; }
