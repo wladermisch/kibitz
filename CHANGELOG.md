@@ -1,7 +1,7 @@
 ﻿# Changelog
 
 ## Unreleased
-- Fix (extension): reviewing a game against the chess.com coach or a bot closed again right away on the play page (its address holds no game id); the review now stays open there.
+- Fix (extension): games against the chess.com coach or a bot could not be reviewed: Kibitz loaded a different live game with the same number and closed again. Their moves now come from the board on the page.
 - Fix: the phone review did not fit in Safari with its address bar. The head is now one line (date, result, opening; the names stand at the board) and the board gets smaller when the screen is short, so the coach text and the button bar always fit. The coach bubble keeps the same height from move to move (room for the move and two lines of text); the result of the game stands beside the last move. Phones no longer show Maia's moves (no room), and nothing can push the page wider than the screen anymore (it moved sideways between moves).
 - Phones: the button bar at the bottom no longer zooms on a quick double tap, and the settings explain that Maia plays in the coach while its move estimation needs a larger screen.
 - Tablets held sideways (iPad) show the review like a computer: board as high as the screen, panel with Maia beside it.

@@ -20,9 +20,9 @@ KB_I18N.ready.then(() => {
   ];
 
   function parseGame(str) {
-    // Spiele gegen Coach/Bots (/game/coach/ID) liegen beim Live-Endpunkt
-    let m = /game\/(?:coach|computer)\/(\d{5,})/.exec(str);
-    if (m) return { kind: "live", id: m[1] };
+    // games against the coach or a bot (/game/coach/ID): their ids are not live game ids, the PGN comes from the page
+    let m = /game\/(coach|computer)\/(\d{5,})/.exec(str);
+    if (m) return { kind: m[1], id: m[2] };
     m = /(live|daily)\/(?:game\/)?(\d{5,})/.exec(str);
     if (m) return { kind: m[1], id: m[2] };
     m = /game\/(\d{5,})/.exec(str);

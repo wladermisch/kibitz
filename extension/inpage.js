@@ -63,7 +63,32 @@
     return out;
   }
   // ---------- Partie laden ----------
+  // the PGN of the game on this page, from the board itself (detect-main.js in the page's world)
+  function pagePgn() {
+    return new Promise((res) => {
+      const on = (e) => { clearTimeout(to); document.removeEventListener("fgr-pgn", on); res(String(e.detail || "")); };
+      const to = setTimeout(() => { document.removeEventListener("fgr-pgn", on); res(""); }, 1500);
+      document.addEventListener("fgr-pgn", on);
+      document.dispatchEvent(new CustomEvent("fgr-get-pgn"));
+    });
+  }
   async function loadPgn(id, kind) {
+    // games against the coach or a bot: not in the public data (the same number is a different live game there)
+    if (kind === "coach" || kind === "computer") {
+      for (let i = 0; i < 10; i++) {
+        if (location.pathname.includes(id)) {
+          const pgn = await pagePgn(), cut = pgn.indexOf("\n\n");
+          if (cut > 0 && /\d\./.test(pgn.slice(cut))) {
+            // only the game itself: drop comments and side lines explored on the board
+            let body = pgn.slice(cut).replace(/\{[^}]*\}/g, "");
+            while (/\([^()]*\)/.test(body)) body = body.replace(/\([^()]*\)/g, "");
+            return pgn.slice(0, cut) + body;
+          }
+        }
+        await new Promise((r) => setTimeout(r, 500)); // the board fills in after the page loads
+      }
+      throw new Error(t("Game not found"));
+    }
     let info = null;
     for (const k of kind ? [kind] : ["live", "daily"]) {
       try { info = await jget(`https://www.chess.com/callback/${k}/game/${id}`); break; } catch {}
