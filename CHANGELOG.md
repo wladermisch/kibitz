@@ -3,6 +3,7 @@
 ## Unreleased
 - New: Coach in Training. Play a whole game against the computer at your chess.com rating, at a level you choose, or adaptively (good moves make the coach stronger, mistakes weaker; the level is kept). The coach comments on every move, names book openings, allows up to 3 takebacks and, after some mistakes, asks whether you want to take the move back. With Maia downloaded it plays like a human of that rating, otherwise a held-back Stockfish.
 - New: a Back button in the trainer (also the left arrow key) takes your last move and the answer back, to look for a better one.
+- New: after a wrong move the trainer plays the opponent's answer and the engine's follow-up on the board (up to four moves) and says what the line costs, e.g. "Qxg5+, after that hxg5, Bxc5: you lose material worth 3 pawns". "Show the answer again" replays it.
 - Changed: after a good but not best move the trainer now always offers to look for the better one, also in endgames.
 
 ## 0.7.6

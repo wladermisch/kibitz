@@ -737,5 +737,9 @@
   "Back": "Zurück",
   "It is only a little stronger.": "Er ist nur etwas stärker.",
   "Taken back. You have 1 takeback left.": "Zurückgenommen. Du hast noch 1 Zurücknahme.",
-  "Taken back. You have {n} takebacks left.": "Zurückgenommen. Du hast noch {n} Zurücknahmen."
+  "Taken back. You have {n} takebacks left.": "Zurückgenommen. Du hast noch {n} Zurücknahmen.",
+  "After that: {moves}.": "Danach: {moves}.",
+  "Along this line you lose material worth {n} pawns.": "In dieser Folge verlierst du Material im Wert von {n} Bauern.",
+  "Along this line you lose a pawn.": "In dieser Folge verlierst du einen Bauern.",
+  "Show the answer again": "Antwort nochmal zeigen"
 };

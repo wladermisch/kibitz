@@ -382,7 +382,45 @@ window.KBTraining = (() => {
       if (job.type === "coach") coachMove(id, e); else if (job.type === "mistake") mistakeMove(id, e); else endgameMove(id, e);
     }
     function good(e, text) { e.ok = true; e.text = text; T.log.push(e); board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); }
-    function wrong(e, text) { T.fails++; T.state = "fail"; T.fail = { ...e, text }; T.showSol = false; board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); KBBoard.sound("wrong"); panel(); }
+    function wrong(e, text, line) {
+      T.fails++; T.state = "fail"; T.fail = { ...e, text, line: lineOf(line), shown: [] }; T.showSol = false;
+      board.setBadge(e.mv.to, CLS[e.cls].sym, CLS[e.cls].col); KBBoard.sound("wrong"); panel();
+      showLine(T.fail);
+    }
+    // ----- what the opponent would do: the engine's line after a wrong move, played on the board -----
+    const lineOf = (l) => (l && l.pv && l.pv.length ? l.pv.slice(0, 4) : l && l.uci ? [l.uci] : []);
+    const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    const material = (g, c) => g.board().flat().reduce((a, x) => a + (x ? (x.color === c ? 1 : -1) * VALUE[x.type] : 0), 0);
+    // the opponent's answer in words, then the rest of the line and what it costs
+    function lineText(fen, l) {
+      const first = replyText(fen, l), pv = lineOf(l); if (pv.length < 2) return first;
+      const g = new Chess(fen), me = g.turn() === "w" ? "b" : "w", start = material(g, me), said = [];
+      try { pv.forEach((u, i) => { const mv = g.move(asMove(u)); if (i) said.push(sayFull(mv)); }); } catch { return first; }
+      const lost = start - material(g, me);
+      return `${first} ${t("After that: {moves}.", { moves: said.join(", ") })}${lost >= 2 ? " " + t("Along this line you lose material worth {n} pawns.", { n: lost }) : lost === 1 ? " " + t("Along this line you lose a pawn.") : ""}`;
+    }
+    let lineRun = 0;
+    async function showLine(f) {
+      if (!f || !f.line.length) return;
+      const my = ++lineRun, g = new Chess(T.ch.fen()), id = run;
+      f.playing = true; panel();
+      for (let i = 0; i < f.line.length; i++) {
+        await sleep(i ? 950 : 750);
+        if (!alive(id) || T.fail !== f || T.state !== "fail" || my !== lineRun) return;
+        let mv; try { mv = g.move(asMove(f.line[i])); } catch { break; }
+        board.applyMove(mv, true); KBBoard.sound(KBBoard.sndFor(mv, g.inCheck())); f.shown.push(mv);
+      }
+      f.playing = false; panel();
+    }
+    // puts the board back to the wrong move, before Retry, the solution or a replay
+    async function hideLine(f) {
+      lineRun++; if (!f) return; f.playing = false;
+      while (f.shown.length) await board.undoMove(f.shown.pop());
+    }
+    async function lineAgain() {
+      const f = T && T.fail; if (!f || T.state !== "fail" || f.playing) return;
+      await hideLine(f); board.setBadge(f.mv.to, CLS[f.cls].sym, CLS[f.cls].col); board.setLast(f.mv.from, f.mv.to); showLine(f);
+    }
     async function opponent(id, uci, wait = 600) {
       T.state = "wait"; panel(); await sleep(wait); if (!alive(id)) return false;
       const mv = T.ch.move(asMove(uci)), last = T.log[T.log.length - 1];
@@ -401,7 +439,7 @@ window.KBTraining = (() => {
       const { m } = T.job, first = !T.log.length, same = first && e.uci === m.uci, isBest = !same && (e.uci === e.before[0].uci || (first && e.uci === m.best));
       e.cls = same ? m.cls : isBest ? "best" : clsOf(e.loss);
       if (same || !["best", "excellent", "good"].includes(e.cls)) {
-        return wrong(e, `${same ? t("That is the move from your game.") : t("This costs {n}% win chance.", { n: Math.round(e.loss * 100) })} ${e.after ? replyText(T.ch.fen(), e.after[0]) : ""} ${e.after ? evalText(e) : ""}`);
+        return wrong(e, `${same ? t("That is the move from your game.") : t("This costs {n}% win chance.", { n: Math.round(e.loss * 100) })} ${e.after ? lineText(T.ch.fen(), e.after[0]) : ""} ${e.after ? evalText(e) : ""}`, e.after && e.after[0]);
       }
       // a decent move, but a better one exists: every time, the player decides whether to look for it
       if (!isBest && (e.cls === "good" || betterExists(e))) return offerBetter(e, accept);
@@ -463,8 +501,9 @@ window.KBTraining = (() => {
         const loss = winOf(b[0]) - (1 - winOf(a[0]));
         if (loss <= 0.05) { // not the solution, but no mistake either
           T.fails--; f.cls = "good"; f.ok = true; f.text = t("A good move. The puzzle is looking for an even better one."); board.setBadge(e.mv.to, CLS.good.sym, CLS.good.col);
-        } else f.text = `${t("There is something better.")} ${replyText(fen, a[0])}`;
+        } else { f.text = `${t("There is something better.")} ${lineText(fen, a[0])}`; f.line = lineOf(a[0]); }
         panel();
+        if (!f.ok) showLine(f);
       }).catch(() => {});
     }
 
@@ -498,7 +537,7 @@ window.KBTraining = (() => {
       const bad = win ? !ch.isCheckmate() && (e.over || e.win < 0.7) : e.win < 0.3;
       if (bad) {
         if (["best", "excellent", "good"].includes(e.cls)) e.cls = "mistake";
-        return wrong(e, ch.isStalemate() ? t("Stalemate: your opponent has no move, so it is a draw.") : `${win ? t("Now the win is gone.") : t("Now the position is lost.")} ${e.after ? replyText(ch.fen(), e.after[0]) : ""}`);
+        return wrong(e, ch.isStalemate() ? t("Stalemate: your opponent has no move, so it is a draw.") : `${win ? t("Now the win is gone.") : t("Now the position is lost.")} ${e.after ? lineText(ch.fen(), e.after[0]) : ""}`, e.after && e.after[0]);
       }
       const exact = e.cls === "best";
       if (!["best", "excellent", "good"].includes(e.cls)) e.cls = "good"; // still reaches the goal
@@ -675,6 +714,7 @@ window.KBTraining = (() => {
       const f = T.fail, id = run;
       if (!f) return loadJob();
       T.state = "wait"; T.fail = null; T.showSol = false; T.hintShown = false;
+      await hideLine(f); if (!alive(id)) return;
       T.ch.undo(); board.setHint(null); await board.undoMove(f.mv);
       if (!alive(id)) return;
       ready();
@@ -684,6 +724,7 @@ window.KBTraining = (() => {
       const f = T && T.fail, id = run; if (!f) return;
       const best = f.best || f.before[0].uci, r = tryMove(f.fen, best); if (!r || !r.mv) return;
       T.hints++; T.showSol = true; T.state = "wait"; panel();
+      await hideLine(f); if (!alive(id)) return;
       T.ch.undo(); await board.undoMove(f.mv); if (!alive(id)) return;
       board.applyMove(r.mv, true); KBBoard.sound(KBBoard.sndFor(r.mv, r.g.inCheck())); board.setBadge(r.mv.to, CLS.best.sym, CLS.best.col);
       f.sol = { title: sayFull(r.mv), text: whyMove(f.fen, best, f.before ? f.before[0] : null), mv: r.mv };
@@ -754,7 +795,8 @@ window.KBTraining = (() => {
       } else if (state === "check") say1(t("Checking your move …"));
       else if (state === "fail") {
         if (T.fail) h += row(T.fail.cls, T.fail.title, T.fail.text, T.fail.ok ? "ok" : "no"); else say1(t("The game is drawn, so the win is gone."));
-        btn("trRetry", t("Retry"), true); if (T.fail && job.type !== "opening") btn("trSol", t("Show solution")); if (more) btn("trNext", t("Skip"));
+        btn("trRetry", t("Retry"), true); if (T.fail && job.type !== "opening") btn("trSol", t("Show solution"));
+        if (T.fail && T.fail.line && T.fail.line.length && !T.fail.playing) btn("trLine", t("Show the answer again")); if (more) btn("trNext", t("Skip"));
       } else if (state === "shown") {
         h += row("best", T.fail.sol.title, T.fail.sol.text, "ok"); btn("trAgain", t("Play it yourself"), true); if (more) btn("trNext", t("Skip"));
       } else if (state === "learned") { say1(t("That is the whole line. Now try it without help.")); btn("trRecall", t("Play from memory"), true); btn("trOver", t("Once more with arrows")); }
@@ -764,7 +806,7 @@ window.KBTraining = (() => {
       }
       $("#trRes").innerHTML = h; $("#trBtns").innerHTML = B.join("");
       const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-      on("#trHint", hint); on("#trReplay", replay); on("#trNext", next); on("#trRetry", retry); on("#trSol", solution); on("#trAgain", afterSolution); on("#trDone", close); on("#trOver", loadJob); on("#trLook", lookAgain); on("#trTake", takeIt); on("#trUndo", back);
+      on("#trHint", hint); on("#trReplay", replay); on("#trNext", next); on("#trRetry", retry); on("#trSol", solution); on("#trAgain", afterSolution); on("#trDone", close); on("#trOver", loadJob); on("#trLook", lookAgain); on("#trTake", takeIt); on("#trUndo", back); on("#trLine", lineAgain);
       on("#trRecall", () => { T.jobs[T.i] = openingJob(job.o, true); loadJob(); });
       const last = [...$("#trRes").querySelectorAll(".trn-verdict")].pop(); // start of the newest card, not its end
       $("#trRes").scrollTop = last ? last.offsetTop - $("#trRes").offsetTop : 0;
