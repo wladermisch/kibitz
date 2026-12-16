@@ -491,7 +491,8 @@
     const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     col.style.removeProperty("--pb");
     const top = board.getBoundingClientRect().top + (window.scrollY || 0);
-    const below = bot.offsetHeight + (coach ? parseFloat(getComputedStyle(coach).marginTop) || 0 : 0) + 74 + (bar ? bar.offsetHeight : 72); // 74: a two-line coach bubble
+    const bub = $("#bubble"), bh = bub ? parseFloat(getComputedStyle(bub).minHeight) || 92 : 92; // the bubble's fixed room: move line and two lines of text
+    const below = bot.offsetHeight + (coach ? parseFloat(getComputedStyle(coach).marginTop) || 0 : 0) + bh + 6 + (bar ? bar.offsetHeight : 72);
     const size = Math.floor(Math.min(window.innerWidth, h - top - below));
     if (size < window.innerWidth) col.style.setProperty("--pb", Math.max(240, size) + "px");
   }

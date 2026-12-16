@@ -222,6 +222,13 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
   body.reviewing .view-head { padding-bottom: 6px; }
   /* the board shrinks when the screen is short (fitPhone in app.js sets --pb): names and bars keep its width */
   body.reviewing .board-col { max-width: var(--pb, 100%); }
+  /* the bubble always keeps room for the move line and two lines of text, so it does not jump between moves */
+  body.reviewing .bubble { min-height: 92px; }
+  /* Maia in one line below the bubble */
+  body.reviewing .maia { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 6px 10px; }
+  body.reviewing .maia .mh { margin: 0; flex: none; }
+  body.reviewing .maia .mrow { flex-wrap: nowrap; overflow: hidden; }
+  body.reviewing .maia .mm { flex: none; white-space: nowrap; }
   #progress, #viewErr { margin-left: 12px; margin-right: 12px; }
   .strip { display: flex; align-items: center; gap: 2px; overflow-x: auto; padding: 6px 12px; scrollbar-width: none; background: var(--ink); border-bottom: 1px solid var(--line); position: sticky; top: calc(env(safe-area-inset-top) + 50px); z-index: 4; }
   .strip::-webkit-scrollbar { display: none; }
