@@ -108,4 +108,5 @@ Object.assign((window.KB_LOCALES = window.KB_LOCALES || {
   "Forward": "Vor",
   "Next key moment": "Nächster Schlüsselmoment",
   "Close": "Schließen",
+  "On a phone Maia plays against you in the coach. Its move estimation in the review needs a larger screen (tablet or computer).": "Auf dem Handy spielt Maia im Coach gegen dich. Die Zugschätzung in der Analyse braucht einen größeren Bildschirm (Tablet oder Computer).",
 });

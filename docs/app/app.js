@@ -512,6 +512,15 @@
     const bw = Math.floor(Math.max(260, Math.min(window.innerHeight - y - bars - 14, window.innerWidth - 600, 900)));
     grid.style.setProperty("--bw", bw + "px");
   }
+  // Safari zooms on a fast second tap even with touch-action: the second tap of a quick pair is handled here (it still steps a move)
+  (() => {
+    let last = 0;
+    $("#actbar").addEventListener("touchend", (e) => {
+      const now = Date.now();
+      if (now - last < 350) { e.preventDefault(); const b = e.target.closest("button"); if (b && !b.disabled) b.click(); }
+      last = now;
+    }, { passive: false });
+  })();
   const relayout = () => requestAnimationFrame(() => {
     // turning a tablet switches between the phone and the computer review
     const was = document.body.classList.contains("deskmode");
