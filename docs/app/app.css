@@ -216,6 +216,12 @@ button, .btn, .tabs a, .actbar { -webkit-user-select: none; user-select: none; -
   body.reviewing .view-head .back span { display: none; }
   body.reviewing .view-head .back { min-width: 40px; padding: 0 10px; }
   .view-head .title b { font-size: 17px; }
+  /* in the review the names are already above and below the board: the head is one line (date, result, opening), which leaves room in Safari with its address bar */
+  body.reviewing .view-head:has(~ #review:not([hidden])) #vTitle { display: none; }
+  body.reviewing .view-head:has(~ #review:not([hidden])) small { color: var(--ivory); font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.reviewing .view-head { padding-bottom: 6px; }
+  /* the board shrinks when the screen is short (fitPhone in app.js sets --pb): names and bars keep its width */
+  body.reviewing .board-col { max-width: var(--pb, 100%); }
   #progress, #viewErr { margin-left: 12px; margin-right: 12px; }
   .strip { display: flex; align-items: center; gap: 2px; overflow-x: auto; padding: 6px 12px; scrollbar-width: none; background: var(--ink); border-bottom: 1px solid var(--line); position: sticky; top: calc(env(safe-area-inset-top) + 50px); z-index: 4; }
   .strip::-webkit-scrollbar { display: none; }

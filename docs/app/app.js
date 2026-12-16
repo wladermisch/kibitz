@@ -483,7 +483,20 @@
   let V = null; // { rec, ply, flipped, best }
   // On computers board and side panel fill the window height exactly: measured, because the header and the
   // title above the board change their height (long names, zoom)
+  // Phones: the review is one fixed screen. In Safari with its address bar there is less height than in the installed app,
+  // so the board gets smaller until the coach bubble and the button bar fit below it.
+  function fitPhone() {
+    const col = $(".board-col"), board = $("#board"), bot = $("#pbBot"), bar = $(".actbar"), coach = $(".coach");
+    if (!col || !board || col.offsetParent === null) return;
+    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    col.style.removeProperty("--pb");
+    const top = board.getBoundingClientRect().top + (window.scrollY || 0);
+    const below = bot.offsetHeight + (coach ? parseFloat(getComputedStyle(coach).marginTop) || 0 : 0) + 74 + (bar ? bar.offsetHeight : 72); // 74: a two-line coach bubble
+    const size = Math.floor(Math.min(window.innerWidth, h - top - below));
+    if (size < window.innerWidth) col.style.setProperty("--pb", Math.max(240, size) + "px");
+  }
   function fitDesk() {
+    if (!document.body.classList.contains("deskmode") && current === "view" && window.innerWidth < 760) return fitPhone();
     if (!document.body.classList.contains("deskmode") || current !== "view") return;
     const grid = $(".review-grid"), col = $(".board-col"), top = $("#pbTop");
     if (!grid || !col || !top || grid.offsetParent === null) return;
@@ -492,6 +505,7 @@
     grid.style.setProperty("--bw", bw + "px");
   }
   window.addEventListener("resize", () => requestAnimationFrame(fitDesk));
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => requestAnimationFrame(fitDesk));
   function openRecord(rec) {
     show("view");
     $("#progress").hidden = true; $("#viewErr").textContent = "";
