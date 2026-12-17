@@ -1122,13 +1122,15 @@
     const fillLeft = !V.flipped, onFill = w >= 0.5, txtLeft = onFill === fillLeft;
     $("#hTxt").className = (txtLeft ? "left " : "right ") + (onFill ? "on-light" : "on-dark");
     const so = $("#strip .mv.on"), sb = $("#strip");
-    if (so) sb.scrollLeft = so.offsetLeft - sb.clientWidth / 2 + so.clientWidth / 2;
+    // measured on screen: offsetLeft/offsetTop count from the nearest positioned parent, not from the list itself
+    const centre = (box, el, x) => { const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(); if (x) box.scrollLeft += r.left - b.left - box.clientWidth / 2 + r.width / 2; else box.scrollTop += r.top - b.top - box.clientHeight / 2 + r.height / 2; };
+    if (so) centre(sb, so, true);
     const ra = runAcc(rec);
     document.querySelectorAll(".pacc[data-c]").forEach((e) => { const v = ra ? ra[ply][e.dataset.c] : rec.acc[e.dataset.c]; e.querySelector("b").textContent = v == null ? "–" : f1(v); });
     const atStart = !V.vr && ply === 0, atEnd = V.vr ? V.vr.i === V.vr.moves.length : ply === rec.moves.length;
     $("#aPrev").disabled = atStart; $("#aNext").disabled = atEnd;
     const on = $("#moves .mv.on"), box = $("#moves");
-    if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2 + on.clientHeight / 2;
+    if (on) centre(box, on, false);
     $("#cFirst").disabled = $("#cPrev").disabled = atStart;
     $("#cNext").disabled = atEnd; $("#cLast").disabled = !V.vr && ply === rec.moves.length;
   }
