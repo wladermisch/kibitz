@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kibitz",
   "version": "0.8.0",
-  "description": "Free game review with local Stockfish right on chess.com – plus a dashboard with statistics for your account.",
+  "description": "Free game review with local Stockfish right on chess.com – plus a dashboard with statistics for your chess.com and Lichess accounts.",
   "permissions": [
     "offscreen",
     "storage",
@@ -52,6 +52,17 @@
       ],
       "world": "MAIN",
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://lichess.org/*"
+      ],
+      "js": [
+        "i18n.js",
+        "locales/de.js",
+        "lichess.js"
+      ],
+      "run_at": "document_idle"
     },
     {
       "matches": [

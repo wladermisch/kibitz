@@ -114,7 +114,7 @@
     syncDeskClass();
     if (TRAINING.isOpen()) TRAINING.close(true); // back button while a puzzle is open
     if (!h.startsWith("#/training")) TRAINING.stopBackground();
-    if (!USER) { stopRun(); show("onboard"); return; }
+    // a game opens without an account too (a Lichess game from the computer dashboard, an imported PGN)
     const m = /^#\/game\/(.+)$/.exec(h);
     if (m) {
       let id; try { id = decodeURIComponent(m[1]); } catch { id = m[1]; }
@@ -122,6 +122,7 @@
       dbGet(id).then((rec) => { if (location.hash !== h) return; if (rec) openRecord(rec); else { history.replaceState(null, "", "#/"); route(); } });
       return;
     }
+    if (!USER) { stopRun(); show("onboard"); return; }
     stopRun();
     // back to the dashboard page the review was opened from (desk-boot.js remembers it)
     if (wantDash() && !/[?&](url|text|title)=/.test(location.search)) { location.replace(/^dash\.html(#[\w/-]*)?$/.test(sessionStorage.getItem("kb-ret") || "") ? sessionStorage.getItem("kb-ret") : "dash.html"); return; }
@@ -430,8 +431,20 @@
         startGame({ id: "pgn-" + hash(text), pgn: text, ts: Date.now() });
         return;
       }
+      // a Lichess link: lichess.org/ID (8 characters, a longer one names the side), its PGN is public
+      const li = /lichess\.org\/(?:game\/export\/)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?\b/i.exec(text);
+      if (li) {
+        const known = await dbGet(li[1]);
+        if (known) { startGame({ id: li[1] }); return; }
+        const r = await fetch(`https://lichess.org/game/export/${li[1]}?clocks=false&evals=false&literate=false`, { headers: { Accept: "application/x-chess-pgn" } });
+        if (!r.ok) throw new Error(r.status === 404 ? t("Game not found") : t("Lichess answered with error {n}", { n: r.status }));
+        const pgn = await r.text();
+        if (!validPgn(pgn)) throw new Error(t("This PGN could not be read."));
+        startGame({ id: li[1], kind: "lichess", pgn, ts: Date.now() });
+        return;
+      }
       const m = /chess\.com\/.*?(?:game\/)?(?:live|daily)\/(\d+)/i.exec(text) || /(\d{7,})/.exec(text);
-      if (!m) throw new Error(t("This is neither a PGN nor a chess.com game link."));
+      if (!m) throw new Error(t("This is neither a PGN nor a chess.com or Lichess game link."));
       const known = await dbGet(m[1]);
       startGame(known ? { id: m[1] } : await findById(m[1]));
     } catch (e) { err.textContent = e.message; }
@@ -913,7 +926,7 @@
     window.postMessage({ kb: "app", id, op, ...extra }, location.origin);
     setTimeout(() => { if (pendingAsk.delete(id)) res(null); }, 5000);
   });
-  const numericId = (id) => /^\d{5,}$/.test(id);
+  const numericId = (id) => /^(\d{5,}|[A-Za-z0-9]{8})$/.test(id); // a game of chess.com (number) or Lichess (8 characters), not an imported PGN
   const packRec = (r) => ({ headers: r.headers, cls: r.cls, fens: r.fens, moves: r.moves, pos: r.pos });
   const toExt = (r) => {
     const H = r.headers || {};
@@ -1113,7 +1126,7 @@
     history.replaceState(null, "", location.pathname + location.hash);
     if (USER && !wantDash()) { history.replaceState(null, "", "#/games"); route(); }
     $("#importText").value = text; $("#importer").open = true;
-    if (/\[|1\./.test(text) || USER) runImport();
+    if (/\[|1\./.test(text) || USER || /lichess\.org\//i.test(text)) runImport();
   }
 
   KB_I18N.ready.then(() => {

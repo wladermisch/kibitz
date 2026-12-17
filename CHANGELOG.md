@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: Lichess. Connect a Lichess account in the settings (or on its own, without chess.com); Kibitz loads its games and counts them in the statistics, ratings, openings, weaknesses and training. With both accounts the overview gets a source filter (chess.com, Lichess or both); ratings stay apart, because they are not comparable. In the extension Lichess games open on Lichess, whose analysis is free; the web app reviews them itself, and Lichess links can be pasted there.
+- New (extension): a Kibitz button in the Lichess header opens the dashboard, and the signed-in Lichess name is detected.
 
 ## 0.8.0
 - Fix (extension): games against the chess.com coach or a bot could not be reviewed: Kibitz loaded a different live game with the same number and closed again. Their moves now come from the board on the page.

@@ -116,6 +116,9 @@ code { background: var(--panel2); padding: 1px 6px; border-radius: 6px; font-siz
 .profile { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .profile img { width: 56px; height: 56px; border-radius: 12px; background: var(--panel2); object-fit: cover; }
 .title-badge { background: #c0392b; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 5px; vertical-align: 2px; }
+/* where a figure comes from when chess.com and Lichess are both connected */
+.src-tag { display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: .01em; color: var(--muted); border: 1px solid var(--line); padding: 0 6px; border-radius: 99px; vertical-align: 2px; font-family: inherit; }
+.li-mark { width: 56px; height: 56px; border-radius: 12px; background: #f2f2f2; color: #161512; display: grid; place-items: center; font-size: 32px; flex: none; }
 .filters { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .filters select { padding: 6px 10px; }
 .bars .mini-bar { height: 6px; background: var(--panel2); border-radius: 4px; overflow: hidden; width: 80px; margin: 0 auto; } .mini-bar i { display: block; height: 100%; background: var(--accent); }

@@ -16,26 +16,30 @@
     balanced: preset("Balanced", "⚖️", Math.max(2, Math.ceil(CORES / 2)), "Half of the processor cores. A good compromise between speed and load."),
     max: preset("Maximum", "🚀", Math.max(2, CORES - 1), "All cores but one. Fastest, with a short burst of full load."),
   };
-  const MODES = tmap({ rapid: "Rapid", blitz: "Blitz", bullet: "Bullet", daily: "Daily" });
+  const MODES = tmap({ rapid: "Rapid", blitz: "Blitz", bullet: "Bullet", daily: "Daily", classical: "Classical" });
   const HOW = tmap({
     checkmated: "Checkmate", resigned: "Resignation", timeout: "Timeout", abandoned: "Abandoned", agreed: "Draw agreed",
     repetition: "Repetition", stalemate: "Stalemate", insufficient: "Insufficient material", "50move": "50-move rule",
     timevsinsufficient: "Timeout vs. insufficient material", win: "Win", aborted: "Aborted",
   });
   const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
-  const DEFAULTS = { lang: "", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", maia: true, hideEngineRow: true, quick: true, quickDepth: 8, decisive: 1500, username: "", historyMonths: 12 };
+  const DEFAULTS = { lang: "", showKofi: true, showNav: true, depth: 14, preset: "balanced", model: "lite", maia: true, hideEngineRow: true, quick: true, quickDepth: 8, decisive: 1500, username: "", lichess: "", source: "all", historyMonths: 12 };
 
   // In the web app, links open the game inside the app instead of on chess.com
   // chess.com opens in a new tab; inside the web app the analysis opens in the same tab
   const TARGET = window.KB_WEB ? "" : 'target="_blank" rel="noopener"';
-  const gameUrl = (kind, id, move) => (window.KB_GAME_URL ? window.KB_GAME_URL(kind, id, move) : `https://www.chess.com/game/${kind || "live"}/${id}?fgr=auto${move ? "&move=" + move : ""}`);
+  // Lichess games open on Lichess, whose own analysis is free (the web app reviews them itself)
+  const gameUrl = (kind, id, move) => (window.KB_GAME_URL ? window.KB_GAME_URL(kind, id, move)
+    : kind === "lichess" ? `https://lichess.org/${id}${move ? "#" + move : ""}`
+    : `https://www.chess.com/game/${kind || "live"}/${id}?fgr=auto${move ? "&move=" + move : ""}`);
+  const isLi = (g) => g && (g.s === "li" || g.k === "lichess" || g.kind === "lichess");
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const f1 = (v) => (v == null ? "–" : v.toFixed(1));
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
-  let SET = { ...DEFAULTS }, GAMES = {}, HIST = {}, PROFILE = null, SYNC = { months: {} }, ACCOUNT = null;
+  let SET = { ...DEFAULTS }, GAMES = {}, HIST = {}, PROFILE = null, SYNC = { months: {} }, ACCOUNT = null, LIPROFILE = null, LIACCOUNT = null;
   let filt = { period: "90", mode: "all" }, syncing = false, batch = null;
 
   const TITLES = {
@@ -49,12 +53,13 @@
 
   // ---------- Daten ----------
   async function load() {
-    const r = await chrome.storage.local.get(["settings", "games", "hist", "profile", "sync", "account"]);
+    const r = await chrome.storage.local.get(["settings", "games", "hist", "profile", "sync", "account", "liprofile", "liaccount"]);
     await TRAINING.load();
     SET = { ...DEFAULTS, ...(r.settings || {}) };
     GAMES = r.games || {}; HIST = r.hist || {}; PROFILE = r.profile || null; SYNC = r.sync || { months: {} }; ACCOUNT = r.account || null;
+    LIPROFILE = r.liprofile || null; LIACCOUNT = r.liaccount || null;
     const legacy = SYNC.user || (ACCOUNT && ACCOUNT.username) || SET.username || "";
-    Object.values(HIST).forEach((h) => { if (!h.u && legacy) h.u = legacy; });
+    Object.values(HIST).forEach((h) => { if (!h.u && legacy && !isLi(h)) h.u = legacy; });
     // history from before the opening list (ov) is loaded again once, for the right opening names
     if (Object.values(HIST).some((h) => !h.ov)) SYNC.months = {};
     if (SYNC.months) Object.keys(SYNC.months).forEach((k) => { if (!k.includes(":") && legacy) { SYNC.months[lc(legacy) + ":" + k] = SYNC.months[k]; delete SYNC.months[k]; } });
@@ -76,6 +81,10 @@
     sync(true);
   }
   const user = () => (SET.username || (ACCOUNT && ACCOUNT.username) || "").trim();
+  // the Lichess account (optional): entered in the settings or detected on lichess.org
+  const liUser = () => (SET.lichess || (LIACCOUNT && LIACCOUNT.username) || "").trim();
+  const anyUser = () => user() || liUser();
+  const both = () => !!(user() && liUser());
   function toast(t) {
     const e = $("#toast"); e.textContent = t; e.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(() => (e.hidden = true), 2000);
@@ -93,13 +102,13 @@
   }
   const enc = (u) => encodeURIComponent(lc(u));
   // Which side did the current user play in an analysed game? null = a game of another account
-  const sideOf = (g) => { const u = lc(user()); return u && lc(g.black) === u ? "b" : u && lc(g.white) === u ? "w" : null; };
+  const sideOf = (g) => { const u = lc(isLi(g) ? liUser() : user()); return u && lc(g.black) === u ? "b" : u && lc(g.white) === u ? "w" : null; };
   const myGames = () => Object.values(GAMES).filter((g) => g && g.cnt && sideOf(g));
   // Opening family of a game ("Sicilian Defense") from its first moves, looked up in the Lichess opening list
-  function openingOf(pgn) {
-    if (!pgn || !window.KBOpenings) return "";
+  function openingOf(pgn, list) {
+    if ((!pgn && !list) || !window.KBOpenings) return "";
     try {
-      const body = pgn.replace(/^\[.*\]\s*$/gm, "").replace(/\{[^}]*\}/g, " ").replace(/\([^)]*\)/g, " ");
+      const body = list || pgn.replace(/^\[.*\]\s*$/gm, "").replace(/\{[^}]*\}/g, " ").replace(/\([^)]*\)/g, " ");
       const sans = body.split(/\s+/).filter((w) => w && !/^\d+\.+$/.test(w) && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(w)).slice(0, 30);
       const c = new Chess(), fens = [c.fen()];
       for (const s of sans) { if (!c.move(s)) break; fens.push(c.fen()); }
@@ -131,31 +140,13 @@
     };
   }
   async function sync(force) {
-    const u = user();
-    if (!u || syncing) return;
-    syncing = true; setSync(t("Loading profile …"));
+    if (!anyUser() || syncing) return;
+    syncing = true;
     try {
-      const [player, stats] = await Promise.all([api(`/player/${enc(u)}`), api(`/player/${enc(u)}/stats`)]);
-      if (!player) throw new Error(t("Account “{u}” not found", { u }));
-      PROFILE = { username: player.username || u, player, stats, fetchedAt: Date.now() };
-      const arc = await api(`/player/${enc(u)}/games/archives`);
-      let urls = (arc && arc.archives) || [];
-      if (SET.historyMonths > 0) urls = urls.slice(-SET.historyMonths);
-      const months = SYNC.months || {};
-      let i = 0;
-      for (const url of [...urls].reverse()) {
-        i++;
-        const key = u.toLowerCase() + ":" + url.split("/").slice(-2).join("/");
-        const recent = i <= 2; // aktueller und letzter Monat ändern sich noch
-        if (months[key] && !recent && !force) continue;
-        setSync(t("Loading games {month} ({i}/{n}) …", { month: key.split(":")[1], i, n: urls.length }));
-        const data = (await getJson(url)) || {}; // an error ends the sync here, so the month is not marked as loaded
-        (data.games || []).forEach((g) => { if (g.white && g.black) { const c = compact(g, u); if (c) HIST[c.id] = c; } });
-        months[key] = Date.now();
-        if (i % 4 === 0) await chrome.storage.local.set({ hist: HIST, sync: { months } });
-      }
-      SYNC = { months, last: Date.now(), user: u };
-      await chrome.storage.local.set({ hist: HIST, sync: SYNC, profile: PROFILE });
+      if (user()) await syncChess(force);
+      if (liUser()) await syncLichess(force);
+      SYNC.last = Date.now(); SYNC.user = user(); SYNC.li = liUser();
+      await chrome.storage.local.set({ hist: HIST, sync: SYNC, profile: PROFILE, liprofile: LIPROFILE });
       setSync(t("Updated {time}", { time: new Date().toLocaleTimeString(KB_I18N.locale(), { hour: "2-digit", minute: "2-digit" }) }));
     } catch (e) {
       setSync(t("Error: {msg}", { msg: e.message }));
@@ -164,6 +155,87 @@
     if (!location.hash.startsWith("#settings")) route(); else updateChip();
     renderAccountMenu();
   }
+  async function syncChess(force) {
+    const u = user();
+    setSync(t("Loading profile …"));
+    const [player, stats] = await Promise.all([api(`/player/${enc(u)}`), api(`/player/${enc(u)}/stats`)]);
+    if (!player) throw new Error(t("Account “{u}” not found", { u }));
+    PROFILE = { username: player.username || u, player, stats, fetchedAt: Date.now() };
+    const arc = await api(`/player/${enc(u)}/games/archives`);
+    let urls = (arc && arc.archives) || [];
+    if (SET.historyMonths > 0) urls = urls.slice(-SET.historyMonths);
+    const months = SYNC.months || {};
+    let i = 0;
+    for (const url of [...urls].reverse()) {
+      i++;
+      const key = u.toLowerCase() + ":" + url.split("/").slice(-2).join("/");
+      const recent = i <= 2; // aktueller und letzter Monat ändern sich noch
+      if (months[key] && !recent && !force) continue;
+      setSync(t("Loading games {month} ({i}/{n}) …", { month: key.split(":")[1], i, n: urls.length }));
+      const data = (await getJson(url)) || {}; // an error ends the sync here, so the month is not marked as loaded
+      (data.games || []).forEach((g) => { if (g.white && g.black) { const c = compact(g, u); if (c) HIST[c.id] = c; } });
+      months[key] = Date.now();
+      if (i % 4 === 0) await chrome.storage.local.set({ hist: HIST, sync: { ...SYNC, months } });
+    }
+    SYNC.months = months;
+  }
+
+  // ---------- Lichess (public API, open to browsers) ----------
+  const LI_SPEED = { ultraBullet: "bullet", bullet: "bullet", blitz: "blitz", rapid: "rapid", classical: "classical", correspondence: "daily" };
+  const LI_HOW = { mate: "checkmated", resign: "resigned", outoftime: "timeout", timeout: "abandoned", stalemate: "stalemate", draw: "agreed", variantEnd: "win", cheat: "win", noStart: "aborted" };
+  const liName = (p) => (p && p.user ? p.user.name : p && p.aiLevel ? t("Stockfish level {n}", { n: p.aiLevel }) : t("Anonymous"));
+  function compactLi(g, u) {
+    const P = g.players || {}, isW = lc(P.white && P.white.user && P.white.user.name) === lc(u);
+    const me = isW ? P.white : P.black, opp = isW ? P.black : P.white;
+    if (!me || !opp || ["aborted", "noStart", "created", "started"].includes(g.status)) return null;
+    const res = !g.winner ? "d" : g.winner === (isW ? "white" : "black") ? "w" : "l";
+    const sans = String(g.moves || "");
+    const how = res === "d" ? (g.status === "stalemate" ? "stalemate" : g.status === "outoftime" ? "timevsinsufficient" : "agreed") : LI_HOW[g.status] || g.status;
+    const mine = me.analysis && me.analysis.accuracy, theirs = opp.analysis && opp.analysis.accuracy;
+    return {
+      u, s: "li", id: g.id, k: "lichess", t: Math.round((g.lastMoveAt || g.createdAt) / 1000), tc: LI_SPEED[g.speed] || g.speed,
+      r: g.variant === "standard" ? "chess" : g.variant, c: isW ? "w" : "b", me: me.rating, opp: liName(opp), oR: opp.rating, res, how,
+      acc: mine != null ? [mine, theirs != null ? theirs : null] : null,
+      op: openingOf("", sans) || (g.opening && g.opening.name ? g.opening.name.split(":")[0] : ""), mv: Math.ceil(sans.split(" ").filter(Boolean).length / 2), ov: 1,
+    };
+  }
+  async function liJson(url) {
+    const r = await fetch(url, { headers: { Accept: "application/json" } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(t("Lichess answered with error {n}", { n: r.status }));
+    return r.json();
+  }
+  // Games come as a stream, one JSON line per game, newest first; only the games since the last sync are asked for
+  async function syncLichess(force) {
+    const u = liUser(), key = lc(u);
+    setSync(t("Loading Lichess profile …"));
+    const p = await liJson(`https://lichess.org/api/user/${encodeURIComponent(u)}`);
+    if (!p || p.disabled) throw new Error(t("Lichess account “{u}” not found", { u }));
+    LIPROFILE = { username: p.username || u, perfs: p.perfs || {}, count: p.count || {}, createdAt: p.createdAt, title: p.title || "", flair: p.flair || "", fetchedAt: Date.now() };
+    const done = (SYNC.liSince = SYNC.liSince || {});
+    const floor = SET.historyMonths > 0 ? Date.now() - SET.historyMonths * 30.44 * 864e5 : 0;
+    const since = !force && done[key] ? Math.max(floor, done[key] - 6 * 3600e3) : floor; // a few hours back: games still running at the last sync
+    const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(u)}?since=${Math.round(since)}&opening=true&accuracy=true&clocks=false&evals=false`, { headers: { Accept: "application/x-ndjson" } });
+    if (!r.ok) throw new Error(t("Lichess answered with error {n}", { n: r.status }));
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "", n = 0, newest = done[key] || 0;
+    const take = (line) => {
+      if (!line.trim()) return;
+      const g = JSON.parse(line), c = compactLi(g, u);
+      if (c) HIST[c.id] = c;
+      newest = Math.max(newest, g.lastMoveAt || g.createdAt || 0);
+      if (++n % 50 === 0) setSync(t("Loading Lichess games ({n}) …", { n }));
+    };
+    for (;;) {
+      const { value, done: end } = await rd.read();
+      if (end) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop();
+      lines.forEach(take);
+    }
+    take(buf);
+    done[key] = newest || Date.now();
+  }
   function setSync(t) { $("#syncStatus").textContent = t; }
   function renderAccountMenu() {
     const m = $("#accMenu"); if (!m) return;
@@ -171,6 +243,7 @@
     const others = accountList().filter((n) => lc(n) !== lc(u));
     m.innerHTML = `<div class="acc-cur">${p.avatar || (ACCOUNT && lc(ACCOUNT.username) === lc(u) && ACCOUNT.avatar) ? `<img src="${esc(p.avatar || ACCOUNT.avatar)}" alt="">` : `<span class="av">${esc((u || "?")[0].toUpperCase())}</span>`}<div><b>${esc(u || t("Not connected"))}</b><small>${u ? (ACCOUNT && lc(ACCOUNT.username) === lc(u) ? t("Signed in on chess.com") : t("Added manually")) : ""}</small></div></div>
       ${u ? `<a class="mi" target="_blank" rel="noopener" href="https://www.chess.com/member/${esc(u)}">${t("Profile on chess.com")}</a><a class="mi" target="_blank" rel="noopener" href="https://www.chess.com/settings">${t("Profile settings on chess.com")}</a>` : ""}
+      ${liUser() ? `<a class="mi" target="_blank" rel="noopener" href="https://lichess.org/@/${esc(liUser())}">${t("Lichess profile: {name}", { name: esc(liUser()) })}</a>` : `<a class="mi" href="#settings/account">${t("Connect Lichess")}</a>`}
       <a class="mi" href="#settings">${t("Kibitz settings")}</a>
       <div class="mh">${t("Switch account")}</div>
       ${others.map((n) => `<div class="mi row"><button data-switch="${esc(n)}">${esc(n)}</button>${(SET.accounts || []).some((a) => lc(a) === lc(n)) ? `<button class="x" data-remove="${esc(n)}" aria-label="${t("Remove")}">×</button>` : ""}</div>`).join("") || `<div class="mi muted">${t("No other accounts")}</div>`}
@@ -182,18 +255,22 @@
   }
   const closeMenu = () => { const m = $("#accMenu"); if (m) m.hidden = true; $("#accChip").setAttribute("aria-expanded", "false"); };
   function updateChip() {
-    const u = user();
+    const u = user() || liUser();
     $("#accText").textContent = u ? u : t("Not connected");
     const av = (PROFILE && lc(PROFILE.username) === lc(u) && PROFILE.player && PROFILE.player.avatar) || (ACCOUNT && lc(ACCOUNT.username) === lc(u) && ACCOUNT.avatar) || "";
     const letter = esc((u || "?")[0].toUpperCase());
     $("#accAv").innerHTML = av ? `<img src="${esc(av)}" alt="">` : letter;
     const avImg = $("#accAv img"); if (avImg) avImg.addEventListener("error", () => { $("#accAv").textContent = (u || "?")[0].toUpperCase(); });
     renderAccountMenu();
-    $("#accChip").title = u ? (ACCOUNT && ACCOUNT.username === u ? t("Detected automatically from chess.com") : t("Entered manually")) : t("Sign in on chess.com or enter your username in the settings");
+    $("#accChip").title = !u ? t("Sign in on chess.com or enter your username in the settings") : both() ? `chess.com: ${user()} · Lichess: ${liUser()}` : !user() ? "Lichess" : ACCOUNT && ACCOUNT.username === u ? t("Detected automatically from chess.com") : t("Entered manually");
   }
 
   // ---------- Auswertung ----------
-  const hist = () => Object.values(HIST).filter((g) => !g.u || lc(g.u) === lc(user())).sort((a, b) => b.t - a.t);
+  // games of the connected accounts; with both connected, the source filter picks chess.com, Lichess or both
+  const mineH = (g) => (isLi(g) ? !!liUser() && lc(g.u) === lc(liUser()) : !!user() && (!g.u || lc(g.u) === lc(user())));
+  const srcOk = (g) => !both() || SET.source === "all" || (SET.source === "li") === isLi(g);
+  const hist = () => Object.values(HIST).filter((g) => mineH(g) && srcOk(g)).sort((a, b) => b.t - a.t);
+  const showChess = () => !!user() && (!both() || SET.source !== "li"), showLi = () => !!liUser() && (!both() || SET.source !== "cc");
   function filtered() {
     const now = Date.now() / 1000, days = filt.period === "all" ? 1e9 : +filt.period;
     return hist().filter((g) => now - g.t <= days * 86400 && (filt.mode === "all" || g.tc === filt.mode) && g.r === "chess");
@@ -265,10 +342,10 @@
 
   // ---------- Übersicht ----------
   function viewOverview() {
-    const u = user();
+    const u = anyUser();
     if (!u) return noAccount();
-    if (!PROFILE && !Object.keys(HIST).length) {
-      return `<div class="card empty"><div class="big">⟳</div><h2>${t("Loading data for {u} …", { u: esc(u) })}</h2><p>${t("The statistics are fetched from chess.com. The first time this takes a moment.")}</p></div>`;
+    if (!PROFILE && !LIPROFILE && !Object.keys(HIST).length) {
+      return `<div class="card empty"><div class="big">⟳</div><h2>${t("Loading data for {u} …", { u: esc(u) })}</h2><p>${user() ? t("The statistics are fetched from chess.com. The first time this takes a moment.") : t("The statistics are fetched from Lichess. The first time this takes a moment.")}</p></div>`;
     }
     const W = { profile: { html: profileCard(), full: 1 }, rating: { html: ratingCards(), full: 1 }, daily: { html: dailyCard() }, ...statsBlock(), ...analysisBlock() };
     const order = widgetOrder();
@@ -284,19 +361,32 @@
     return `<div class="card latest"><div><small class="muted">${t("Your latest game")}</small>
       <div class="latest-main"><span class="pill ${g.res}">${res}</span><b>${t("vs {opp}", { opp: esc(g.opp) })}</b> <span class="muted">(${g.oR || "?"})</span></div>
       <div class="muted">${new Date(g.t * 1000).toLocaleString(KB_I18N.locale(), { dateStyle: "medium", timeStyle: "short" })} · ${MODES[g.tc] || g.tc} · ${g.c === "w" ? t("White") : t("Black")}</div></div>
-      <a class="btn primary" ${TARGET} href="${gameUrl(g.k, g.id)}">${done ? t("View analysis") : t("Analyse now")}</a></div>`;
+      ${isLi(g) && !window.KB_WEB ? `<a class="btn primary" target="_blank" rel="noopener" href="${gameUrl(g.k, g.id)}">${t("Open on Lichess")} ↗</a>` : `<a class="btn primary" ${TARGET} href="${gameUrl(g.k, g.id)}">${done ? t("View analysis") : t("Analyse now")}</a>`}</div>`;
   }
   function noAccount() {
     return `<div class="card empty"><div class="big">♟️</div><h2>${t("Connect your account")}</h2>
       <p>${t("Open chess.com and sign in – Kibitz detects your username automatically. Or enter it here:")}</p>
-      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><input type="text" id="manualUser" placeholder="${t("chess.com username")}"><button class="btn primary" id="manualBtn">${t("Connect")}</button></div></div>`;
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><input type="text" id="manualUser" placeholder="${t("chess.com username")}"><button class="btn primary" id="manualBtn">${t("Connect")}</button></div>
+      <p style="margin-top:18px">${t("Playing on Lichess? Enter your Lichess name instead, or both:")}</p>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><input type="text" id="manualLi" placeholder="${t("Lichess username")}"><button class="btn" id="manualLiBtn">${t("Connect")}</button></div></div>`;
   }
   function profileCard() {
+    return (showChess() ? chessProfileCard() : "") + (showLi() ? liProfileCard() : "");
+  }
+  function liProfileCard() {
+    if (!LIPROFILE) return "";
+    const since = LIPROFILE.createdAt ? new Date(LIPROFILE.createdAt).toLocaleDateString(KB_I18N.locale(), { month: "long", year: "numeric" }) : "";
+    return `<div class="card profile"><span class="li-mark" aria-hidden="true">♞</span>
+      <div><h2 style="margin:0;font-size:20px">${LIPROFILE.title ? `<span class="title-badge">${esc(LIPROFILE.title)}</span> ` : ""}${esc(LIPROFILE.username)} <span class="src-tag">Lichess</span></h2>
+      <div class="muted">${since ? t("Member since {date}", { date: since }) : ""}${LIPROFILE.count && LIPROFILE.count.all != null ? " · " + t("{n} games", { n: LIPROFILE.count.all }) : ""}</div></div>
+      <a class="btn sm" style="margin-left:auto" target="_blank" rel="noopener" href="https://lichess.org/@/${esc(LIPROFILE.username)}">${t("Profile")} ↗</a></div>`;
+  }
+  function chessProfileCard() {
     if (!PROFILE) return "";
     const p = PROFILE.player || {};
     const joined = p.joined ? new Date(p.joined * 1000).toLocaleDateString(KB_I18N.locale(), { month: "long", year: "numeric" }) : "";
     return `<div class="card profile"><img src="${esc(p.avatar || (ACCOUNT && ACCOUNT.avatar) || "")}" alt="">
-      <div><h2 style="margin:0;font-size:20px">${p.title ? `<span class="title-badge">${esc(p.title)}</span> ` : ""}${esc(PROFILE.username)}</h2>
+      <div><h2 style="margin:0;font-size:20px">${p.title ? `<span class="title-badge">${esc(p.title)}</span> ` : ""}${esc(PROFILE.username)}${both() ? ` <span class="src-tag">chess.com</span>` : ""}</h2>
       <div class="muted">${p.name ? esc(p.name) + " · " : ""}${joined ? t("Member since {date}", { date: joined }) : ""}${p.followers != null ? " · " + t("{n} followers", { n: p.followers }) : ""}</div></div>
       <a class="btn sm" style="margin-left:auto" target="_blank" rel="noopener" href="https://www.chess.com/member/${esc(PROFILE.username)}">${t("Profile")} ↗</a></div>`;
   }
@@ -304,24 +394,37 @@
     const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}</select>`;
     return `<div class="filters"><span class="muted">${t("Period")}</span>${sel("fPeriod", [["30", t("30 days")], ["90", t("90 days")], ["365", t("12 months")], ["all", t("All time")]], filt.period)}
       <span class="muted">${t("Mode")}</span>${sel("fMode", [["all", t("All")], ...Object.entries(MODES)], filt.mode)}
+      ${both() ? `<span class="muted">${t("Source")}</span>${sel("fSrc", [["all", t("chess.com + Lichess")], ["cc", "chess.com"], ["li", "Lichess"]], SET.source)}` : ""}
       <span class="muted" style="margin-left:auto">${t("{n} games in history", { n: hist().length })}</span><button class="btn sm" id="custBtn">${t("Customise")}</button></div>`;
   }
   function ratingCards() {
     const st = (PROFILE && PROFILE.stats) || {};
-    const cards = Object.entries(MODES).map(([k, name]) => {
-      const s = st["chess_" + k];
-      if (!s || !s.last) return "";
-      const rec = s.record || {}, tot = (rec.win || 0) + (rec.loss || 0) + (rec.draw || 0);
-      const series = hist().filter((g) => g.tc === k && g.r === "chess").reverse();
-      const cutoff = Date.now() / 1000 - (filt.period === "all" ? 1e9 : +filt.period) * 86400;
-      const inP = series.filter((g) => g.t >= cutoff);
+    const cutoff = Date.now() / 1000 - (filt.period === "all" ? 1e9 : +filt.period) * 86400;
+    // one card per mode: the current rating, its change in the period (from the history), best rating and games
+    const card = (name, rating, li, k, best, rec) => {
+      const inP = Object.values(HIST).filter((g) => mineH(g) && isLi(g) === li && g.tc === k && g.r === "chess" && g.t >= cutoff).sort((a, b) => a.t - b.t);
       const delta = inP.length > 1 ? inP[inP.length - 1].me - inP[0].me : null;
-      return `<div class="card rate"><div class="lbl">${name}</div><div class="val">${s.last.rating}</div>
+      const tot = rec ? (rec.win || 0) + (rec.loss || 0) + (rec.draw || 0) : 0;
+      return `<div class="card rate"><div class="lbl">${name}${both() && SET.source === "all" ? ` <span class="src-tag">${li ? "Lichess" : "chess.com"}</span>` : ""}</div><div class="val">${rating}</div>
         <div class="sub ${delta > 0 ? "up" : delta < 0 ? "down" : ""}">${delta == null ? "&nbsp;" : (delta > 0 ? "▲ +" : delta < 0 ? "▼ " : "") + delta + " " + t("in this period")}</div>
-        <div class="sub">${t("Best {r} · {n} games", { r: s.best ? s.best.rating : "–", n: tot })}</div>
-        <div class="stack" style="margin-top:8px;height:8px"><div style="width:${pct(rec.win, tot)}%;background:#5fd39a"></div><div style="width:${pct(rec.draw, tot)}%;background:#8d96a8"></div><div style="width:${pct(rec.loss, tot)}%;background:#ff6b6b"></div></div></div>`;
-    }).join("");
-    const tac = st.tactics && st.tactics.highest, pr = st.puzzle_rush && st.puzzle_rush.best;
+        <div class="sub">${best != null ? t("Best {r} · {n} games", { r: best || "–", n: tot }) : t(tot === 1 ? "{n} game" : "{n} games", { n: tot })}</div>
+        ${tot ? `<div class="stack" style="margin-top:8px;height:8px"><div style="width:${pct(rec.win, tot)}%;background:#5fd39a"></div><div style="width:${pct(rec.draw, tot)}%;background:#8d96a8"></div><div style="width:${pct(rec.loss, tot)}%;background:#ff6b6b"></div></div>` : ""}</div>`;
+    };
+    let cards = showChess() ? Object.entries(MODES).map(([k, name]) => {
+      const s = st["chess_" + k];
+      return s && s.last ? card(name, s.last.rating, false, k, s.best ? s.best.rating : 0, s.record || {}) : "";
+    }).join("") : "";
+    if (showLi() && LIPROFILE) {
+      // Lichess gives no win/loss record per mode: the counts come from the loaded history
+      cards += [["bullet", "bullet"], ["blitz", "blitz"], ["rapid", "rapid"], ["classical", "classical"], ["correspondence", "daily"]].map(([pk, k]) => {
+        const pf = LIPROFILE.perfs[pk];
+        if (!pf || !pf.games || pf.prov) return "";
+        const L = Object.values(HIST).filter((g) => mineH(g) && isLi(g) && g.tc === k && g.r === "chess");
+        const rec = { win: L.filter((g) => g.res === "w").length, draw: L.filter((g) => g.res === "d").length, loss: L.filter((g) => g.res === "l").length };
+        return card(MODES[k] || k, pf.rating, true, k, null, rec);
+      }).join("");
+    }
+    const tac = showChess() && st.tactics && st.tactics.highest, pr = showChess() && st.puzzle_rush && st.puzzle_rush.best;
     const extra = (tac || pr) ? `<div class="card rate"><div class="lbl">${t("Puzzles")}</div><div class="val">${tac ? tac.rating : "–"}</div><div class="sub">${t("Best tactics rating")}</div><div class="sub">${pr ? t("Puzzle Rush best: {n}", { n: pr.score }) : "&nbsp;"}</div></div>` : "";
     return cards || extra ? `<div class="grid kpis">${cards}${extra}</div>` : "";
   }
@@ -333,7 +436,9 @@
     const accs = list.map(accOf).filter((v) => v != null);
     const modeCounts = {}; list.forEach((g) => (modeCounts[g.tc] = (modeCounts[g.tc] || 0) + 1));
     const main = filt.mode !== "all" ? filt.mode : Object.entries(modeCounts).sort((a, b) => b[1] - a[1])[0][0];
-    const series = hist().filter((g) => g.tc === main && g.r === "chess" && g.t >= Date.now() / 1000 - (filt.period === "all" ? 1e9 : +filt.period) * 86400).reverse().map((g) => g.me);
+    // ratings of chess.com and Lichess are not comparable: the curve follows the source with more games in this mode
+    const inMode = list.filter((g) => g.tc === main), liMain = inMode.filter(isLi).length * 2 > inMode.length;
+    const series = hist().filter((g) => g.tc === main && g.r === "chess" && isLi(g) === liMain && g.t >= Date.now() / 1000 - (filt.period === "all" ? 1e9 : +filt.period) * 86400).reverse().map((g) => g.me);
     // Wochentage
     const wd = Array.from({ length: 7 }, () => ({ n: 0, w: 0 }));
     list.forEach((g) => { const d = (new Date(g.t * 1000).getDay() + 6) % 7; wd[d].n++; if (g.res === "w") wd[d].w++; });
@@ -354,7 +459,7 @@
       <div class="card kpi"><div class="lbl">${t("Win rate")}</div><div class="val">${pct(W, list.length)}%</div><div class="sub">${t("White {w}% · Black {b}%", { w: pct(asW.filter((g) => g.res === "w").length, asW.length), b: pct(asB.filter((g) => g.res === "w").length, asB.length) })}</div></div>
       <div class="card kpi"><div class="lbl">${t("Avg. accuracy")}</div><div class="val">${f1(avg(accs))}</div><div class="sub">${t("from {n} reviewed games", { n: accs.length })}</div></div>
       <div class="card kpi"><div class="lbl">${t("Avg. game length")}</div><div class="val">${longGames ? Math.round(longGames) : "–"}</div><div class="sub">${t("moves per game")}</div></div></div>` },
-      trend: { html: `<div class="card"><h2>${t("Rating · {mode}", { mode: MODES[main] || main })}</h2>${lineChart(series, { step: 25, color: "#8f9bff", fmt: (v) => Math.round(v) })}</div>` },
+      trend: { html: `<div class="card"><h2>${t("Rating · {mode}", { mode: MODES[main] || main })}${both() ? ` <span class="src-tag">${liMain ? "Lichess" : "chess.com"}</span>` : ""}</h2>${lineChart(series, { step: 25, color: "#8f9bff", fmt: (v) => Math.round(v) })}</div>` },
       results: { html: `<div class="card"><h2>${t("Results")}</h2><div class="donutwrap">${donut([{ v: W, c: "#5fd39a" }, { v: D, c: "#8d96a8" }, { v: L, c: "#ff6b6b" }])}
         <div class="legend" style="flex-direction:column;margin:0"><span><i style="background:#5fd39a"></i>${t("Wins {n}", { n: W })}</span><span><i style="background:#8d96a8"></i>${t("Draws {n}", { n: D })}</span><span><i style="background:#ff6b6b"></i>${t("Losses {n}", { n: L })}</span></div></div></div>` },
       heat: { html: `<div class="card"><h2>${t("Activity over the last 26 weeks")}</h2>${heatmap(hist().filter((g) => g.r === "chess"))}</div>` },
@@ -432,6 +537,12 @@
         <p style="margin-top:12px">${t("Avg. local accuracy")}: <b style="color:var(--text)">${f1(avg(accs))}</b></p>` : `<p class="muted">${t("No game analysed yet.")}</p>`}</div>` },
     };
   }
+  // one Lichess game as PGN (no clocks or engine comments: Kibitz analyses it itself)
+  async function liPgn(id) {
+    const r = await fetch(`https://lichess.org/game/export/${encodeURIComponent(id)}?clocks=false&evals=false&literate=false`, { headers: { Accept: "application/x-chess-pgn" } });
+    if (!r.ok) throw new Error(t("Lichess answered with error {n}", { n: r.status }));
+    return r.text();
+  }
   async function monthArchive(u, t, cache) {
     const d = new Date(t * 1000);
     const key = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -477,7 +588,8 @@
   const MONTHS = {}; // monthly archives already loaded in this session
   // Analyses one game of the history and saves it (pgn: when already loaded)
   async function analyseOne(h, engine, cache, onProgress, isCancelled, pgn) {
-    if (!pgn) { const g = (await monthArchive(user(), h.t, MONTHS)).find((x) => String(x.url).endsWith("/" + h.id)); pgn = g && g.pgn; }
+    if (!pgn && isLi(h)) pgn = await liPgn(h.id);
+    else if (!pgn) { const g = (await monthArchive(user(), h.t, MONTHS)).find((x) => String(x.url).endsWith("/" + h.id)); pgn = g && g.pgn; }
     if (!pgn) throw new Error("no pgn");
     const r = await FGRCore.analyseGame({ pgn, engine, depth: SET.depth, model: SET.model, cache, isCancelled, onProgress });
     const H = r.headers;
@@ -505,11 +617,14 @@
         if (!h) continue;
         batch.text = t("Game {i} of {n}: vs {opp} …", { i: i + 1, n: ids.length, opp: h.opp });
         updateBatchBar();
-        const games = await monthArchive(u, h.t, monthCache);
-        const g = games.find((x) => String(x.url).endsWith("/" + h.id));
-        if (!g || !g.pgn) continue;
+        let pgn = null;
+        if (!isLi(h)) {
+          const g = (await monthArchive(u, h.t, monthCache)).find((x) => String(x.url).endsWith("/" + h.id));
+          if (!g || !g.pgn) continue;
+          pgn = g.pgn;
+        }
         try {
-          await analyseOne(h, engine, cache, (p) => { batch.progress = (i + p) / ids.length; updateBatchBar(); }, () => batch.cancel, g.pgn);
+          await analyseOne(h, engine, cache, (p) => { batch.progress = (i + p) / ids.length; updateBatchBar(); }, () => batch.cancel, pgn);
           ok++;
         } catch (e) { if (batch.cancel) break; if (/^engine:/.test(e.message)) throw e; } // a game that cannot be read is skipped, a broken engine ends the run
       }
@@ -535,7 +650,7 @@
     return { moments: out, phases: { o: avg(acc.o), m: avg(acc.m), e: avg(acc.e) } };
   }
   function viewPerformance() {
-    if (!user()) return noAccount();
+    if (!anyUser()) return noAccount();
     const { moments, phases } = myMoments();
     const n = myGames().length;
     if (!n) return `<div class="card empty"><div class="big">◎</div><h2>${t("No analysed games yet")}</h2><p>${t("Your blunders, mistakes and brilliant moves appear here with a board view once games are analysed.")}</p>
@@ -580,7 +695,7 @@
       ${boardSvg(m.fen, m.color === "b", [from, to], bad ? m.best : null)}
       <div class="mtext">${bad ? `${t("You")}: <b>${esc(m.san)}</b> <span class="muted">(${t("−{n}% win chance", { n: m.loss })})</span><br>${t("Better")}: <b class="up">${esc(m.bestSan || "–")}</b>` : `<b>${esc(m.san)}</b> <span class="muted">${t("was {cls}", { cls: info.name.toLowerCase() })}</span>`}</div>
       <div class="mfoot"><span class="muted">${t("vs {opp}", { opp: esc(m.opp || "?") })} · ${new Date(m.ts * 1000).toLocaleDateString(KB_I18N.locale())}</span>
-        <span class="actions">${bad ? `<button class="btn sm primary" data-train="${esc(TRAINING.keyOf({ id: m.g.id, p: m.p }))}">${t("Train")}</button>` : ""}<a class="btn sm" ${TARGET} href="${gameUrl(m.g.kind, m.g.id, m.p)}">${t("Open")}</a></span></div></div>`;
+        <span class="actions">${bad ? `<button class="btn sm primary" data-train="${esc(TRAINING.keyOf({ id: m.g.id, p: m.p }))}">${t("Train")}</button>` : ""}<a class="btn sm" ${TARGET} href="${gameUrl(m.g.kind, m.g.id, m.p)}">${isLi(m.g) && !window.KB_WEB ? "Lichess ↗" : t("Open")}</a></span></div></div>`;
   }
   function renderMoments() {
     const { moments } = myMoments();
@@ -603,14 +718,14 @@
 
   // ---------- Training (training.js, shared with the phone app) ----------
   const TRAINING = KBTraining.create({
-    cls: CLS, user, toast: (m) => toast(m),
+    cls: CLS, user: anyUser, toast: (m) => toast(m),
     moments: () => myMoments().moments.map((m) => ({ ...m, id: m.g.id })),
     engine: () => ({ model: SET.model, depth: SET.depth }), open: (cfg) => FGRCore.openEngine(cfg),
     // the coach starts at the user's rating: the main chess.com rating, else the newest game
     rating: () => {
       const s = (PROFILE && PROFILE.stats) || {};
       for (const k of ["rapid", "blitz", "daily", "bullet"]) { const x = s["chess_" + k]; if (x && x.last && x.last.rating) return x.last.rating; }
-      const h = Object.values(HIST).sort((a, b) => b.t - a.t)[0]; return h ? h.me : 0;
+      const h = Object.values(HIST).filter(mineH).sort((a, b) => b.t - a.t)[0]; return h ? h.me : 0;
     },
     maia: () => SET.maia !== false,
     storage: { get: async () => (await chrome.storage.local.get("train")).train, set: (v) => chrome.storage.local.set({ train: v }) },
@@ -655,13 +770,13 @@
     const rows = L.slice(0, shown).map((g) => {
       const a = GAMES[g.id], an = a && a.cnt && a.cnt[g.c] || {};
       const cc = g.acc && g.acc[0] != null;
-      return `<tr><td><b>${esc(g.opp)}</b> <span class="muted">(${g.oR || "?"})</span><div class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc}${g.r !== "chess" ? " · " + esc(g.r) : ""} · ${g.c === "w" ? t("White") : t("Black")}</div></td>
+      return `<tr><td><b>${esc(g.opp)}</b> <span class="muted">(${g.oR || "?"})</span><div class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc}${g.r !== "chess" ? " · " + esc(g.r) : ""}${both() && SET.source === "all" ? ` · ${isLi(g) ? "Lichess" : "chess.com"}` : ""} · ${g.c === "w" ? t("White") : t("Black")}</div></td>
       <td><span class="pill ${g.res}">${{ w: t("Win"), l: t("Loss"), d: t("Draw") }[g.res]}</span><div class="muted">${HOW[g.how] || esc(g.how)}</div></td>
       <td>${g.me || "–"}</td>
-      <td><span class="acc-n">${f1(accOf(g))}</span>${cc ? ` <span class="muted">/ ${f1(g.acc[1])}</span>` : ""}<div class="muted">${cc ? "chess.com" : a ? t("local") : ""}</div></td>
+      <td><span class="acc-n">${f1(accOf(g))}</span>${cc ? ` <span class="muted">/ ${f1(g.acc[1])}</span>` : ""}<div class="muted">${cc ? (isLi(g) ? "Lichess" : "chess.com") : a ? t("local") : ""}</div></td>
       <td>${a ? `<span style="color:#fa412d">${an.blunder || 0}</span> · <span style="color:#ffa459">${an.mistake || 0}</span> · <span style="color:#ff7769">${an.miss || 0}</span>` : `<span class="muted">–</span>`}</td>
       <td>${a ? spark(a.graph) : ""}</td>
-      <td class="actions"><a class="btn sm" ${TARGET} href="${gameUrl(g.k, g.id)}">${a ? t("View") : t("Analyse")}</a></td></tr>`;
+      <td class="actions"><a class="btn sm" ${TARGET} href="${gameUrl(g.k, g.id)}">${isLi(g) && !window.KB_WEB ? "Lichess ↗" : a ? t("View") : t("Analyse")}</a></td></tr>`;
     }).join("");
     $("#gamesTable").innerHTML = `<table><thead><tr><th>${t("Opponent")}</th><th>${t("Result")}</th><th>${t("Rating")}</th><th>${t("Accuracy")}</th><th title="${t("Blunders · Mistakes · Misses")}">${t("Errors")}</th><th>${t("Trend")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       ${L.length > shown ? `<div style="text-align:center;margin-top:14px"><button class="btn" id="more">${t("Show more ({n})", { n: L.length - shown })}</button></div>` : ""}`;
@@ -702,7 +817,7 @@
     <div class="card" style="grid-column:1/-1"><h2>${t("Appearance")}</h2>
       <div class="field switch"><div><b>${t("Show Support button in the header")}</b><div class="hint">${t("The Ko-fi button at the top right of this dashboard.")}</div></div><input type="checkbox" id="showKofi" ${SET.showKofi !== false ? "checked" : ""}></div>
       ${window.KB_WEB ? "" : `<div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
-      <div class="field switch"><div><b>${t("Show Kibitz in the chess.com sidebar")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation. Takes effect on open chess.com tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div>`}</div>
+      <div class="field switch"><div><b>${t("Show Kibitz on chess.com and Lichess")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation and the Kibitz button at the top of Lichess. Takes effect on open tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div>`}</div>
     <div class="card support"><h2>${t("Support Kibitz")}</h2>
       <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
       <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>`,
@@ -734,10 +849,12 @@
     </div>`,
       account: () => `<div class="card"><h2>${t("Account")}</h2>
       <div class="field"><label class="t">${t("Connected account")}</label>
-        <div class="chip" style="font-size:14px"><span class="dot-live" style="background:${user() ? "#81b64c" : "#fa412d"}"></span> ${user() ? esc(user()) : t("Not connected")}</div>
+        <div class="chip" style="font-size:14px"><span class="dot-live" style="background:${anyUser() ? "#81b64c" : "#fa412d"}"></span> ${anyUser() ? [user() && `chess.com: ${esc(user())}`, liUser() && `Lichess: ${esc(liUser())}`].filter(Boolean).join(" · ") : t("Not connected")}</div>
         <div class="hint">${detected ? t("Detected automatically from chess.com: {name}.", { name: `<b>${esc(detected)}</b>` }) : t("Sign in on chess.com and your name is detected automatically.")}</div></div>
       <div class="field"><label class="t" for="username">${t("Use a different name (optional)")}</label>
         <input type="text" id="username" placeholder="${t("e.g. {name}", { name: esc(detected || t("your-name")) })}" value="${esc(SET.username)}"><div class="hint">${t("Leave empty to use the detected account. Only public data is loaded.")}</div></div>
+      <div class="field"><label class="t" for="liname">${t("Lichess account (optional)")}</label>
+        <input type="text" id="liname" placeholder="${esc((LIACCOUNT && LIACCOUNT.username) || t("Lichess username"))}" value="${esc(SET.lichess)}"><div class="hint">${LIACCOUNT && LIACCOUNT.username ? t("Detected on lichess.org: {name}.", { name: `<b>${esc(LIACCOUNT.username)}</b>` }) + " " : ""}${t("Your Lichess games count in the statistics, the weaknesses and the training too. With both accounts the overview has a source filter.")}${window.KB_WEB ? "" : " " + t("Lichess games open on Lichess, whose analysis is free.")}</div></div>
       <div class="field"><label class="t" for="months">${t("Load history for")}</label>
         <select id="months">${[[3, t("3 months")], [6, t("6 months")], [12, t("12 months")], [24, t("24 months")], [0, t("All months")]].map(([v, l]) => `<option value="${v}" ${SET.historyMonths === v ? "selected" : ""}>${l}</option>`).join("")}</select>
         <div class="hint">${t("Only key figures per game are stored (result, rating, opponent, opening …), no move lists.")}${SYNC.last ? ` ${t("Last sync: {date}.", { date: new Date(SYNC.last).toLocaleString(KB_I18N.locale()) })}` : ""}</div></div>
@@ -798,6 +915,9 @@
     on("#username", "change", async (e) => {
       SET.username = e.target.value.trim(); await saveSet(); updateChip(); toast(t("Account saved")); sync(true);
     });
+    on("#liname", "change", async (e) => {
+      SET.lichess = e.target.value.trim(); await saveSet(); updateChip(); toast(t("Account saved")); sync(false);
+    });
     on("#months", "change", (e) => { SET.historyMonths = +e.target.value; saveSet(); toast(t("Saved – takes effect on the next sync")); });
     on("#syncNow", "click", () => sync(false));
     on("#syncFull", "click", () => { SYNC = { months: {} }; sync(true); });
@@ -810,7 +930,7 @@
     }));
     on("#clrCache", "click", async () => { await chrome.storage.local.remove("fgr-poscache"); render("settings"); toast(t("Cache cleared")); });
     on("#clrGames", "click", async () => { if (confirm(t("Delete all deep analyses?"))) { await chrome.storage.local.set({ games: {}, deleted: Object.keys(GAMES).slice(-2000) }); GAMES = {}; await chrome.storage.local.remove(Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith("rv:"))); render("settings"); toast(t("Deleted")); } });
-    on("#clrHist", "click", async () => { if (confirm(t("Delete the loaded history? It can be reloaded at any time."))) { HIST = {}; SYNC = { months: {} }; PROFILE = null; await chrome.storage.local.remove(["hist", "sync", "profile"]); render("settings"); toast(t("Deleted")); } });
+    on("#clrHist", "click", async () => { if (confirm(t("Delete the loaded history? It can be reloaded at any time."))) { HIST = {}; SYNC = { months: {} }; PROFILE = null; LIPROFILE = null; await chrome.storage.local.remove(["hist", "sync", "profile", "liprofile"]); render("settings"); toast(t("Deleted")); } });
     on("#reset", "click", async () => { SET = { ...DEFAULTS }; await saveSet(); render("settings"); toast(t("Reset")); });
   }
 
@@ -870,6 +990,12 @@
     document.querySelectorAll(".profile img").forEach((i) => (i.onerror = () => (i.style.visibility = "hidden")));
     const P = $("#fPeriod"), M = $("#fMode");
     if (P) { P.onchange = () => { filt.period = P.value; route(); }; M.onchange = () => { filt.mode = M.value; route(); }; }
+    const S = $("#fSrc"); if (S) S.onchange = () => { SET.source = S.value; saveSet(); route(); };
+    const ml = $("#manualLiBtn");
+    if (ml) ml.onclick = async () => {
+      const v = $("#manualLi").value.trim(); if (!v) return;
+      SET.lichess = v; await saveSet(); updateChip(); route(); sync(true);
+    };
     const mb = $("#manualBtn");
     if (mb) mb.onclick = async () => {
       const v = $("#manualUser").value.trim(); if (!v) return;
@@ -881,7 +1007,7 @@
   document.addEventListener("click", (e) => { if (!e.target.closest("#accWrap")) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
   window.addEventListener("hashchange", route);
-  $("#syncBtn").onclick = () => (user() ? sync(false) : toast(t("No account connected")));
+  $("#syncBtn").onclick = () => (anyUser() ? sync(false) : toast(t("No account connected")));
 
   function applyPrefs() { $("#kofiBtn").style.display = SET.showKofi === false ? "none" : ""; }
   function applyLang() { KB_I18N.applyDom(); updateChip(); applyPrefs(); }
@@ -890,11 +1016,11 @@
     KB_I18N.setLang(SET.lang || (KB_I18N.browserLang ? KB_I18N.browserLang() : "en")); SET.lang = KB_I18N.current(); applyLang(); // the browser language until the user picks one
     route(); checkUpdate();
     // Beim Öffnen automatisch abgleichen, wenn Daten älter als 15 Minuten sind
-    if (user() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || SYNC.user !== user())) sync(SYNC.user !== user());
+    if (anyUser() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || (SYNC.user || "") !== user() || (SYNC.li || "") !== liUser())) sync((SYNC.user || "") !== user());
   });
   chrome.storage.onChanged.addListener(async (ch) => {
     if (ch.settings && ch.settings.newValue) SET = { ...DEFAULTS, ...ch.settings.newValue }; // changed in the panel on chess.com
     if (batch && batch.running) return;
-    if (ch.account || ch.games) { await load(); if (!location.hash.startsWith("#settings") && !location.hash.startsWith("#training")) route(); } // Training redraws itself
+    if (ch.account || ch.games || ch.liaccount) { await load(); if (!location.hash.startsWith("#settings") && !location.hash.startsWith("#training")) route(); } // Training redraws itself
   });
 })();
