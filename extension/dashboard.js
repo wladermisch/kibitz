@@ -1022,5 +1022,7 @@
     if (ch.settings && ch.settings.newValue) SET = { ...DEFAULTS, ...ch.settings.newValue }; // changed in the panel on chess.com
     if (batch && batch.running) return;
     if (ch.account || ch.games || ch.liaccount) { await load(); if (!location.hash.startsWith("#settings") && !location.hash.startsWith("#training")) route(); } // Training redraws itself
+    // a name just detected on chess.com or lichess.org: load its games right away
+    if ((ch.account || ch.liaccount) && anyUser() && ((SYNC.user || "") !== user() || (SYNC.li || "") !== liUser())) sync(false);
   });
 })();
