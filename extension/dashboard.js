@@ -347,10 +347,10 @@
     if (!PROFILE && !LIPROFILE && !Object.keys(HIST).length) {
       return `<div class="card empty"><div class="big">⟳</div><h2>${t("Loading data for {u} …", { u: esc(u) })}</h2><p>${user() ? t("The statistics are fetched from chess.com. The first time this takes a moment.") : t("The statistics are fetched from Lichess. The first time this takes a moment.")}</p></div>`;
     }
-    const W = { profile: { html: profileCard(), full: 1 }, rating: { html: ratingCards(), full: 1 }, daily: { html: dailyCard() }, ...statsBlock(), ...analysisBlock() };
+    const W = { latest: { html: latestCard() }, profile: { html: profileCard() }, rating: { html: ratingCards() }, goal: { html: goalCard() }, daily: { html: dailyCard() }, ...statsBlock(), ...extraBlock(), ...analysisBlock() };
     const order = widgetOrder();
-    const body = order.filter((w) => w.on && W[w.id] && W[w.id].html).map((w) => `<section class="w${W[w.id].full ? " full" : ""}">${W[w.id].html}</section>`).join("");
-    return `${latestCard()}${filterBar()}${customizer(order)}<div class="wgrid">${body || `<div class="card empty full"><p>${t("All sections are hidden. Use “Customise” to turn them back on.")}</p></div>`}</div>`;
+    const body = order.filter((w) => w.on && W[w.id] && W[w.id].html).map((w) => `<section class="w${isWide(w) ? " full" : ""}${customizing ? " editing" : ""}" data-wid="${w.id}"${customizing ? ` data-wdrag="${w.id}"` : ""}>${customizing ? `<div class="w-edit"><span class="grip" aria-hidden="true">⠿</span><b>${t(WMAP[w.id].name)}</b>${WMAP[w.id].full ? "" : `<button class="btn sm" data-wsize="${w.id}">${isWide(w) ? t("Make narrow") : t("Make wide")}</button>`}<button class="btn sm" data-whide="${w.id}">${t("Hide")}</button></div>` : ""}${W[w.id].html}</section>`).join("");
+    return `${filterBar()}${customizer(order)}<div class="wgrid${customizing ? " editing" : ""}">${body || `<div class="card empty full"><p>${t("All sections are hidden. Use “Customise” to turn them back on.")}</p></div>`}</div>`;
   }
   const dailyCard = () => `<div class="card"><h2>${t("Daily puzzle")}</h2>${TRAINING.dailyTile()}</div>`;
   // The newest game with a one-click analysis button
@@ -469,27 +469,136 @@
     };
   }
 
-  // ---------- Anpassbare Übersicht ----------
+  // ---------- Anpassbare Übersicht: Widgets ----------
+  // full: always the whole width; wide: wide by default; off: hidden until turned on
   const WIDGETS = [
-    ["profile", "Profile", 1], ["rating", "Ratings", 1], ["daily", "Daily puzzle"], ["kpis", "Key figures", 1], ["trend", "Rating history"], ["results", "Results"],
-    ["heat", "Activity"], ["weekday", "Weekdays"], ["openings", "Openings"], ["endings", "How games end"], ["quality", "Move quality"],
+    { id: "latest", name: "Latest game", desc: "Your newest game with a button to analyse it.", full: 1 },
+    { id: "profile", name: "Profile", desc: "Your chess.com and Lichess profile.", full: 1 },
+    { id: "rating", name: "Ratings", desc: "Current rating per mode, its change and your record.", full: 1 },
+    { id: "goal", name: "Rating goal", desc: "Set a target rating and follow your progress." },
+    { id: "form", name: "Recent form", desc: "Your last ten games at a glance and your streaks." },
+    { id: "daily", name: "Daily puzzle", desc: "Today's puzzle from the training." },
+    { id: "kpis", name: "Key figures", desc: "Games, win rate, accuracy and game length.", full: 1 },
+    { id: "trend", name: "Rating history", desc: "How your rating developed in the period." },
+    { id: "results", name: "Results", desc: "Wins, draws and losses as a ring." },
+    { id: "opponents", name: "Stronger and weaker opponents", desc: "How you score against higher and lower rated players." },
+    { id: "accTrend", name: "Accuracy trend", desc: "The accuracy of your reviewed games over time.", off: 1 },
+    { id: "heat", name: "Activity", desc: "On which days you played." },
+    { id: "weekday", name: "Weekdays", desc: "Your win rate per weekday." },
+    { id: "hours", name: "Time of day", desc: "Your win rate at night, in the morning, afternoon and evening.", off: 1 },
+    { id: "colors", name: "White and Black", desc: "Results and favourite openings per colour.", off: 1 },
+    { id: "rivals", name: "Frequent opponents", desc: "The players you meet most often and your score against them.", off: 1 },
+    { id: "bestWins", name: "Best wins", desc: "Your wins against the highest rated opponents.", off: 1 },
+    { id: "length", name: "Game length", desc: "Your win rate in short and long games.", off: 1 },
+    { id: "openings", name: "Openings", desc: "Your most played openings and how they go." },
+    { id: "endings", name: "How games end", desc: "Checkmate, resignation, time – how you win and lose." },
+    { id: "quality", name: "Move quality", desc: "The labels of your moves in reviewed games." },
   ];
-  let customizing = false;
+  const WMAP = Object.fromEntries(WIDGETS.map((w) => [w.id, w]));
+  const isWide = (w) => !!WMAP[w.id].full || (w.size ? w.size === "wide" : !!WMAP[w.id].wide);
+  let customizing = false, goalEditing = false;
   function widgetOrder() {
     const saved = Array.isArray(SET.widgets) ? SET.widgets : [];
-    const known = new Set(WIDGETS.map((w) => w[0]));
-    const out = saved.filter((w) => known.has(w.id));
-    WIDGETS.forEach(([id]) => { if (!out.find((w) => w.id === id)) out.push({ id, on: true }); });
+    const out = saved.filter((w) => WMAP[w.id]);
+    // a widget that is new since the order was saved goes to its usual place
+    WIDGETS.forEach((d, i) => { if (!out.find((w) => w.id === d.id)) out.splice(Math.min(i, out.length), 0, { id: d.id, on: !d.off }); });
     return out;
   }
   function customizer(order) {
-    const name = Object.fromEntries(WIDGETS.map((w) => [w[0], t(w[1])]));
-    const list = customizing ? `<div class="card custom"><div class="custom-head"><h2>${t("Customise overview")}</h2><button class="btn sm" id="custDone">${t("Done")}</button></div>
-      <p>${t("Turn sections on or off and move them with the arrows.")}</p>
-      <ul class="custom-list">${order.map((w, i) => `<li><label class="chk"><input type="checkbox" data-wtoggle="${w.id}" ${w.on ? "checked" : ""}><span>${name[w.id]}</span></label>
-        <span class="mv"><button class="icon" data-wmove="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="${t("Move up")}">↑</button><button class="icon" data-wmove="${i}:1" ${i === order.length - 1 ? "disabled" : ""} aria-label="${t("Move down")}">↓</button></span></li>`).join("")}</ul>
-      <button class="btn sm danger" id="custReset">${t("Reset")}</button></div>` : "";
-    return list;
+    if (!customizing) return "";
+    const n = order.filter((w) => w.on).length;
+    return `<div class="card custom"><div class="custom-head"><div><h2>${t("Customise overview")}</h2><p>${t("Turn widgets on or off, drag them into the order you like, and make them wide or narrow. Your overview changes right away.")}</p></div>
+      <div class="custom-btns"><span class="muted">${t("{n} of {m} shown", { n, m: order.length })}</span><button class="btn sm" id="custAll">${t("Show all")}</button><button class="btn sm danger" id="custReset">${t("Reset")}</button><button class="btn sm primary" id="custDone">${t("Done")}</button></div></div>
+      <ul class="custom-list">${order.map((w, i) => { const d = WMAP[w.id]; return `<li class="wt${w.on ? " on" : ""}" data-wdrag="${w.id}"><span class="grip" aria-hidden="true">⠿</span>
+        <label class="wt-txt" for="wt-${w.id}"><b>${t(d.name)}</b><small>${t(d.desc)}</small></label>
+        <span class="wt-ctl">${d.full ? `<span class="wt-size muted">${t("Wide")}</span>` : `<button class="wt-size" data-wsize="${w.id}" aria-label="${t("Width")}">${isWide(w) ? t("Wide") : t("Narrow")}</button>`}
+        <span class="mv"><button class="icon" data-wmove="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="${t("Move up")}">↑</button><button class="icon" data-wmove="${i}:1" ${i === order.length - 1 ? "disabled" : ""} aria-label="${t("Move down")}">↓</button></span>
+        <label class="switch"><input type="checkbox" id="wt-${w.id}" data-wtoggle="${w.id}" ${w.on ? "checked" : ""}><i></i></label></span></li>`; }).join("")}</ul></div>`;
+  }
+
+  // ---------- Weitere Widgets ----------
+  const RES_COL = { w: "#5fd39a", d: "#8d96a8", l: "#ff6b6b" };
+  const score = (L) => (L.length ? Math.round(((L.filter((g) => g.res === "w").length + L.filter((g) => g.res === "d").length / 2) / L.length) * 100) : 0);
+  const wdl = (L) => { const W = L.filter((g) => g.res === "w").length, D = L.filter((g) => g.res === "d").length; return { W, D, L: L.length - W - D }; };
+  const wdlBar = (L) => { const r = wdl(L), n = L.length || 1; return `<div class="stack thin"><div style="width:${(r.W / n) * 100}%;background:${RES_COL.w}"></div><div style="width:${(r.D / n) * 100}%;background:${RES_COL.d}"></div><div style="width:${(r.L / n) * 100}%;background:${RES_COL.l}"></div></div>`; };
+  const resWord = (r) => ({ w: t("Win"), l: t("Loss"), d: t("Draw") }[r]);
+  const srcTag = (g) => (both() && SET.source === "all" ? ` <span class="src-tag">${isLi(g) ? "Lichess" : "chess.com"}</span>` : "");
+  function extraBlock() {
+    const list = filtered();
+    if (!list.length) return {};
+    const out = {};
+    // Recent form: oldest of the last ten on the left
+    const last = list.slice(0, 10).reverse();
+    let streak = 0; const sr = list[0].res; for (const g of list) { if (g.res !== sr) break; streak++; }
+    let best = 0, run = 0; list.slice().reverse().forEach((g) => { run = g.res === "w" ? run + 1 : 0; best = Math.max(best, run); });
+    const sw = { w: t(streak === 1 ? "{n} win in a row" : "{n} wins in a row", { n: streak }), l: t(streak === 1 ? "{n} loss in a row" : "{n} losses in a row", { n: streak }), d: t(streak === 1 ? "{n} draw in a row" : "{n} draws in a row", { n: streak }) }[sr];
+    out.form = { html: `<div class="card"><h2>${t("Recent form")}</h2><div class="form-row">${last.map((g) => `<a class="fsq ${g.res}" ${TARGET} href="${gameUrl(g.k, g.id)}" title="${esc(resWord(g.res) + " · " + t("vs {opp}", { opp: g.opp }) + " (" + (g.oR || "?") + ") · " + new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale()))}">${{ w: t("W"), d: t("D"), l: t("L") }[g.res]}</a>`).join("")}</div>
+      <div class="form-stats"><div><b class="${sr === "w" ? "up" : sr === "l" ? "down" : ""}">${sw}</b><small>${t("Current streak")}</small></div><div><b>${best}</b><small>${t("Longest winning streak in the period")}</small></div><div><b>${score(last)}%</b><small>${t("Score in the last {n} games", { n: last.length })}</small></div></div></div>` };
+    // Opponents by rating difference
+    const rated = list.filter((g) => g.me && g.oR);
+    const grp = [[t("Weaker opponents"), t("100+ points below you"), (d) => d < -100], [t("Similar opponents"), t("within 100 points"), (d) => d >= -100 && d <= 100], [t("Stronger opponents"), t("100+ points above you"), (d) => d > 100]]
+      .map(([l, sub, f]) => [l, sub, rated.filter((g) => f(g.oR - g.me))]);
+    out.opponents = { html: `<div class="card"><h2>${t("Stronger and weaker opponents")}</h2>${rated.length ? `<div class="rows">${grp.map(([l, sub, L]) => `<div class="rrow"><div><b>${l}</b><small class="muted">${sub} · ${t(L.length === 1 ? "{n} game" : "{n} games", { n: L.length })}</small></div>${L.length ? `${wdlBar(L)}<b class="n">${score(L)}%</b>` : `<span class="muted">–</span><span></span>`}</div>`).join("")}</div><p class="note">${t("Percent = your score: a win counts 1, a draw ½.")}</p>` : `<p class="muted">${t("No rated games in this period.")}</p>`}</div>` };
+    // Accuracy trend
+    const accs = list.slice().reverse().map(accOf).filter((v) => v != null).slice(-60);
+    out.accTrend = { html: `<div class="card"><h2>${t("Accuracy trend")}</h2>${lineChart(accs, { step: 5, color: "#26c2a3", fmt: (v) => Math.round(v), avgLine: true })}${accs.length < 2 ? `<p class="note">${t("Analyse a few games to see the trend.")}</p>` : ""}</div>` };
+    // Time of day
+    const slots = [[t("Night"), 0, 6], [t("Morning"), 6, 12], [t("Afternoon"), 12, 18], [t("Evening"), 18, 24]].map(([l, a, b]) => {
+      const L = list.filter((g) => { const h = new Date(g.t * 1000).getHours(); return h >= a && h < b; });
+      return { l, v: L.length ? pct(wdl(L).W, L.length) : null, title: t("{n} games", { n: L.length }) };
+    });
+    out.hours = { html: `<div class="card"><h2>${t("Win rate by time of day")}</h2>${bars(slots, { color: "#8f9bff" })}</div>` };
+    // White and Black
+    const col = (c) => {
+      const L = list.filter((g) => g.c === c), ops = {};
+      L.forEach((g) => { const o = (ops[g.op] = ops[g.op] || []); o.push(g); });
+      const top = Object.entries(ops).filter(([k]) => k && k !== "Unbekannt").sort((a, b) => b[1].length - a[1].length).slice(0, 3);
+      return `<div><h3>${c === "w" ? "♔ " + t("White") : "♚ " + t("Black")}</h3><div class="big-n">${pct(wdl(L).W, L.length)}%<small> ${t("wins")}</small></div>${wdlBar(L)}
+        <small class="muted">${t("{w} wins · {d} draws · {l} losses", { w: wdl(L).W, d: wdl(L).D, l: wdl(L).L })}</small>
+        <ul class="plain small">${top.map(([k, G]) => `<li><span>${esc(k)}</span><span class="muted">${G.length} · ${pct(wdl(G).W, G.length)}%</span></li>`).join("") || `<li class="muted">–</li>`}</ul></div>`;
+    };
+    out.colors = { html: `<div class="card"><h2>${t("White and Black")}</h2><div class="two">${col("w")}${col("b")}</div></div>` };
+    // Frequent opponents
+    const opp = {};
+    list.forEach((g) => { const k = (isLi(g) ? "li:" : "cc:") + lc(g.opp); (opp[k] = opp[k] || []).push(g); });
+    const riv = Object.values(opp).filter((L) => L.length >= 2).sort((a, b) => b.length - a.length).slice(0, 6);
+    out.rivals = { html: `<div class="card"><h2>${t("Frequent opponents")}</h2>${riv.length ? `<table><thead><tr><th>${t("Opponent")}</th><th class="n">${t("Games")}</th><th class="n">${t("W / D / L")}</th><th class="n">${t("Score")}</th></tr></thead><tbody>${riv.map((L) => { const r = wdl(L); return `<tr><td><b>${esc(L[0].opp)}</b>${srcTag(L[0])}</td><td class="n">${L.length}</td><td class="n">${r.W} / ${r.D} / ${r.L}</td><td class="n"><b>${score(L)}%</b></td></tr>`; }).join("")}</tbody></table>` : `<p class="muted">${t("You have not met anyone twice in this period.")}</p>`}</div>` };
+    // Best wins
+    const wins = list.filter((g) => g.res === "w" && g.oR).sort((a, b) => b.oR - a.oR).slice(0, 5);
+    out.bestWins = { html: `<div class="card"><h2>${t("Best wins")}</h2>${wins.length ? `<ul class="plain wins">${wins.map((g) => `<li><a ${TARGET} href="${gameUrl(g.k, g.id)}"><b class="or">${g.oR}</b><span><b>${esc(g.opp)}</b>${srcTag(g)}<small class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc} · ${g.c === "w" ? t("White") : t("Black")}${g.me ? " · " + t("you: {r}", { r: g.me }) : ""}</small></span></a></li>`).join("")}</ul>` : `<p class="muted">${t("No wins in this period yet.")}</p>`}</div>` };
+    // Game length
+    const lens = [[t("up to 25 moves"), 0, 25], [t("26–40"), 26, 40], [t("41–60"), 41, 60], [t("over 60"), 61, 1e9]].map(([l, a, b]) => {
+      const L = list.filter((g) => g.mv && g.mv >= a && g.mv <= b);
+      return { l, v: L.length ? pct(wdl(L).W, L.length) : null, title: t("{n} games", { n: L.length }) };
+    });
+    out.length = { html: `<div class="card"><h2>${t("Win rate by game length")}</h2>${bars(lens, { color: "#26c2a3" })}</div>` };
+    return out;
+  }
+
+  // ---------- Wertungsziel ----------
+  // every rating you have: chess.com per mode, Lichess per mode (no provisional ones)
+  function ratingChoices() {
+    const out = [], st = (PROFILE && PROFILE.stats) || {};
+    if (user()) Object.entries(MODES).forEach(([k, name]) => { const s = st["chess_" + k]; if (s && s.last) out.push({ key: "cc:" + k, name: name + (liUser() ? " · chess.com" : ""), r: s.last.rating }); });
+    if (liUser() && LIPROFILE) [["bullet", "bullet"], ["blitz", "blitz"], ["rapid", "rapid"], ["classical", "classical"], ["correspondence", "daily"]].forEach(([pk, k]) => { const pf = LIPROFILE.perfs && LIPROFILE.perfs[pk]; if (pf && pf.games && !pf.prov) out.push({ key: "li:" + k, name: (MODES[k] || k) + (user() ? " · Lichess" : ""), r: pf.rating }); });
+    return out;
+  }
+  function goalCard() {
+    const ch = ratingChoices(), g = SET.goal, cur = g && ch.find((c) => c.key === g.key);
+    if (!ch.length) return "";
+    if (!cur || goalEditing) {
+      const pick = (cur || ch.slice().sort((a, b) => b.r - a.r)[0]);
+      return `<div class="card goal"><h2>${t("Rating goal")}</h2><p>${t("Pick a mode and the rating you want to reach. Kibitz shows how far you have come.")}</p>
+        <div class="goal-form"><select id="goalKey">${ch.map((c) => `<option value="${c.key}" ${c.key === pick.key ? "selected" : ""}>${esc(c.name)} (${c.r})</option>`).join("")}</select>
+        <input type="number" id="goalR" min="100" max="3500" step="25" value="${g && cur && goalEditing ? g.r : Math.ceil((pick.r + 100) / 50) * 50}" aria-label="${t("Target rating")}">
+        <button class="btn primary sm" id="goalSet">${t("Set goal")}</button>${cur ? `<button class="btn sm" id="goalCancel">${t("Cancel")}</button>` : ""}</div></div>`;
+    }
+    const from = Math.min(g.from, g.r - 1), span = g.r - from, done = cur.r >= g.r;
+    const p = Math.max(0, Math.min(1, (cur.r - from) / span));
+    return `<div class="card goal"><h2>${t("Rating goal")} · ${esc(cur.name)}</h2>
+      <div class="goal-nums"><b class="big-n">${cur.r}</b><span class="muted">→</span><b class="big-n target">${g.r}</b></div>
+      <div class="goal-bar"><div style="width:${(p * 100).toFixed(1)}%"></div></div>
+      <div class="goal-foot"><span class="${done ? "up" : ""}">${done ? t("Goal reached – time for a new one!") : t("{n} points to go", { n: g.r - cur.r })}</span><span class="muted">${t("Started at {r}", { r: g.from })}</span><button class="btn sm" id="goalEdit">${done ? t("New goal") : t("Change")}</button></div></div>`;
   }
   // ---------- Bewegung (nur Einstieg, respektiert „weniger Bewegung“) ----------
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -511,14 +620,48 @@
   }
   function bindCustomize() {
     const cb = $("#custBtn"); if (cb) cb.onclick = () => { customizing = !customizing; route(); };
-    const sv = (order) => { SET.widgets = order; saveSet(); route(); };
-    document.querySelectorAll("[data-wtoggle]").forEach((c) => (c.onchange = () => sv(widgetOrder().map((w) => (w.id === c.dataset.wtoggle ? { ...w, on: c.checked } : w)))));
+    // keeps the scroll position: the page is drawn again after every change
+    const sv = (order) => { const y = scrollY; SET.widgets = order; saveSet(); route(); scrollTo(0, y); };
+    const upd = (id, f) => sv(widgetOrder().map((w) => (w.id === id ? f(w) : w)));
+    document.querySelectorAll("[data-wtoggle]").forEach((c) => (c.onchange = () => upd(c.dataset.wtoggle, (w) => ({ ...w, on: c.checked }))));
+    document.querySelectorAll("[data-whide]").forEach((b) => (b.onclick = () => upd(b.dataset.whide, (w) => ({ ...w, on: false }))));
+    document.querySelectorAll("[data-wsize]").forEach((b) => (b.onclick = () => upd(b.dataset.wsize, (w) => ({ ...w, size: isWide(w) ? "narrow" : "wide" }))));
     document.querySelectorAll("[data-wmove]").forEach((b) => (b.onclick = () => {
       const [i, dir] = b.dataset.wmove.split(":").map(Number), o = widgetOrder();
       [o[i], o[i + dir]] = [o[i + dir], o[i]]; sv(o);
     }));
+    // drag and drop, in the list and on the overview itself
+    let drag = null;
+    const clear = () => document.querySelectorAll(".drop-before, .drop-after").forEach((e) => e.classList.remove("drop-before", "drop-after"));
+    const after = (e, el) => { const r = el.getBoundingClientRect(); return (e.clientX - r.left) / r.width + (e.clientY - r.top) / r.height > 1; };
+    document.querySelectorAll("[data-wdrag]").forEach((el) => {
+      el.draggable = true;
+      el.ondragstart = (e) => { if (e.target !== el) return; drag = el.dataset.wdrag; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag); el.classList.add("dragging"); };
+      el.ondragend = () => { el.classList.remove("dragging"); drag = null; clear(); };
+      el.ondragover = (e) => { if (!drag || drag === el.dataset.wdrag) return; e.preventDefault(); clear(); el.classList.add(after(e, el) ? "drop-after" : "drop-before"); };
+      el.ondragleave = () => el.classList.remove("drop-before", "drop-after");
+      el.ondrop = (e) => {
+        e.preventDefault(); if (!drag || drag === el.dataset.wdrag) return;
+        const o = widgetOrder(), from = o.findIndex((w) => w.id === drag), [it] = o.splice(from, 1);
+        const to = o.findIndex((w) => w.id === el.dataset.wdrag) + (after(e, el) ? 1 : 0);
+        o.splice(to, 0, it); drag = null; sv(o);
+      };
+    });
     const done = $("#custDone"); if (done) done.onclick = () => { customizing = false; route(); };
+    const all = $("#custAll"); if (all) all.onclick = () => sv(widgetOrder().map((w) => ({ ...w, on: true })));
     const rs = $("#custReset"); if (rs) rs.onclick = () => sv(undefined);
+    // rating goal
+    const gs = $("#goalSet");
+    if (gs) gs.onclick = () => {
+      const key = $("#goalKey").value, r = Math.round(+$("#goalR").value), c = ratingChoices().find((x) => x.key === key);
+      if (!c || !(r > 0)) return;
+      if (r <= c.r) { toast(t("Pick a rating above your current one ({r}).", { r: c.r })); return; }
+      const keep = SET.goal && SET.goal.key === key && c.r < SET.goal.r ? SET.goal.from : c.r; // a changed goal keeps its start, a reached one starts anew
+      SET.goal = { key, r, from: Math.min(keep, c.r) }; goalEditing = false; saveSet(); route();
+    };
+    const gk = $("#goalKey"); if (gk) gk.onchange = () => { const c = ratingChoices().find((x) => x.key === gk.value); if (c) $("#goalR").value = Math.ceil((c.r + 100) / 50) * 50; };
+    const ge = $("#goalEdit"); if (ge) ge.onclick = () => { goalEditing = true; route(); };
+    const gc = $("#goalCancel"); if (gc) gc.onclick = () => { goalEditing = false; route(); };
   }
 
   // ---------- Lokale Analyse ----------

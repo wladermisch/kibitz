@@ -40,6 +40,9 @@
   }
   const hasEval = (i) => S.pos[i] && (S.pos[i].terminal || S.pos[i].lines.length);
   const wpWhite = (i) => (stm(S.fens[i]) === "w" ? wpStm(i) : 1 - wpStm(i));
+  // the same for any position (also those of your own line)
+  const posHas = (p) => !!p && (p.terminal || (p.lines && p.lines.length > 0));
+  const posWhite = (p) => { const x = p.terminal ? (p.mate ? 0 : 0.5) : wp(effCp(p.lines[0])); return stm(p.fen) === "w" ? x : 1 - x; };
   const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
   // chess.com's compact move list: two characters per move (from, to), promotions use codes above 63
@@ -426,9 +429,9 @@
   }
 
   // ---------- Rendering ----------
-  const fmtEval = (i) => {
-    const p = S.pos[i];
-    if (!hasEval(i)) return "";
+  const fmtEval = (i) => fmtPos(S.pos[i]);
+  const fmtPos = (p) => {
+    if (!posHas(p)) return "";
     if (p.terminal) return p.mate ? (stm(p.fen) === "w" ? "0-1" : "1-0") : "½";
     const l = p.lines[0], s = stm(p.fen) === "w" ? 1 : -1;
     if (l.mate !== undefined) return (s * l.mate > 0 ? "+" : "-") + "M" + Math.abs(l.mate);
@@ -466,7 +469,7 @@
     const H = S.headers, done = S.cls.length > 0, ply = S.cur, i = ply - 1, m = S.moves[i];
     if (S.error) return `<span class="err">${esc(S.error)}</span>`;
     if (!done) return t("Analysing the game …");
-    if (ply === OFF) return t("Your own variation – there is no evaluation for it.");
+    if (ply === OFF) return varBubble();
     if (ply <= 0 || !m) return `${t("Analysis complete.")} ${esc(H.White || t("White"))}: <b>${accFmt(S.acc.w)}</b> · ${esc(H.Black || t("Black"))}: <b>${accFmt(S.acc.b)}</b> ${t("accuracy.")}`;
     const c = S.cls[i], info = c ? CLS[c] : null, ev = fmtEval(ply), pos = !ev.startsWith("-");
     const played = m.from + m.to + (m.promotion || "");
@@ -522,6 +525,115 @@
     });
   }
 
+  // ---------- Your own moves on chess.com's board: a side line, rated by the engine like the game ----------
+  // S.var = { key, base: game ply it leaves from, moves: chess.js moves, fens / pos: position k (0 = base), cls: per move }
+  const VARPOS = new Map(); // fen -> rated position, so going back and forth in a line costs nothing
+  let varEng = null;
+  function closeVarEngine() { if (varEng) { varEng.then((e) => e.close()).catch(() => {}); varEng = null; } }
+  function readLine() {
+    let fens = null;
+    const on = (e) => { try { fens = JSON.parse(e.detail); } catch {} };
+    document.addEventListener("fgr-line", on);
+    document.dispatchEvent(new CustomEvent("fgr-get-line")); // answered right away by detect-main.js
+    document.removeEventListener("fgr-line", on);
+    return Array.isArray(fens) && fens.length ? fens : null;
+  }
+  const samePos = (a, b) => a.split(" ").slice(0, 2).join() === b.split(" ").slice(0, 2).join();
+  // Reads the line on the board; true when it changed
+  function syncVar() {
+    const hf = readLine();
+    if (!hf) { const had = !!S.var; S.var = null; return had; }
+    const key = hf.join("|");
+    if (S.var && S.var.key === key) return false;
+    let base = 0;
+    while (base < hf.length && base < S.moves.length && samePos(hf[base], S.fens[base + 1])) base++;
+    const fens = [S.fens[base]], moves = [];
+    for (let k = base; k < hf.length; k++) {
+      const m = new Chess(fens[fens.length - 1]).moves({ verbose: true }).find((x) => samePos(x.after, hf[k]));
+      if (!m) { S.var = null; return true; } // not a line from this game
+      moves.push(m); fens.push(m.after);
+    }
+    const v = { key, base, moves, fens, pos: fens.map((f, k) => (k === 0 ? S.pos[base] : VARPOS.get(f) || null)), cls: [], w: S.var ? S.var.w : null };
+    classifyVar(v);
+    S.var = v; S._okey = "";
+    evalVar();
+    return true;
+  }
+  // Same labels as in the game; without the opening list a "theory" move counts as best / excellent
+  function classifyVar(v) {
+    v.moves.forEach((m, j) => {
+      if (v.cls[j] || !v.pos[j] || !(v.pos[j].lines || []).length || !posHas(v.pos[j + 1])) return;
+      let c = FGRCore.classify([m], [v.pos[j], v.pos[j + 1]]).cls[0];
+      if (c === "book") c = m.from + m.to + (m.promotion || "") === v.pos[j].lines[0].uci ? "best" : "excellent";
+      v.cls[j] = c;
+    });
+  }
+  // Engine lines for every position of the line that has none yet, one after the other
+  async function evalVar() {
+    const v = S.var;
+    if (!v) return;
+    if (varBusy) { varAgain = true; return; }
+    varBusy = true;
+    const token = S.token;
+    try {
+      const cache = await loadCache();
+      for (let k = 0; k < v.fens.length; k++) {
+        if (S.var !== v || token !== S.token) return;
+        if (v.pos[k]) continue;
+        const fen = v.fens[k];
+        let p = VARPOS.get(fen);
+        if (!p) {
+          const g = new Chess(fen);
+          p = { fen, terminal: g.isGameOver(), mate: g.isCheckmate(), lines: [] };
+          if (!p.terminal) {
+            const d = needDepth(fen, S.depth);
+            let lines = cacheGet(cache, fen, d, SET.model);
+            if (!lines) {
+              varEng = varEng || FGRCore.openEngine({ workers: 1, model: SET.model, quick: SET.quick, quickDepth: SET.quickDepth, decisive: SET.decisive });
+              lines = await (await varEng).analyse(fen, d);
+              cachePut(cache, fen, d, SET.model, lines);
+            }
+            p.lines = lines;
+          }
+          VARPOS.set(fen, p);
+        }
+        if (S.var !== v) return;
+        v.pos[k] = p;
+        classifyVar(v);
+        S._okey = "";
+        if (S.cur === OFF && ui) { renderBody(); syncOverlay(); }
+      }
+      saveCache(cache);
+    } catch { closeVarEngine(); }
+    finally {
+      varBusy = false;
+      if (varAgain || (S.var && S.var !== v)) { varAgain = false; evalVar(); }
+    }
+  }
+  let varBusy = false, varAgain = false;
+  function varBubble() {
+    const v = S.var;
+    if (!v) return t("Your own variation – there is no evaluation for it.");
+    const i = v.moves.length, m = v.moves[i - 1], p = v.pos[i];
+    if (!m) return t("Your own variation – there is no evaluation for it.");
+    const c = v.cls[i - 1], info = c ? CLS[c] : null, ev = fmtPos(p), before = v.pos[i - 1] && v.pos[i - 1].lines[0];
+    const better = c && before && !["best", "brilliant", "great"].includes(c) && before.uci !== m.from + m.to + (m.promotion || "") ? t("Better was {move}", { move: `<b>${esc(sanOf(v.fens[i - 1], before.uci))}</b>` }) : "";
+    const next = posHas(p) && !p.terminal ? t("Best move now: {move}", { move: `<b>${esc(sanOf(v.fens[i], p.lines[0].uci))}</b>` }) : "";
+    const line = v.moves.map((x, k) => { const ply = v.base + k; return (x.color === "w" ? `${Math.floor(ply / 2) + 1}. ` : k === 0 ? `${Math.floor(ply / 2) + 1}… ` : "") + esc(x.san); }).join(" ");
+    const sub = [better, next].filter(Boolean).join(" · ");
+    return `<div class="row">${info ? dotHtml(c) : ""}<b>${esc(m.san)}${info ? " " + t(PHRASE[c]) : ""}</b>${ev ? `<span class="pill ${ev.startsWith("-") ? "" : "pos"}">${esc(ev.replace("+", ""))}</span>` : `<span class="sub">${t("Calculating …")}</span>`}</div>${sub ? `<div class="sub">${sub}</div>` : ""}<div class="sub">${t("Your line")}: ${line}</div>`;
+  }
+  // What the board shows: a position of the game or of your own line (null: a line Kibitz cannot read)
+  function curView() {
+    if (S.cur === OFF) {
+      const v = S.var; if (!v) return null;
+      const i = v.moves.length;
+      return { pos: v.pos[i], mv: v.moves[i - 1], cls: v.cls[i - 1], next: null, key: v.key.length + ":" + v.pos.filter(Boolean).length + ":" + v.cls.filter(Boolean).length };
+    }
+    const ply = Math.max(0, S.cur);
+    return { pos: S.pos[ply], mv: S.moves[ply - 1], cls: ply > 0 ? S.cls[ply - 1] : null, next: S.moves[ply] || null, key: ply };
+  }
+
   // ---------- Overlay (Eval-Leiste, Symbol, Pfeil) ----------
   function sqCenter(sq, br, flipped) {
     const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
@@ -536,9 +648,10 @@
     const br = board.getBoundingClientRect(), cr = ui.chessboard.getBoundingClientRect();
     if (!br.width) return;
     const flipped = isFlipped();
-    ui.overlay.style.display = S.cur === OFF ? "none" : "";
-    if (S.cur === OFF) return;
-    const key = [S.cur, flipped, Math.round(br.left - cr.left), Math.round(br.top - cr.top), Math.round(br.width), S.shown === -2].join();
+    const v = curView();
+    ui.overlay.style.display = v ? "" : "none";
+    if (!v) return;
+    const key = [S.cur, v.key, flipped, Math.round(br.left - cr.left), Math.round(br.top - cr.top), Math.round(br.width), S.shown === -2].join();
     if (key === S._okey && S.shown !== -2) return;
     S._okey = key; S.shown = S.cur;
     const o = ui.overlay;
@@ -546,15 +659,15 @@
     o.style.left = ox + "px"; o.style.top = oy + "px"; o.style.width = br.width + "px"; o.style.height = br.height + "px";
 
     // Eval-Leiste links neben dem Brett
-    const ply = Math.max(0, S.cur);
     const nativeBar = [...document.querySelectorAll('[class*="evaluation-bar"], wc-evaluation-bar')].some((e) => !ui.overlay.contains(e) && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 100);
     o.querySelector(".fgr-eval").style.display = nativeBar ? "none" : "";
     const ev = o.querySelector(".fgr-eval"), blk = o.querySelector(".fgr-eval-black"), t = o.querySelector(".fgr-eval-t");
     ev.style.height = br.height + "px";
-    const w = hasEval(ply) ? wpWhite(ply) : 0.5;
+    const w = posHas(v.pos) ? posWhite(v.pos) : S.cur === OFF ? (S.var && S.var.w != null ? S.var.w : 0.5) : 0.5;
+    if (S.cur === OFF && S.var) S.var.w = w; // keeps its last value while the engine is still busy
     blk.style.height = (1 - w) * 100 + "%";
     blk.style[flipped ? "bottom" : "top"] = "0"; blk.style[flipped ? "top" : "bottom"] = "auto";
-    const txt = fmtEval(ply);
+    const txt = fmtPos(v.pos);
     t.textContent = txt.replace("+", "");
     const whiteAhead = w >= 0.5;
     const atBottom = whiteAhead !== flipped;
@@ -563,9 +676,9 @@
 
     // Symbol auf dem Zielfeld des letzten Zugs
     const badge = o.querySelector(".fgr-badge");
-    const c = ply > 0 && S.cls[ply - 1];
+    const c = v.mv && v.cls;
     if (c) {
-      const [cx, cy] = sqCenter(S.moves[ply - 1].to, br, flipped);
+      const [cx, cy] = sqCenter(v.mv.to, br, flipped);
       const sz = br.width / 8;
       const d = sz * 0.34;
       badge.style.cssText = `display:flex;left:${(cx + 0.5) * sz - d * 0.72}px;top:${(cy - 0.5) * sz - d * 0.28}px;width:${d}px;height:${d}px;background:${CLS[c].col};font-size:${d * 0.5}px`;
@@ -575,10 +688,11 @@
     // Pfeil für den besseren Zug
     const svg = o.querySelector(".fgr-arrows");
     svg.innerHTML = "";
-    const p = S.pos[ply];
-    if (S.showBest !== false && p && p.lines.length && ply < S.moves.length && S.cls.length) {
-      const u = p.lines[0].uci, m = S.moves[ply];
-      if (u !== m.from + m.to + (m.promotion || "")) {
+    const p = v.pos;
+    // in the game: the better move, only where the game went differently; in your own line simply the best move
+    if (S.showBest !== false && p && p.lines.length && S.cls.length && (v.next || S.cur === OFF)) {
+      const u = p.lines[0].uci, m = v.next;
+      if (!m || u !== m.from + m.to + (m.promotion || "")) {
         const [x1, y1] = sqCenter(u.slice(0, 2), br, flipped), [x2, y2] = sqCenter(u.slice(2, 4), br, flipped);
         const a = Math.atan2(y2 - y1, x2 - x1), hl = 0.4;
         const ex = x2 - Math.cos(a) * hl * 0.8, ey = y2 - Math.sin(a) * hl * 0.8;
@@ -608,7 +722,8 @@
     document.body.classList.toggle("fgr-open", !S.error); // the review is open, so chess.com's review button is not needed (stays after an error)
     if (!S.moves.length) return; // Partie noch nicht geladen
     const ply = readPly();
-    if (ply !== S.cur) {
+    const lineMoved = ply === OFF && S.cls.length > 0 && syncVar();
+    if (ply !== S.cur || lineMoved) {
       S.cur = ply;
       renderBody();
     }
@@ -620,6 +735,7 @@
     S.active = false; S.token++; S.run++;
     clearInterval(timer); timer = null;
     if (engine) engine.close(); engine = null;
+    closeVarEngine(); S.var = null; VARPOS.clear();
     if (MAIA.port) { try { MAIA.port.disconnect(); } catch {} MAIA.port = null; }
     MAIA.ok = null; MAIA.html = ""; MAIA.cache.clear();
     unmount();
@@ -649,7 +765,7 @@
     await loadSettings();
     if (run !== S.run) return; // another game was opened meanwhile
     S.active = true; S.shortTicks = 0; S.gameId = id; S.startPath = location.pathname; S.gameKind = kind; S.cur = -1; S.error = ""; S.progress = 0; S.status = t("Loading game …");
-    S.headers = {}; S.moves = []; S.fens = []; S.pos = []; S.cls = []; S.acc = {};
+    S.headers = {}; S.moves = []; S.fens = []; S.pos = []; S.cls = []; S.acc = {}; S.var = null; VARPOS.clear();
     if (!mount()) {
       // Keine Brett-Ansicht (z.B. Profil/Partieliste): zur Partieseite wechseln und dort automatisch starten
       S.active = false;
@@ -675,7 +791,7 @@
   }
   function failed(e) {
     if (!S.active) return;
-    S.token++; if (engine) engine.close(); engine = null;
+    S.token++; if (engine) engine.close(); engine = null; closeVarEngine();
     S.error = t("Error: {msg}", { msg: e.message }); S.status = S.error;
     if (ui) render();
   }

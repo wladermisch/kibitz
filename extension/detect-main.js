@@ -17,4 +17,10 @@
     try { const b = document.querySelector("wc-chess-board"); pgn = (b && b.game && b.game.getPGN && b.game.getPGN()) || ""; } catch {}
     document.dispatchEvent(new CustomEvent("fgr-pgn", { detail: String(pgn) }));
   });
+  // your own moves on the board: the positions of the line up to the move that is shown (the review rates them)
+  document.addEventListener("fgr-get-line", () => {
+    let fens = [];
+    try { const b = document.querySelector("wc-chess-board"); fens = (b && b.game && b.game.getHistoryFENs && b.game.getHistoryFENs()) || []; } catch {}
+    document.dispatchEvent(new CustomEvent("fgr-line", { detail: JSON.stringify(fens) }));
+  });
 })();

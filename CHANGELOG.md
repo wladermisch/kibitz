@@ -1,6 +1,10 @@
 ﻿# Changelog
 
 ## Unreleased
+
+## 0.9.0
+- New: the overview is made of widgets. "Customise" shows them all with a short description; each has a switch, can be made wide or narrow, and is dragged into place (in the list or directly on the overview, where each widget gets a Hide button). New widgets: rating goal (pick a mode and a target rating, with a progress bar), recent form (your last ten games and your streaks), stronger and weaker opponents, accuracy trend, win rate by time of day, White and Black (results and favourite openings per colour), frequent opponents, best wins and game length. Your latest game is a widget now too. Widgets that are new start where they belong; the less common ones start hidden.
+- New (extension): your own moves in the review on chess.com are rated now, like the game: label (best, mistake …), evaluation bar, "Better was …", the best move now as an arrow and in the text, and your line. Earlier the review said there was no evaluation for its own variation.
 - New: Lichess. Connect a Lichess account in the settings (or on its own, without chess.com); Kibitz loads its games and counts them in the statistics, ratings, openings, weaknesses and training. With both accounts the overview gets a source filter (chess.com, Lichess or both); ratings stay apart, because they are not comparable. In the extension Lichess games open on Lichess, whose analysis is free; the web app reviews them itself, and Lichess links can be pasted there.
 - New (phone app): sign in with chess.com or Lichess, and add the other account in the settings. With both, the games of both appear in one list (marked by site), both sets of ratings stay apart, and statistics, analyses and training count all of them.
 - New (extension): a Kibitz button in the Lichess header opens the dashboard, and the signed-in Lichess name is detected and used without entering it (its games load right away, also into an open dashboard).
