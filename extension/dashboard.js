@@ -1317,6 +1317,7 @@
   Promise.all([load(), KB_I18N.ready]).then(() => {
     KB_I18N.setLang(SET.lang || (KB_I18N.browserLang ? KB_I18N.browserLang() : "en")); SET.lang = KB_I18N.current(); applyLang(); // the browser language until the user picks one
     route(); checkUpdate();
+    requestAnimationFrame(() => document.documentElement.classList.add("kb-ready")); // the page shows once it is filled and translated
     // Beim Öffnen automatisch abgleichen, wenn Daten älter als 15 Minuten sind
     if (anyUser() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || (SYNC.user || "") !== user() || (SYNC.li || "") !== liUser())) sync((SYNC.user || "") !== user());
   });
