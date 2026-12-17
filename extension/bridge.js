@@ -4,7 +4,7 @@
   const V = chrome.runtime.getManifest().version;
   document.documentElement.dataset.kibitzExt = V;
   const reply = (id, payload) => window.postMessage({ kb: "ext", id, ok: true, version: V, ...payload }, location.origin);
-  const okId = (k) => /^\d{5,20}$/.test(k);
+  const okId = (k) => /^(\d{5,20}|[A-Za-z0-9]{8})$/.test(k); // chess.com numbers, Lichess ids
 
   // The dashboard builds HTML from these records, so only plain, well-formed values are taken over from the page
   const CLS = ["brilliant", "great", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
@@ -15,7 +15,7 @@
   const two = (o, f) => ({ w: f((o || {}).w), b: f((o || {}).b) });
   function cleanGame(id, g) {
     return {
-      id, kind: g.kind === "daily" ? "daily" : "live", white: str(g.white), black: str(g.black), result: str(g.result, 10), date: str(g.date, 12), tc: str(g.tc, 20), eco: str(g.eco, 5),
+      id, kind: g.kind === "daily" ? "daily" : g.kind === "lichess" ? "lichess" : "live", white: str(g.white), black: str(g.black), result: str(g.result, 10), date: str(g.date, 12), tc: str(g.tc, 20), eco: str(g.eco, 5),
       plies: num(g.plies) || 0, acc: two(g.acc, num), cnt: two(g.cnt, (c) => Object.fromEntries(CLS.filter((k) => num((c || {})[k])).map((k) => [k, num(c[k])]))),
       depth: num(g.depth), preset: "web", model: g.model === "full" ? "full" : "lite", ts: num(g.ts) || Date.now(), graph: list(g.graph, 1200, (v) => num(v) || 0),
       moments: list(g.moments, 40, (m) => m || {}).filter((m) => CLS.includes(m.cls) && FEN.test(m.fen) && UCI.test(m.uci) && SAN.test(m.san) && (m.c === "w" || m.c === "b") && num(m.p))

@@ -33,11 +33,16 @@ Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *G
 - **Move categories** modelled on chess.com: Brilliant, Great, Theory, Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder, with accuracy per player.
 - **Fast on laptops.** A pool of single-thread engines analyses positions in parallel. Three presets (Eco, Balanced, Maximum), a quick shallow pass and a position cache keep it quick.
 - **Dashboard** (click the toolbar icon or the *Kibitz* entry in the chess.com sidebar):
-  - Overview of your account: ratings, results, activity, openings, weekdays, how games end. You can show, hide and reorder the widgets.
+  - Overview of your account: ratings, results, activity, openings, weekdays, how games end, a rating goal, your form and more. Each widget can be turned on or off, dragged into place and made wide or narrow.
   - **Performance** tab: your blunders, mistakes, misses and brilliant moves as board diagrams, accuracy per game phase, jump straight to the move in the game.
   - **Training** tab: a daily puzzle, puzzles from your own mistakes, openings and endgames, with a daily streak.
   - Games table, batch analysis of your latest games, settings (engine, depth, presets), explanations.
-  - Quick switch between several chess.com accounts.
+  - Quick switch between several chess.com accounts, and a Lichess account alone or next to chess.com.
+  - **Look up any player** on chess.com or Lichess: profile, ratings, statistics and games, which you can analyse like your own.
+  - A short guided tour on the first visit.
+- **Your own moves are rated.** Move the pieces yourself during a review and Kibitz rates your line like the game: label, evaluation, the better move and the best move now.
+- **Share an analysis as a link.** Whoever opens it sees the whole review in the web app, no account needed. The analysis travels inside the link, so nothing is uploaded.
+- **PGN export** with the evaluation of every move, the usual !/?/?? signs and the better move after mistakes.
 - **English and German interface.** English is the default, switch to German in the settings. More languages are welcome as pull requests, see [Translations](CONTRIBUTING.md#translations).
 - **Fair play by design.** Kibitz only works on finished games. It never shows evaluations or suggestions during a live game.
 

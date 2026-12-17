@@ -84,10 +84,21 @@
   const apiUser = () => encodeURIComponent(USER.toLowerCase());
 
   // ---------- Views ----------
-  let current = "home", backTo = "#/";
+  let current = "home", backTo = "#/", countNext = true; // countNext: the ratings count up when the home page comes into view
+  // numbers count up from zero (once per visit of a page), unless reduced motion is asked for
+  function countUp(root) {
+    if (!root || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    root.querySelectorAll("b").forEach((el) => {
+      const m = /^(\d+)$/.exec(el.textContent.trim()); if (!m) return;
+      const end = +m[1], t0 = performance.now(), dur = 650;
+      const step = (now) => { const k = Math.min(1, (now - t0) / dur); el.textContent = String(Math.round(end * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
   function show(name) {
     current = name;
     if (name !== "view") backTo = name === "player" ? location.hash : "#/"; // "Back" in a review returns to the player it was opened from
+    if (name === "home") countNext = true;
     ["onboard", "home", "training", "games", "player", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
     document.body.classList.toggle("reviewing", name === "view");
@@ -281,6 +292,7 @@
   async function renderHome() {
     renderChip();
     if (!$("#pName").value) $("#pSrc").value = LIU && !USER ? "li" : "cc";
+    renderRecent();
     const saved = await savedIds();
     const P = (USER ? PROFILE : LIP) || {}, name = ME(), bothAcc = !!(USER && LIU);
     $("#profile").innerHTML = `<span class="av big">${USER && P.avatar ? `<img src="${esc(P.avatar)}" alt="">` : esc(name[0].toUpperCase())}</span>
@@ -292,10 +304,11 @@
     const rows = [];
     if (USER) { const rt = (PROFILE && PROFILE.ratings) || {}; Object.keys(names).forEach((k) => rt[k] && rows.push([names[k], rt[k], bothAcc ? "chess.com" : ""])); }
     if (LIU) { const rt = (LIP && LIP.ratings) || {}; Object.keys(names).forEach((k) => rt[k] && rows.push([names[k], rt[k], bothAcc ? "Lichess" : ""])); }
+    const firstPaint = countNext; countNext = false;
     $("#ratings").innerHTML = rows.map(([n, r, src]) => `<div class="rate"><small>${n}${src ? ` <span class="src-tag">${src}</span>` : ""}</small><b>${r}</b></div>`).join("");
     // latest game: the thing you most likely opened the app for
     const g = LIST[0], box = $("#latest");
-    if (!g) { box.innerHTML = refreshing ? `<p class="muted">${t("Loading your games …")}</p>` : ""; }
+    if (!g) { box.innerHTML = refreshing ? `<div class="skel big" role="status" aria-label="${t("Loading your games …")}"></div>` : ""; }
     else {
       const done = saved.has(g.id);
       box.innerHTML = `<div class="latest-card${done ? " done" : ""}"><small>${t("Your latest game")}</small>
@@ -308,6 +321,23 @@
     $("#dailyTile [data-daily-tile]").onclick = () => { if (TRAINING.dailyDone()) goTraining("daily"); else TRAINING.openDaily(); };
     renderStats();
     $("#deskHome").hidden = !isDesktop();
+    if (firstPaint) countUp($("#ratings"));
+    maybeTour();
+  }
+  // ---------- First visit: a short guided tour (tour.js) ----------
+  function startTour() {
+    KBTour.start([
+      { title: t("Welcome to Kibitz"), text: t("Kibitz reviews your games with Stockfish on this device. A quick tour of the most important places – it takes half a minute.") },
+      { sel: "#latest [data-latest]", title: t("Analyse your latest game"), text: t("One tap and every move is rated: best, mistake, blunder, with the better move, an evaluation bar and your accuracy.") },
+      { sel: '.tabs a[data-tab="games"]', title: t("All your games"), text: t("Analyse any of them, several at once, or paste a PGN or a game link.") },
+      { sel: '.tabs a[data-tab="training"]', title: t("Training"), text: t("A daily puzzle, a coach to play against, your own mistakes as exercises, openings and endgames.") },
+      { sel: "#pSearch", title: t("Look at other players"), text: t("Ratings, statistics and games of any chess.com or Lichess player. Their games can be analysed like yours.") },
+      { title: t("In the analysis"), text: t("Tap a move to jump there, or move the pieces yourself: your own moves are rated too. The share button at the top sends the analysis as a link that opens without an account.") },
+    ], { onDone: () => LS.set("kb-tour", 1) });
+  }
+  function maybeTour() {
+    if (LS.get("kb-tour", 0) || !window.KBTour || KBTour.isOpen() || current !== "home") return;
+    setTimeout(() => { if (current === "home" && !LS.get("kb-tour", 0) && !KBTour.isOpen()) startTour(); }, 900);
   }
 
   async function renderStats() {
@@ -342,6 +372,13 @@
   // ---------- Another player: profile, ratings and games, only kept while the page is open ----------
   let PL = null; // { src, name, key, profile, items, arch, aidx, until, more, loading, err }
   const plKey = (src, name) => src + ":" + name.toLowerCase();
+  // the players you looked at last (shared with the desktop dashboard, same key)
+  const recentPlayers = () => LS.get("kb-recent-players", []).filter((r) => r && (r.src === "cc" || r.src === "li") && /^[A-Za-z0-9_-]{2,30}$/.test(r.name));
+  const addRecent = (src, name) => LS.set("kb-recent-players", [{ src, name }, ...recentPlayers().filter((r) => plKey(r.src, r.name) !== plKey(src, name))].slice(0, 8));
+  function renderRecent() {
+    const R = recentPlayers().slice(0, 6), box = $("#pRecent");
+    box.innerHTML = R.length ? `<small>${t("Recently viewed")}</small>${R.map((r) => `<a class="chip-link" href="#/player/${r.src}/${encodeURIComponent(r.name)}">${esc(r.name)}<span>${r.src === "li" ? "Lichess" : "chess.com"}</span></a>`).join("")}` : "";
+  }
   async function plLoad(first) {
     const p = PL;
     p.loading = true; p.err = ""; paintPlayer();
@@ -354,7 +391,7 @@
           const ratings = {};
           ["rapid", "blitz", "bullet", "daily"].forEach((k) => { const s = stats && stats["chess_" + k]; if (s && s.last) ratings[k] = s.last.rating; });
           p.profile = { username: player.username || p.name, avatar: player.avatar || "", title: player.title || "", ratings, url: "https://www.chess.com/member/" + (player.username || p.name) };
-          p.name = p.profile.username;
+          p.name = p.profile.username; addRecent(p.src, p.name);
           p.arch = ((a && a.archives) || []).slice().reverse(); p.aidx = 0;
         }
         let added = 0, months = 0;
@@ -371,7 +408,7 @@
           const ratings = {};
           Object.entries({ rapid: "rapid", blitz: "blitz", bullet: "bullet", classical: "classical", correspondence: "daily" }).forEach(([pk, k]) => { const f = pr.perfs && pr.perfs[pk]; if (f && f.games && !f.prov) ratings[k] = f.rating; });
           p.profile = { username: pr.username || p.name, title: pr.title || "", ratings, url: "https://lichess.org/@/" + (pr.username || p.name) };
-          p.name = p.profile.username;
+          p.name = p.profile.username; addRecent(p.src, p.name);
         }
         const max = 30;
         const txt = await liGet(`https://lichess.org/api/games/user/${encodeURIComponent(p.name)}?max=${max}${p.until ? "&until=" + p.until : ""}&pgnInJson=true&accuracy=true&clocks=false&evals=false&opening=true`, "application/x-ndjson");
@@ -385,7 +422,7 @@
     if (PL === p) paintPlayer();
   }
   function renderPlayer(src, name) {
-    if (!PL || PL.key !== plKey(src, name)) { PL = { src, name, key: plKey(src, name), profile: null, items: [], arch: [], aidx: 0, until: 0, more: false, loading: false, err: "" }; plLoad(true); }
+    if (!PL || PL.key !== plKey(src, name)) { PL = { src, name, key: plKey(src, name), profile: null, items: [], shown: 30, arch: [], aidx: 0, until: 0, more: false, loading: false, err: "" }; plLoad(true); }
     else paintPlayer();
   }
   async function paintPlayer() {
@@ -406,11 +443,12 @@
     }
     $("#pStats").innerHTML = out.map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${v}</b><small>${s}</small></div>`).join("");
     $("#pStatus").textContent = p.err || (p.loading ? t("Loading games of {u} …", { u: name }) : !L.length ? t("No games found.") : "");
+    if (p.loading && !L.length) { $("#pGames").innerHTML = '<li class="skel"></li>'.repeat(5); $("#pMore").hidden = true; return; }
     const saved = await savedIds();
     if (PL !== p) return;
-    $("#pGames").innerHTML = L.map((g, i) => itemHtml(g, i, saved, true)).join("");
+    $("#pGames").innerHTML = L.slice(0, p.shown).map((g, i) => itemHtml(g, i, saved, true)).join(""); // a busy player has hundreds of games a month
     $("#pGames").querySelectorAll(".item[data-i]").forEach((b) => (b.onclick = () => startGame(p.items[+b.dataset.i])));
-    $("#pMore").hidden = !p.more || p.loading || !!p.err;
+    $("#pMore").hidden = !(p.more || L.length > p.shown) || p.loading;
   }
 
   // ---------- Shared analyses (a link with the whole review after the #) ----------
@@ -436,7 +474,7 @@
   // the link is made when a review opens: sharing on iPhone only works right after the tap
   async function prepareShare() {
     const rec = V && V.rec;
-    $("#shareBtn").hidden = !rec;
+    $("#shareBtn").hidden = $("#pgnBtn").hidden = !rec;
     if (!rec || rec._share) return;
     try { rec._share = await FGRCore.packShare(rec, { d: rec.depth || undefined }); } catch { rec._share = null; }
   }
@@ -451,6 +489,17 @@
     if (navigator.share && !isDesktop()) { try { await navigator.share({ title, url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(url); toast(t("Link copied. Anyone with it sees this analysis, no account needed.")); }
     catch { prompt(t("Copy the link:"), url); }
+  }
+  // the game with its analysis as PGN, for chess.com, Lichess or ChessBase
+  async function copyPgn() {
+    const rec = V && V.rec; if (!rec) return;
+    const pgn = FGRCore.toPgn(rec, (san) => t("Better was {move}", { move: san }));
+    try { await navigator.clipboard.writeText(pgn); toast(t("PGN copied, with evaluations")); }
+    catch {
+      const H = rec.headers || {}, a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([pgn], { type: "application/x-chess-pgn" }));
+      a.download = `${H.White || "white"}-${H.Black || "black"}.pgn`.replace(/[^\w.-]+/g, "_"); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
   }
   async function saveShared() {
     const rec = V && V.rec;
@@ -1245,8 +1294,14 @@
       $("#pName").value = ""; $("#pName").blur();
       location.hash = `#/player/${$("#pSrc").value}/${encodeURIComponent(n)}`;
     });
-    $("#pMore").onclick = () => { if (PL && !PL.loading) plLoad(false); };
+    $("#pMore").onclick = () => {
+      if (!PL || PL.loading) return;
+      PL.shown += 30;
+      if (PL.items.length < PL.shown && PL.more) plLoad(false); else paintPlayer();
+    };
     $("#shareBtn").onclick = shareNow;
+    $("#pgnBtn").onclick = copyPgn;
+    $("#tourBtn").onclick = () => { history.pushState(null, "", "#/"); route(); setTimeout(startTour, 400); };
     $("#saveShared").onclick = saveShared;
     $("#refreshTxt").onclick = () => refresh(true);
     $("#signOut").onclick = () => {

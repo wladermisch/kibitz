@@ -436,6 +436,14 @@ body.deskmode.reviewing .detail > h3.opline { flex: none; color: var(--ivory); f
 
 /* ---------- Motion: views fade in, the options sheet slides up, buttons answer a touch ---------- */
 .view:not([hidden]) { animation: kbfade .2s ease-out; }
+/* pages (not the review: its button bar is fixed, a transform would move it) come in part by part */
+.view:not(#v-view):not([hidden]) > * { animation: kbrise .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+.view:not(#v-view):not([hidden]) > :nth-child(2) { animation-delay: 40ms; }
+.view:not(#v-view):not([hidden]) > :nth-child(3) { animation-delay: 80ms; }
+.view:not(#v-view):not([hidden]) > :nth-child(4) { animation-delay: 120ms; }
+.view:not(#v-view):not([hidden]) > :nth-child(5) { animation-delay: 160ms; }
+.view:not(#v-view):not([hidden]) > :nth-child(n+6) { animation-delay: 200ms; }
+@keyframes kbrise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes kbfade { from { opacity: 0; } }
 @keyframes kbsheet { from { transform: translateY(100%); } }
 @keyframes kbtoast { from { opacity: 0; transform: translate(-50%, 10px); } }
@@ -475,3 +483,19 @@ body:not(.deskmode) #chips .qual summary { display: none; }
   body.reviewing .view-head .vh-acts .btn { min-height: 40px; padding: 0 10px; }
   body.reviewing .view-head .share span { display: none; }
 }
+
+/* the active tab gets a soft pill behind its icon */
+.tabs a svg { padding: 3px 14px; box-sizing: content-box; border-radius: 99px; transition: background-color .25s, transform .25s cubic-bezier(.2, .8, .2, 1); }
+.tabs a.on svg { background: rgba(122, 136, 255, .16); transform: translateY(-1px); }
+/* placeholders while games load */
+.skel { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; min-height: 64px; }
+.skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .06), transparent); animation: kbshimmer 1.3s ease-in-out infinite; }
+.skel.big { min-height: 168px; }
+@keyframes kbshimmer { to { transform: translateX(100%); } }
+/* players looked at before */
+.recent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.recent:empty { display: none; }
+.recent small { width: 100%; color: var(--mute); }
+.chip-link { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; }
+.chip-link span { font-size: 11px; font-weight: 500; color: var(--mute); }
+.chip-link:active { transform: scale(.97); }

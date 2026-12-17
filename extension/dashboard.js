@@ -520,7 +520,7 @@
         <label class="wt-txt" for="wt-${w.id}"><b>${t(d.name)}</b><small>${t(d.desc)}</small></label>
         <span class="wt-ctl">${d.full ? `<span class="wt-size muted">${t("Wide")}</span>` : `<button class="wt-size" data-wsize="${w.id}" aria-label="${t("Width")}">${isWide(w) ? t("Wide") : t("Narrow")}</button>`}
         <span class="mv"><button class="icon" data-wmove="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="${t("Move up")}">↑</button><button class="icon" data-wmove="${i}:1" ${i === order.length - 1 ? "disabled" : ""} aria-label="${t("Move down")}">↓</button></span>
-        <label class="switch"><input type="checkbox" id="wt-${w.id}" data-wtoggle="${w.id}" ${w.on ? "checked" : ""}><i></i></label></span></li>`; }).join("")}</ul></div>`;
+        <label class="wsw"><input type="checkbox" id="wt-${w.id}" data-wtoggle="${w.id}" ${w.on ? "checked" : ""}><i></i></label></span></li>`; }).join("")}</ul></div>`;
   }
 
   // ---------- Weitere Widgets ----------
@@ -749,7 +749,7 @@
     await chrome.storage.local.set({ games: GAMES, ["rv:" + h.id]: FGRCore.packReview(r) });
   }
   async function runBatch(ids) {
-    const u = user();
+    const u = asReal(user), HH = REAL ? REAL.HIST : HIST; // your history, also while another player's page is open
     batch = { running: true, progress: 0, text: t("Starting engine …"), cancel: false };
     refreshAnalysis();
     // "Maximum speed" is for this run only: all cores instead of the chosen preset
@@ -763,7 +763,7 @@
       engine = await FGRCore.openEngine(cfg);
       for (let i = 0; i < ids.length; i++) {
         if (batch.cancel) break;
-        const h = HIST[ids[i]];
+        const h = HH[ids[i]];
         if (!h) continue;
         batch.text = t("Game {i} of {n}: vs {opp} …", { i: i + 1, n: ids.length, opp: h.opp });
         updateBatchBar();
@@ -784,6 +784,7 @@
     }
     batch = { running: false, done: true, text: failed ? t("Stopped after {n} games: {msg}", { n: ok, msg: failed }) : batch.cancel ? t("Cancelled – {n} games saved.", { n: ok }) : t("Done: {n} games analysed.", { n: ok }) };
     refreshAnalysis();
+    leaveGuest(); // load() replaces the globals: the other player's page is entered again by route()
     await load(); route(); // erst zum Schluss die Seite neu zeichnen
   }
 
@@ -937,7 +938,7 @@
           const u = enc(g.name);
           const [player, stats, arc] = await Promise.all([api(`/player/${u}`), api(`/player/${u}/stats`), api(`/player/${u}/games/archives`)]);
           if (!player) throw new Error(t("Account “{u}” not found", { u: g.name }));
-          g.name = player.username || g.name;
+          g.name = player.username || g.name; addRecent("cc", g.name);
           g.profile = { username: g.name, player, stats, fetchedAt: Date.now() };
           g.arch = ((arc && arc.archives) || []).slice().reverse(); g.aidx = 0;
         }
@@ -951,7 +952,7 @@
         if (first) {
           const p = await liJson(`https://lichess.org/api/user/${encodeURIComponent(g.name)}`);
           if (!p || p.disabled) throw new Error(t("Lichess account “{u}” not found", { u: g.name }));
-          g.name = p.username || g.name;
+          g.name = p.username || g.name; addRecent("li", g.name);
           g.liprofile = { username: g.name, perfs: p.perfs || {}, count: p.count || {}, createdAt: p.createdAt, title: p.title || "", flair: p.flair || "", fetchedAt: Date.now() };
         }
         const max = 300, r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(g.name)}?max=${max}${g.until ? "&until=" + g.until : ""}&opening=true&accuracy=true&clocks=false&evals=false`, { headers: { Accept: "application/x-ndjson" } });
@@ -975,10 +976,10 @@
     if (!g.profile && !g.liprofile) return head + `<div class="card empty"><div class="big">⟳</div><h2>${t("Loading data for {u} …", { u: esc(g.name) })}</h2></div>`;
     const W = { profile: { html: profileCard() }, rating: { html: ratingCards() }, ...statsBlock(), ...extraBlock() };
     const body = GUEST_W.filter((id) => W[id] && W[id].html).map((id) => `<section class="w${WMAP[id].full || (W[id].full) ? " full" : ""}" data-wid="${id}">${W[id].html}</section>`).join("");
-    const n = Object.keys(g.hist).length;
+    const n = Object.keys(g.hist).length, err = g.err ? `<p class="down" role="alert">${esc(g.err)}</p>` : "";
     const span = g.src === "cc" ? t("Games of the last {n} months are loaded.", { n: g.aidx }) : t("The last {n} games are loaded.", { n });
     return `${head}${filterBar()}<div class="wgrid">${body}</div>
-      <div class="card" style="margin-top:16px"><div class="custom-head"><div><h2 style="margin:0">${t("Games of {name}", { name: esc(g.name) })}</h2><p style="margin:4px 0 8px">${span} ${t("Click a game to analyse it, or an opponent to look at them.")}</p></div>
+      <div class="card" style="margin-top:16px"><div class="custom-head"><div><h2 style="margin:0">${t("Games of {name}", { name: esc(g.name) })}</h2><p style="margin:4px 0 8px">${span} ${t("Click a game to analyse it, or an opponent to look at them.")}</p>${err}</div>
       ${g.more ? `<button class="btn" id="guestMore" ${g.loading ? "disabled" : ""}>${g.loading ? t("Loading …") : t("Load older games")}</button>` : ""}</div>
       <div class="table-tools"><input type="text" id="q" placeholder="${t("Search opponent, opening …")}" value="${esc(query)}">
       <select id="sort"><option value="t">${t("Newest first")}</option><option value="acc">${t("Best accuracy")}</option><option value="accAsc">${t("Worst accuracy")}</option><option value="opp">${t("Strongest opponents")}</option></select></div><div id="gamesTable"></div></div>`;
@@ -988,9 +989,22 @@
     const m = $("#guestMore"); if (m) m.onclick = () => { if (GUEST && !GUEST.loading) guestLoad(false); };
     if ($("#gamesTable")) bindGames();
   }
+  // the players you looked at last: suggestions in the search field (same list as the phone app)
+  const recentPlayers = () => { try { return (JSON.parse(localStorage.getItem("kb-recent-players")) || []).filter((r) => r && (r.src === "cc" || r.src === "li") && NAME_RE.test(r.name)); } catch { return []; } };
+  function addRecent(src, name) {
+    const L = [{ src, name }, ...recentPlayers().filter((r) => !(r.src === src && lc(r.name) === lc(name)))].slice(0, 8);
+    try { localStorage.setItem("kb-recent-players", JSON.stringify(L)); } catch {}
+    fillRecent();
+  }
+  function fillRecent() {
+    const dl = $("#pRecentList"); if (!dl) return;
+    dl.innerHTML = recentPlayers().map((r) => `<option value="${esc(r.name)}">${r.src === "li" ? "Lichess" : "chess.com"}</option>`).join("");
+  }
   // the search field at the top: a name, a profile link of chess.com or Lichess
   function bindSearch() {
     const f = $("#pSearch"); if (!f) return;
+    fillRecent();
+    $("#pName").oninput = () => { const r = recentPlayers().find((x) => lc(x.name) === lc($("#pName").value.trim())); if (r) $("#pSrc").value = r.src; }; // a suggestion picked: its site too
     f.onsubmit = (e) => {
       e.preventDefault();
       const raw = $("#pName").value.trim(), li = /lichess\.org/i.test(raw);
@@ -1068,6 +1082,9 @@
       <div class="field switch"><div><b>${t("Show Support button in the header")}</b><div class="hint">${t("The Ko-fi button at the top right of this dashboard.")}</div></div><input type="checkbox" id="showKofi" ${SET.showKofi !== false ? "checked" : ""}></div>
       ${window.KB_WEB ? "" : `<div class="field switch"><div><b>${t("Hide chess.com's own engine row")}</b><div class="hint">${t("The “Analysis” switch with the engine name above the move list. Hidden while Kibitz is open, because the game is already analysed.")}</div></div><input type="checkbox" id="hideEngineRow" ${SET.hideEngineRow !== false ? "checked" : ""}></div>
       <div class="field switch"><div><b>${t("Show Kibitz on chess.com and Lichess")}</b><div class="hint">${t("The Kibitz entry in chess.com's left navigation and the Kibitz button at the top of Lichess. Takes effect on open tabs immediately.")}</div></div><input type="checkbox" id="showNav" ${SET.showNav !== false ? "checked" : ""}></div>`}</div>
+    <div class="card"><h2>${t("Introduction")}</h2>
+      <p>${t("The short tour from your first visit: where to analyse, train, customise and look up players.")}</p>
+      <button class="btn" id="tourAgain">${t("Show the tour again")}</button></div>
     <div class="card support"><h2>${t("Support Kibitz")}</h2>
       <p>${t("Kibitz is free and open source. Donations help cover the one-time Chrome Web Store fee ($5) so you can install it directly from the store.")}</p>
       <a class="btn kofi" href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> ${t("Support on Ko-fi")}</a></div>`,
@@ -1148,6 +1165,7 @@
     document.querySelectorAll("[data-settab]").forEach((b) => (b.onclick = () => { location.hash = "#settings/" + b.dataset.settab; }));
     if ($("#cacheN")) chrome.storage.local.get("fgr-poscache").then((r) => { const e = $("#cacheN"); if (e) e.textContent = Object.keys(r["fgr-poscache"] || {}).length; });
     if ($("#boardPrefs")) KBBoard.settings($("#boardPrefs"), toast);
+    on("#tourAgain", "click", () => { location.hash = "#overview"; setTimeout(startTour, 500); });
     on("#showKofi", "change", (e) => { SET.showKofi = e.target.checked; saveSet(); applyPrefs(); toast(t("Saved")); });
     on("#showNav", "change", (e) => { SET.showNav = e.target.checked; saveSet(); toast(t("Saved")); });
     on("#lang", "change", async (e) => { SET.lang = e.target.value; KB_I18N.setLang(SET.lang); await saveSet(); applyLang(); route(); });
@@ -1240,7 +1258,28 @@
     bindBatch();
     animate(v);
   }
+  // ---------- First visit: a short guided tour (tour.js) ----------
+  function startTour() {
+    const steps = [
+      { title: t("Welcome to Kibitz"), text: t("Kibitz reviews your games with Stockfish on your own computer. A quick tour of the most important places – it takes half a minute.") },
+      { sel: ".card.latest .btn.primary", title: t("Analyse your latest game"), text: t("One click and every move is rated: best, mistake, blunder, with the better move, an evaluation bar and your accuracy.") },
+      { sel: '#nav a[data-view="performance"]', title: t("Performance"), text: t("Your blunders and brilliant moves from all analysed games, sorted by opening, middlegame and endgame.") },
+      { sel: '#nav a[data-view="training"]', title: t("Training"), text: t("A daily puzzle, a coach to play against, your own mistakes as exercises, openings and endgames.") },
+      { sel: "#custBtn", title: t("Make the overview yours"), text: t("Turn widgets on and off, drag them into order and make them wide or narrow.") },
+      { sel: "#pSearch", title: t("Look at other players"), text: t("Ratings, statistics and games of any chess.com or Lichess player. A click on an opponent's name works too.") },
+      window.KB_WEB
+        ? { sel: "#accChip", title: t("Share and keep going"), text: t("In every analysis, Share copies a link that opens it for anyone, no account needed. Your accounts and settings are up here.") }
+        : { title: t("On chess.com"), text: t("Open a finished game on chess.com: the Kibitz panel appears next to the board and rates every move. Your own moves on the board are rated too, and ⤴ copies a link to share the analysis.") },
+    ];
+    KBTour.start(steps, { onDone: () => { SET.tourDone = true; saveSet(); } });
+  }
+  function maybeTour() {
+    if (SET.tourDone || REAL || !anyUser() || !window.KBTour || KBTour.isOpen() || location.hash.slice(1).split("/")[0] !== "overview" && location.hash) return;
+    if (!document.querySelector("#view-overview .wgrid")) return; // still loading
+    setTimeout(() => { if (!SET.tourDone && !KBTour.isOpen() && !REAL && document.querySelector("#view-overview .wgrid")) startTour(); }, 700);
+  }
   function bindOverview() {
+    maybeTour();
     bindCustomize();
     document.querySelectorAll("[data-daily-tile]").forEach((b) => (b.onclick = () => { if (TRAINING.dailyDone()) goTraining("daily"); else TRAINING.openDaily(); }));
     document.querySelectorAll(".profile img").forEach((i) => (i.onerror = () => (i.style.visibility = "hidden")));
@@ -1262,7 +1301,13 @@
   $("#accChip").onclick = (e) => { e.stopPropagation(); const m = $("#accMenu"); m.hidden = !m.hidden; $("#accChip").setAttribute("aria-expanded", String(!m.hidden)); if (!m.hidden) renderAccountMenu(); };
   document.addEventListener("click", (e) => { if (!e.target.closest("#accWrap")) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  window.addEventListener("hashchange", route);
+  // a new page cross-fades into the old one (View Transitions); within a page (filters, customising) it is drawn at once
+  let shownView = "";
+  window.addEventListener("hashchange", () => {
+    const v = location.hash.slice(1).split("/")[0] || "overview", other = v !== shownView;
+    shownView = v;
+    if (other && document.startViewTransition && !REDUCED && !(window.KBTour && KBTour.isOpen())) document.startViewTransition(route); else route();
+  });
   bindSearch();
   $("#syncBtn").onclick = () => (anyUser() ? sync(false) : toast(t("No account connected")));
 

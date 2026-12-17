@@ -33,7 +33,7 @@
   <div class="top">
     <div><h1 id="pageTitle">Overview</h1><p id="pageSub"></p></div>
     <form class="psearch" id="pSearch" role="search" aria-label="Look up a player" data-i18n-label="Look up a player">
-      <select id="pSrc" aria-label="Site" data-i18n-label="Site"><option value="cc">chess.com</option><option value="li">Lichess</option></select><input id="pName" type="search" autocomplete="off" spellcheck="false" placeholder="Look up a player" data-i18n-placeholder="Look up a player">
+      <select id="pSrc" aria-label="Site" data-i18n-label="Site"><option value="cc">chess.com</option><option value="li">Lichess</option></select><input id="pName" type="search" autocomplete="off" spellcheck="false" placeholder="Look up a player" data-i18n-placeholder="Look up a player" list="pRecentList"><datalist id="pRecentList"></datalist>
     </form>
   </div>
 
@@ -63,6 +63,7 @@
 <script src="pool.js"></script>
 <script src="web-engine.js"></script>
 <script src="desk-boot.js"></script>
+<script src="tour.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

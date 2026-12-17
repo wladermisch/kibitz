@@ -221,18 +221,18 @@ body::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-e
 .wt-ctl { display: flex; align-items: center; gap: 6px; }
 .wt-size { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer; min-width: 56px; } button.wt-size:hover { color: var(--text); border-color: #4a5489; } span.wt-size { border-color: transparent; text-align: center; }
 .grip { color: var(--muted); font-size: 16px; line-height: 1; cursor: grab; user-select: none; }
-.switch { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; }
-.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
-.switch i { position: absolute; inset: 0; border-radius: 99px; background: var(--line2); transition: background .15s; }
-.switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .15s; }
-.switch input:checked + i { background: var(--accent); } .switch input:checked + i::after { transform: translateX(16px); }
-.switch input:focus-visible + i { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.wsw { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; }
+.wsw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.wsw i { position: absolute; inset: 0; border-radius: 99px; background: var(--line2); transition: background .15s; }
+.wsw i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.wsw input:checked + i { background: var(--accent); } .wsw input:checked + i::after { transform: translateX(16px); }
+.wsw input:focus-visible + i { outline: 2px solid var(--accent2); outline-offset: 2px; }
 .dragging { opacity: .35 !important; }
 .drop-before { box-shadow: -3px 0 0 var(--accent), 0 -3px 0 var(--accent); } .drop-after { box-shadow: 3px 0 0 var(--accent), 0 3px 0 var(--accent); }
 .wgrid.editing > .w { outline: 1px dashed var(--line2); outline-offset: 6px; border-radius: var(--r); cursor: grab; }
 .w-edit { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; } .w-edit b { margin-right: auto; }
 .wgrid .card.latest { margin-bottom: 0; }
-@media (prefers-reduced-motion: reduce) { .wt, .switch i, .switch i::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .wt, .wsw i, .wsw i::after { transition: none; } }
 
 /* Neue Widgets */
 .note { font-size: 12px; margin: 10px 0 0; }
@@ -268,3 +268,6 @@ ul.wins .or { font-family: var(--display); font-size: 20px; min-width: 52px; fon
 .guest-head h2 { margin: 4px 0 0; font-size: 22px; }
 a.plink { border-bottom: 1px dotted var(--muted); }
 a.plink:hover { color: var(--accent2); border-bottom-color: var(--accent2); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; animation-timing-function: ease-out; }
+.topbar { view-transition-name: topbar; } /* the header stays still while the page below changes */
+.chip { white-space: nowrap; }

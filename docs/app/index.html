@@ -84,6 +84,7 @@
       <h2 data-i18n="Look up a player">Look up a player</h2>
       <p class="hint" data-i18n="Ratings, statistics and games of any chess.com or Lichess player. Their games can be analysed like yours.">Ratings, statistics and games of any chess.com or Lichess player. Their games can be analysed like yours.</p>
       <div class="row"><select id="pSrc" aria-label="Site" data-i18n-label="Site"><option value="cc">chess.com</option><option value="li">Lichess</option></select><input id="pName" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Username" data-i18n-placeholder="Username"><button class="btn primary" data-i18n="Show">Show</button></div>
+      <div class="recent" id="pRecent"></div>
     </form>
     <div id="statsWrap" hidden>
       <h2 data-i18n="Your statistics">Your statistics</h2>
@@ -147,6 +148,7 @@
       <div class="title"><b id="vTitle"></b><small id="vSub"></small></div>
       <span class="vh-acts">
         <button class="btn small" id="saveShared" type="button" hidden data-i18n="Save">Save</button>
+        <button class="btn small pgn" id="pgnBtn" type="button" hidden title="Copy the game as PGN, with the evaluation and the better move after mistakes" data-i18n-title="Copy the game as PGN, with the evaluation and the better move after mistakes">PGN</button>
         <button class="btn small share" id="shareBtn" type="button" hidden title="Share this analysis as a link" data-i18n-title="Share this analysis as a link"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span data-i18n="Share">Share</span></button>
       </span>
     </div>
@@ -238,6 +240,11 @@
       <p class="hint" id="deskRow" hidden><a href="?view=desktop" data-i18n="Switch to the desktop layout">Switch to the desktop layout</a></p>
     </div>
     <div class="card form" data-st="general">
+      <b data-i18n="Introduction">Introduction</b>
+      <p class="hint" data-i18n="The short tour from your first visit: where to analyse, train, customise and look up players.">The short tour from your first visit: where to analyse, train, customise and look up players.</p>
+      <div class="row wrap"><button class="btn small" id="tourBtn" type="button" data-i18n="Show the tour again">Show the tour again</button></div>
+    </div>
+    <div class="card form" data-st="general">
       <b data-i18n="Browser extension">Browser extension</b>
       <p class="hint" id="extNote"></p>
     </div>
@@ -303,6 +310,7 @@
 <script src="puzzles.js"></script>
 <script src="lessons.js"></script>
 <script src="training.js"></script>
+<script src="tour.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

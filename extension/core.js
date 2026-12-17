@@ -182,6 +182,43 @@
     };
   }
 
+  // ---------- PGN with the analysis: evaluation after each move ([%eval], read by chess.com, Lichess and ChessBase),
+  // the usual signs (!!, !, ?!, ?, ??) and the better move after a mistake. better(san) makes the comment text.
+  const NAG = { brilliant: "$3", great: "$1", inaccuracy: "$6", mistake: "$2", miss: "$2", blunder: "$4" };
+  function toPgn(rec, better) {
+    const H = { Event: "?", Site: "?", Date: "????.??.??", White: "?", Black: "?", Result: "*", ...(rec.headers || {}) };
+    const q = (v) => String(v).replace(/[\\"]/g, "");
+    const head = Object.entries(H).filter(([, v]) => v != null && v !== "").map(([k, v]) => `[${k} "${q(v)}"]`).join("\n");
+    const evalOf = (i) => {
+      const p = rec.pos[i], fen = rec.fens[i];
+      if (!p) return "";
+      if (p.terminal) return p.mate ? "" : "0.00";
+      const l = p.lines && p.lines[0];
+      if (!l) return "";
+      const white = stm(fen) === "w";
+      if (l.mate !== undefined && l.mate !== null) return "#" + (white ? l.mate : -l.mate);
+      return ((white ? l.cp : -l.cp) / 100).toFixed(2);
+    };
+    const out = [];
+    rec.moves.forEach((m, i) => {
+      const n = parseInt(rec.fens[i].split(" ")[5], 10) || Math.floor(i / 2) + 1;
+      if (m.color === "w") out.push(`${n}.`);
+      else if (i === 0) out.push(`${n}...`);
+      const c = rec.cls && rec.cls[i], ev = evalOf(i + 1), best = rec.pos[i] && rec.pos[i].lines && rec.pos[i].lines[0];
+      let s = m.san + (NAG[c] ? " " + NAG[c] : "");
+      const notes = [ev && `[%eval ${ev}]`];
+      if (better && ["inaccuracy", "mistake", "miss", "blunder"].includes(c) && best && best.uci !== m.from + m.to + (m.promotion || "")) notes.push(better(sanOfUci(rec.fens[i], best.uci)));
+      const txt = notes.filter(Boolean).join(" ");
+      out.push(txt ? `${s} {${txt.replace(/[{}]/g, "")}}` : s);
+    });
+    out.push(H.Result || "*");
+    // lines of about 80 characters, as the PGN standard asks; never inside a move with its comment
+    const lines = []; let cur = "";
+    out.forEach((w) => { if (cur && (cur + " " + w).length > 80) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; });
+    if (cur) lines.push(cur);
+    return head + "\n\n" + lines.join("\n") + "\n";
+  }
+
   // ---------- Shared analyses: a whole review in one link ----------
   // Only the moves and the two best engine lines of each position go into the link; labels, accuracy, key moments
   // and the graph are computed again when it is opened. The data sits after the # and never reaches a server.
@@ -274,5 +311,5 @@
     return { arrows: arrows.slice(0, 4), note: notes[0] || null };
   }
 
-  window.FGRCore = { ideas, classify, packReview, packShare, unpackShare, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
+  window.FGRCore = { ideas, classify, packReview, packShare, unpackShare, toPgn, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
 })();
