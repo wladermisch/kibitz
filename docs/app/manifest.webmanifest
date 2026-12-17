@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Kibitz – game review",
-  "short_name": "Kibitz",
+  "name": "Outpost – game review",
+  "short_name": "Outpost",
   "description": "Review your chess.com games with Stockfish on your own device.",
   "start_url": "./",
   "scope": "./",

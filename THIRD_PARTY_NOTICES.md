@@ -1,6 +1,6 @@
 # Third-party notices
 
-Kibitz bundles the following components.
+Outpost bundles the following components.
 
 | Component | Where | License |
 |-----------|-------|---------|

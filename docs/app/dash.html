@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self'; connect-src 'self' blob: data: https://api.chess.com https://lichess.org https://kibitz-users.ermisch-wlad.workers.dev https://unpkg.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://*.huggingface.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kibitz</title>
+<title>Outpost</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="training.css">
@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#overview"><img src="../logo.svg" alt="" width="34" height="34"><b>Kibitz</b></a>
+  <a class="brand" href="#overview"><img src="../logo.svg" alt="" width="34" height="34"><b>Outpost</b></a>
   <nav id="nav" aria-label="Main navigation" data-i18n-label="Main navigation">
     <a href="#overview" data-view="overview" data-i18n="Overview">Overview</a>
     <a href="#performance" data-view="performance" data-i18n="Performance">Performance</a>
@@ -44,7 +44,7 @@
   <section id="view-settings" class="view" hidden></section>
   <section id="view-player" class="view" hidden></section>
 </main>
-<footer class="foot"><span data-i18n="Kibitz analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.">Kibitz analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.</span>
+<footer class="foot"><span data-i18n="Outpost analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.">Outpost analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.</span>
   <span class="foot-links"><a href="https://github.com/wladermisch/kibitz" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/wladermisch/kibitz/issues/new/choose" target="_blank" rel="noopener" data-i18n="Report an issue">Report an issue</a> · <a href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener">Ko-fi</a> · <a href="index.html?view=mobile#/" data-i18n="Switch to the phone layout">Switch to the phone layout</a></span></footer>
 <div id="toast" class="toast" hidden></div>
 <script src="desk-shim.js"></script>
@@ -53,6 +53,7 @@
 <script src="locales/app-de.js"></script>
 <script src="lib/chess.global.js"></script>
 <script src="core.js"></script>
+<script src="move.js"></script>
 <script src="openings.js"></script>
 <script src="engines.js"></script>
 <script src="board.js"></script>

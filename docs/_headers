@@ -1,0 +1,23 @@
+# Cloudflare Pages reads this file; GitHub Pages only serves it as a plain file
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+
+# the service worker and the move page must always be fresh
+/app/sw.js
+  Cache-Control: no-cache
+/app/move.html
+  Cache-Control: no-cache
+
+# large files whose names carry their version: kept for a month
+/app/lib/*.wasm
+  Cache-Control: public, max-age=2592000
+/app/lib/ort/*
+  Cache-Control: public, max-age=2592000
+/fonts/*
+  Cache-Control: public, max-age=2592000
+/app/pieces/*
+  Cache-Control: public, max-age=604800
+/app/sounds/*
+  Cache-Control: public, max-age=604800

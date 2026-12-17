@@ -1,4 +1,4 @@
-// Lets the Kibitz web app (https://wladermisch.github.io/kibitz/app/) share analyses and the username with this extension.
+// Lets the Outpost web app (wladermisch.github.io/kibitz/app/ or outpostchess.pages.dev/app/) share analyses and the username with this extension.
 // Only runs on that page. The page talks to us with window.postMessage; nothing leaves the browser.
 (() => {
   const V = chrome.runtime.getManifest().version;

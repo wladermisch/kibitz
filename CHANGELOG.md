@@ -1,6 +1,9 @@
 ﻿# Changelog
 
 ## Unreleased
+- Kibitz is now called **Outpost**. Another chess app already went by Kibitz; Outpost is the chess word for a square where your piece is safe and no pawn can drive it away, like your engine on your own device. Saved data, settings and the link between extension and web app stay as they are.
+- License: from this version on Outpost is source-available under the PolyForm Strict License 1.0.0 with additional permissions (see LICENSE). Anyone may use it, also for coaching or streaming, read the code and send pull requests or translations; publishing copies or changed versions, rebranding and selling are not allowed. Versions up to 1.0.0 stay under the GNU GPL v3. Bundled components such as Stockfish keep their own licenses.
+- Prepared: the move of the website and the web app to Cloudflare Pages (outpostchess.pages.dev). The extension already connects to the web app at both addresses. Once switched on, the old address forwards every page and shared link and, the first time, carries settings, training progress and saved analyses over to the new one.
 
 ## 1.0.0
 - New: look up any player. A search field (chess.com or Lichess, a name or a profile link) opens that player's profile, ratings, statistics and games, in the dashboard on its own page and in the phone app from the home screen. Their games can be analysed like yours, and in the dashboard every opponent name is a link to that player. Nothing of it is saved to your account; "Back to my overview" returns to your own data.

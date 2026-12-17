@@ -1,6 +1,6 @@
-// Kibitz user counter: stores only a SHA-256 hash of the lower-cased chess.com username
+// Outpost user counter: stores only a SHA-256 hash of the lower-cased chess.com username
 // plus first/last seen timestamps and a visit count. No IP addresses, no names in clear text.
-const ORIGINS = ["https://wladermisch.github.io"];
+const ORIGINS = ["https://wladermisch.github.io", "https://outpostchess.pages.dev"];
 const NAME = /^[a-z0-9_-]{3,25}$/;
 
 const cors = (req) => {

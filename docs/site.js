@@ -1,4 +1,10 @@
 (() => {
+  // ---------- moved to Cloudflare Pages (same switch as app/move.js): the old address forwards to the new one ----------
+  const MOVED = false;
+  if (MOVED && location.hostname === "wladermisch.github.io") {
+    const NEW = "https://outpostchess.pages.dev/";
+    fetch(NEW, { mode: "no-cors", cache: "no-store" }).then(() => location.replace(NEW + location.pathname.replace(/^\/kibitz\//, "") + location.search + location.hash), () => {});
+  }
   // ---------- language ----------
   const nodes = [...document.querySelectorAll("[data-de]")];
   nodes.forEach((n) => (n.dataset.en = n.innerHTML));

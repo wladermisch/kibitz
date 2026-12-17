@@ -311,5 +311,7 @@
     return { arrows: arrows.slice(0, 4), note: notes[0] || null };
   }
 
-  window.FGRCore = { ideas, classify, packReview, packShare, unpackShare, toPgn, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
+  // where the website and the web app live; links from the extension (shared analyses, documentation) point here
+  const SITE = "https://wladermisch.github.io/kibitz/";
+  window.FGRCore = { SITE, ideas, classify, packReview, packShare, unpackShare, toPgn, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
 })();

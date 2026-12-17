@@ -23,7 +23,7 @@ let html = ext("dashboard.html")
   .replace('href="icons/icon32.png"', 'href="icons/icon-192.png"')
   .replaceAll('src="icons/logo.svg"', 'src="../logo.svg"')
   .replace(/<script src="i18n\.js"><\/script>[\s\S]*<script src="dashboard\.js"><\/script>/,
-    ["desk-shim.js", "i18n.js", "locales/de.js", "locales/app-de.js", "lib/chess.global.js", "core.js", "openings.js", "engines.js", "board.js", "puzzles.js", "lessons.js", "training.js", "maia.js", "pool.js", "web-engine.js", "desk-boot.js", "tour.js", "dashboard.js"].map((s) => `<script src="${s}"></script>`).join("\n"))
+    ["desk-shim.js", "i18n.js", "locales/de.js", "locales/app-de.js", "lib/chess.global.js", "core.js", "move.js", "openings.js", "engines.js", "board.js", "puzzles.js", "lessons.js", "training.js", "maia.js", "pool.js", "web-engine.js", "desk-boot.js", "tour.js", "dashboard.js"].map((s) => `<script src="${s}"></script>`).join("\n"))
   .replace(/(<a href="https:\/\/ko-fi\.com\/wladermisch"[^>]*>Ko-fi<\/a>)/, '$1 · <a href="index.html?view=mobile#/" data-i18n="Switch to the phone layout">Switch to the phone layout</a>')
   .replace('<meta charset="utf-8">', (x) => x + "\n" + /<meta http-equiv="Content-Security-Policy"[^\n]*/.exec(readFileSync(join(root, "docs", "app", "index.html"), "utf8"))[0]) // same policy as the phone layout
   .replace("</head>", '<link rel="manifest" href="manifest.webmanifest">\n</head>');
