@@ -15,7 +15,7 @@
   try {
     const rel = decodeURIComponent(toRaw || "");
     const u = new URL(rel.replace(/^\/+/, ""), location.origin + "/");
-    if (u.origin === location.origin && !/\/move\.html$/.test(u.pathname)) to = u.pathname + u.search + u.hash;
+    if (u.origin === location.origin && !/\/move(\.html)?$/.test(u.pathname)) to = u.pathname + u.search + u.hash;
   } catch {}
   $("go").href = to;
   const open = (name, store, key) => new Promise((res) => {

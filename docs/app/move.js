@@ -3,7 +3,7 @@
 // so they reach no server) and app/move.html on the new address takes them over. Browser data belongs to one address,
 // without this it would stay behind. Loaded right after core.js (FGRCore.packShare packs the analyses).
 (() => {
-  const ON = false; // switch on once the new address is live and tested
+  const ON = true; // switch on once the new address is live and tested
   const OLD = "wladermisch.github.io", NEW = "https://outpostchess.pages.dev/";
   if (!ON || location.hostname !== OLD) return;
   document.documentElement.classList.add("kb-pre"); // the old page stays hidden (early.js style)

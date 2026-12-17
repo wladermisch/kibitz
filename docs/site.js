@@ -1,6 +1,6 @@
 (() => {
   // ---------- moved to Cloudflare Pages (same switch as app/move.js): the old address forwards to the new one ----------
-  const MOVED = false;
+  const MOVED = true;
   if (MOVED && location.hostname === "wladermisch.github.io") {
     const NEW = "https://outpostchess.pages.dev/";
     fetch(NEW, { mode: "no-cors", cache: "no-store" }).then(() => location.replace(NEW + location.pathname.replace(/^\/outpost\//, "") + location.search + location.hash), () => {});
