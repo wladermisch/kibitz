@@ -488,10 +488,24 @@
       <div class="acc"><div class="w"><small>${esc(H.White || t("White"))}</small><b>${accFmt(S.acc.w)}</b></div><div class="b"><small>${esc(H.Black || t("Black"))}</small><b>${accFmt(S.acc.b)}</b></div></div></div>${graphSvg()}`;
   }
 
+  // A link with the whole analysis after the # (moves and engine lines); the web app shows it without an account
+  async function shareAnalysis() {
+    const b = ui.$("#shareBtn");
+    try {
+      const code = await FGRCore.packShare({ headers: S.headers, moves: S.moves, pos: S.pos }, { d: S.depth });
+      const board = document.querySelector("wc-chess-board"), flip = !!(board && board.classList.contains("flipped")), ply = Math.max(0, S.cur | 0);
+      const url = `https://wladermisch.github.io/kibitz/app/#/s/${code}${ply || flip ? "." + ply + (flip ? "b" : "") : ""}`;
+      await navigator.clipboard.writeText(url);
+      if (b) { b.textContent = "✓"; b.title = t("Link copied. Anyone with it sees this analysis, no account needed."); setTimeout(() => { if (b.isConnected) b.textContent = "⤴"; }, 2500); }
+    } catch {
+      if (b) { b.textContent = "!"; b.title = t("The link could not be made."); }
+    }
+  }
+
   function renderBody() {
     const body = ui.$("#body"), old = body.querySelector("details"), open = old && old.open; // stays open while stepping through the game
     const prog = S.error || !S.status ? "" : `<div><div class="prog"><div style="width:${((S.progress || 0) * 100).toFixed(1)}%"></div></div><div class="sub2">${esc(S.status)}</div></div>`;
-    body.innerHTML = `<div class="head"><b>${LOGO_SVG}Kibitz</b><span class="tip"><button class="tog ${S.showBest !== false ? "on" : ""}" id="bestBtn" aria-label="${t("Show best move as arrow")}">★ ${t("Best move")}</button><span class="tt">${t("Shows the engine's choice in this position as a green arrow on the board – only if your move differs.")}</span></span><button class="ib" id="dash" title="${t("Open dashboard")}">⚙</button><button class="ib" id="close" title="${t("Hide Kibitz")}">×</button></div>
+    body.innerHTML = `<div class="head"><b>${LOGO_SVG}Kibitz</b><span class="tip"><button class="tog ${S.showBest !== false ? "on" : ""}" id="bestBtn" aria-label="${t("Show best move as arrow")}">★ ${t("Best move")}</button><span class="tt">${t("Shows the engine's choice in this position as a green arrow on the board – only if your move differs.")}</span></span>${S.cls.length ? `<button class="ib" id="shareBtn" title="${t("Copy a link to this analysis. Anyone with it can view it in the Kibitz web app, no account needed.")}" aria-label="${t("Share")}">⤴</button>` : ""}<button class="ib" id="dash" title="${t("Open dashboard")}">⚙</button><button class="ib" id="close" title="${t("Hide Kibitz")}">×</button></div>
       <div class="coach"><div class="avatar">♞</div><div class="bubble">${bubbleHtml()}</div></div><div class="maia" id="maia" hidden></div>${prog}${summaryHtml()}
       <details${open ? " open" : ""}><summary>${t("Analysis settings")}</summary><div class="set"><span>${t("Engine")}: <b style="color:#fff">${SET.model === "full" ? "Stockfish 19 Full" : "Stockfish 19 Lite"}</b> (${t("local")})</span><label>${t("Depth")} <select id="depth">${[...new Set([8, 10, 12, 14, 16, 18, 20, 22, 24, S.depth])].sort((a, b) => a - b).map((d) => `<option value="${d}">${d}</option>`).join("")}</select></label><label>${t("Performance")} <select id="preset"><option value="eco">${t("Eco")}</option><option value="balanced">${t("Balanced")}</option><option value="max">${t("Maximum")}</option></select></label><button id="rerun">${t("Re-analyse")}</button></div></details>`;
     const $ = ui.$;
@@ -500,6 +514,7 @@
     $("#preset").value = getPreset();
     $("#preset").onchange = () => saveSettings({ preset: $("#preset").value });
     $("#dash").onclick = () => bg({ type: "open-dashboard" });
+    if ($("#shareBtn")) $("#shareBtn").onclick = shareAnalysis;
     $("#close").onclick = stop;
     $("#rerun").onclick = () => { S.depth = +$("#depth").value || S.depth; saveSettings({ depth: S.depth }); if (!S.moves.length) return start(S.gameId, S.gameKind); S.error = ""; runAnalysis().catch(failed); };
     $("#bestBtn").onclick = () => { S.showBest = S.showBest === false; S._okey = ""; renderBody(); syncOverlay(); };

@@ -80,6 +80,11 @@
     <div class="ratings" id="ratings"></div>
     <div id="latest"></div>
     <div class="card" id="dailyTile"></div>
+    <form class="card psearch" id="pSearch" role="search">
+      <h2 data-i18n="Look up a player">Look up a player</h2>
+      <p class="hint" data-i18n="Ratings, statistics and games of any chess.com or Lichess player. Their games can be analysed like yours.">Ratings, statistics and games of any chess.com or Lichess player. Their games can be analysed like yours.</p>
+      <div class="row"><select id="pSrc" aria-label="Site" data-i18n-label="Site"><option value="cc">chess.com</option><option value="li">Lichess</option></select><input id="pName" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Username" data-i18n-placeholder="Username"><button class="btn primary" data-i18n="Show">Show</button></div>
+    </form>
     <div id="statsWrap" hidden>
       <h2 data-i18n="Your statistics">Your statistics</h2>
       <div class="stats" id="stats"></div>
@@ -118,6 +123,17 @@
     <button class="btn more" id="moreBtn" hidden data-i18n="Load older games">Load older games</button>
   </section>
 
+  <!-- ANOTHER PLAYER -->
+  <section id="v-player" class="view" hidden>
+    <a class="btn small back" href="#/" id="pBack"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg><span data-i18n="Back">Back</span></a>
+    <div class="profile" id="pProfile"></div>
+    <div class="ratings" id="pRatings"></div>
+    <div class="stats" id="pStats"></div>
+    <p class="status" id="pStatus" role="status"></p>
+    <ul class="list" id="pGames"></ul>
+    <button class="btn more" id="pMore" hidden data-i18n="Load older games">Load older games</button>
+  </section>
+
   <!-- TRAINING -->
   <section id="v-training" class="view" hidden>
     <h1 class="h-page" data-i18n="Training">Training</h1>
@@ -129,6 +145,10 @@
     <div class="view-head">
       <a class="btn small back" href="#/" id="backBtn" aria-label="Back" data-i18n-label="Back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg><span data-i18n="Back">Back</span></a>
       <div class="title"><b id="vTitle"></b><small id="vSub"></small></div>
+      <span class="vh-acts">
+        <button class="btn small" id="saveShared" type="button" hidden data-i18n="Save">Save</button>
+        <button class="btn small share" id="shareBtn" type="button" hidden title="Share this analysis as a link" data-i18n-title="Share this analysis as a link"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span data-i18n="Share">Share</span></button>
+      </span>
     </div>
 
     <div id="progress" class="card prog-card" hidden>

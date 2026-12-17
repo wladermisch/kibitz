@@ -42,7 +42,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
 .row { display: flex; gap: 10px; }
 .row.wrap { flex-wrap: wrap; align-items: center; }
 .user-form label, .form label { display: block; font-weight: 600; margin-bottom: 8px; }
-input[type=text], textarea, select { width: 100%; background: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 48px; }
+input[type=text], input[type=search], textarea, select { width: 100%; background: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 48px; }
 textarea { font: 14px/1.4 ui-monospace, Consolas, monospace; resize: vertical; margin: 10px 0; }
 input[type=range] { width: 100%; accent-color: var(--indigo); margin: 4px 0 12px; }
 .form select { margin-bottom: 6px; }
@@ -464,3 +464,14 @@ body.sheet-open .detail { animation: kbsheet .28s cubic-bezier(.2, .8, .2, 1); }
 #chips .qual summary::before { content: "▸"; transition: transform .15s; }
 #chips .qual[open] summary::before { transform: rotate(90deg); }
 body:not(.deskmode) #chips .qual summary { display: none; }
+
+/* Share and save in the review head; looking up another player */
+.view-head .vh-acts { margin-left: auto; display: flex; gap: 8px; flex: none; }
+.psearch h2 { margin-top: 0; }
+.psearch .row select { flex: none; width: auto; }
+.psearch .row input { flex: 1; min-width: 0; }
+#v-player .back { margin-bottom: 16px; }
+@media (max-width: 759px) {
+  body.reviewing .view-head .vh-acts .btn { min-height: 40px; padding: 0 10px; }
+  body.reviewing .view-head .share span { display: none; }
+}

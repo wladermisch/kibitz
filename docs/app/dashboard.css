@@ -253,3 +253,18 @@ ul.wins .or { font-family: var(--display); font-size: 20px; min-width: 52px; fon
 .goal-nums { display: flex; align-items: baseline; gap: 12px; } .goal-nums .target { color: var(--accent2); }
 .goal-bar { height: 10px; border-radius: 99px; background: var(--panel2); overflow: hidden; margin: 12px 0 10px; } .goal-bar div { height: 100%; background: linear-gradient(90deg, #6675f5, #26c2a3); border-radius: 99px; }
 .goal-foot { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; } .goal-foot .btn { margin-left: auto; }
+
+/* Looking up other players: the search at the top of every page, their view, links on opponent names */
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; }
+.psearch { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.psearch:focus-within { border-color: var(--accent); }
+.psearch select, .psearch input { border: 0; background: transparent; color: var(--text); font: inherit; padding: 9px 12px; }
+.psearch select { border-right: 1px solid var(--line); border-radius: 10px 0 0 10px; cursor: pointer; }
+.psearch input { width: 230px; border-radius: 0 10px 10px 0; }
+.psearch select:focus, .psearch input:focus { outline: none; }
+.psearch select option { background: var(--panel2); }
+@media (max-width: 760px) { .psearch { width: 100%; } .psearch input { flex: 1; width: auto; min-width: 0; } }
+.guest-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.guest-head h2 { margin: 4px 0 0; font-size: 22px; }
+a.plink { border-bottom: 1px dotted var(--muted); }
+a.plink:hover { color: var(--accent2); border-bottom-color: var(--accent2); }

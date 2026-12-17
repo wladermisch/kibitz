@@ -29,10 +29,12 @@
   // chess.com opens in a new tab; inside the web app the analysis opens in the same tab
   const TARGET = window.KB_WEB ? "" : 'target="_blank" rel="noopener"';
   // Lichess games open on Lichess, whose own analysis is free (the web app reviews them itself)
-  const gameUrl = (kind, id, move) => (window.KB_GAME_URL ? window.KB_GAME_URL(kind, id, move)
+  // h: the history entry, so the web app finds a game of another player in that player's archive
+  const gameUrl = (kind, id, move, h) => (window.KB_GAME_URL ? window.KB_GAME_URL(kind, id, move, h)
     : kind === "lichess" ? `https://lichess.org/${id}${move ? "#" + move : ""}`
     : `https://www.chess.com/game/${kind || "live"}/${id}?fgr=auto${move ? "&move=" + move : ""}`);
   const isLi = (g) => g && (g.s === "li" || g.k === "lichess" || g.kind === "lichess");
+  const glink = (g, move) => gameUrl(g.k, g.id, move, g);
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -40,7 +42,7 @@
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
   let SET = { ...DEFAULTS }, GAMES = {}, HIST = {}, PROFILE = null, SYNC = { months: {} }, ACCOUNT = null, LIPROFILE = null, LIACCOUNT = null;
-  let filt = { period: "90", mode: "all" }, syncing = false, batch = null;
+  let filt = { period: "90", mode: "all" }, syncing = false, batch = null, syncLater = null;
 
   const TITLES = {
     overview: ["Overview", "Your account at a glance"],
@@ -48,6 +50,7 @@
     games: ["Games", "All games of your account"],
     settings: ["Settings", "Board, sounds, engine and account"],
     training: ["Training", "A little every day"],
+    player: ["Player", "Statistics and games of another player"],
   };
   const titleOf = (v) => TITLES[v].map((s) => t(s));
 
@@ -64,7 +67,7 @@
     if (Object.values(HIST).some((h) => !h.ov)) SYNC.months = {};
     if (SYNC.months) Object.keys(SYNC.months).forEach((k) => { if (!k.includes(":") && legacy) { SYNC.months[lc(legacy) + ":" + k] = SYNC.months[k]; delete SYNC.months[k]; } });
   }
-  const saveSet = () => { if (window.KB_WEB) try { localStorage.setItem("kb-model", SET.model || "lite"); localStorage.setItem("kb-maia", SET.maia === false ? "0" : "1"); } catch {} return chrome.storage.local.set({ settings: SET }); };
+  const saveSet = () => { if (REAL) return Promise.resolve(); if (window.KB_WEB) try { localStorage.setItem("kb-model", SET.model || "lite"); localStorage.setItem("kb-maia", SET.maia === false ? "0" : "1"); } catch {} return chrome.storage.local.set({ settings: SET }); };
   const lc = (s) => String(s || "").toLowerCase();
   // bekannte Konten: automatisch erkanntes, manuell hinzugefügte, bisher gesyncte
   function accountList() {
@@ -73,6 +76,7 @@
     return [...set.values()];
   }
   async function switchAccount(name) {
+    leaveGuest();
     SET.username = name;
     SET.accounts = [...new Set([...(SET.accounts || []), name])];
     await saveSet();
@@ -140,6 +144,7 @@
     };
   }
   async function sync(force) {
+    if (REAL) { syncLater = force || syncLater || false; return; } // while another player is shown: when you leave
     if (!anyUser() || syncing) return;
     syncing = true;
     try {
@@ -237,7 +242,8 @@
     done[key] = newest || Date.now();
   }
   function setSync(t) { $("#syncStatus").textContent = t; }
-  function renderAccountMenu() {
+  function renderAccountMenu() { asReal(renderAccountMenuNow); }
+  function renderAccountMenuNow() {
     const m = $("#accMenu"); if (!m) return;
     const u = user(), p = PROFILE && lc(PROFILE.username) === lc(u) ? PROFILE.player || {} : {};
     const others = accountList().filter((n) => lc(n) !== lc(u));
@@ -254,7 +260,8 @@
     $("#accAdd").onsubmit = (e) => { e.preventDefault(); const v = $("#accNew").value.trim(); if (v) { closeMenu(); switchAccount(v); } };
   }
   const closeMenu = () => { const m = $("#accMenu"); if (m) m.hidden = true; $("#accChip").setAttribute("aria-expanded", "false"); };
-  function updateChip() {
+  function updateChip() { asReal(updateChipNow); }
+  function updateChipNow() {
     const u = user() || liUser();
     $("#accText").textContent = u ? u : t("Not connected");
     const av = (PROFILE && lc(PROFILE.username) === lc(u) && PROFILE.player && PROFILE.player.avatar) || (ACCOUNT && lc(ACCOUNT.username) === lc(u) && ACCOUNT.avatar) || "";
@@ -361,7 +368,7 @@
     return `<div class="card latest"><div><small class="muted">${t("Your latest game")}</small>
       <div class="latest-main"><span class="pill ${g.res}">${res}</span><b>${t("vs {opp}", { opp: esc(g.opp) })}</b> <span class="muted">(${g.oR || "?"})</span></div>
       <div class="muted">${new Date(g.t * 1000).toLocaleString(KB_I18N.locale(), { dateStyle: "medium", timeStyle: "short" })} · ${MODES[g.tc] || g.tc} · ${g.c === "w" ? t("White") : t("Black")}</div></div>
-      ${isLi(g) && !window.KB_WEB ? `<a class="btn primary" target="_blank" rel="noopener" href="${gameUrl(g.k, g.id)}">${t("Open on Lichess")} ↗</a>` : `<a class="btn primary" ${TARGET} href="${gameUrl(g.k, g.id)}">${done ? t("View analysis") : t("Analyse now")}</a>`}</div>`;
+      ${isLi(g) && !window.KB_WEB ? `<a class="btn primary" target="_blank" rel="noopener" href="${glink(g)}">${t("Open on Lichess")} ↗</a>` : `<a class="btn primary" ${TARGET} href="${glink(g)}">${done ? t("View analysis") : t("Analyse now")}</a>`}</div>`;
   }
   function noAccount() {
     return `<div class="card empty"><div class="big">♟️</div><h2>${t("Connect your account")}</h2>
@@ -395,7 +402,7 @@
     return `<div class="filters"><span class="muted">${t("Period")}</span>${sel("fPeriod", [["30", t("30 days")], ["90", t("90 days")], ["365", t("12 months")], ["all", t("All time")]], filt.period)}
       <span class="muted">${t("Mode")}</span>${sel("fMode", [["all", t("All")], ...Object.entries(MODES)], filt.mode)}
       ${both() ? `<span class="muted">${t("Source")}</span>${sel("fSrc", [["all", t("chess.com + Lichess")], ["cc", "chess.com"], ["li", "Lichess"]], SET.source)}` : ""}
-      <span class="muted" style="margin-left:auto">${t("{n} games in history", { n: hist().length })}</span><button class="btn sm" id="custBtn">${t("Customise")}</button></div>`;
+      <span class="muted" style="margin-left:auto">${t("{n} games in history", { n: hist().length })}</span>${REAL ? "" : `<button class="btn sm" id="custBtn">${t("Customise")}</button>`}</div>`;
   }
   function ratingCards() {
     const st = (PROFILE && PROFILE.stats) || {};
@@ -532,7 +539,7 @@
     let streak = 0; const sr = list[0].res; for (const g of list) { if (g.res !== sr) break; streak++; }
     let best = 0, run = 0; list.slice().reverse().forEach((g) => { run = g.res === "w" ? run + 1 : 0; best = Math.max(best, run); });
     const sw = { w: t(streak === 1 ? "{n} win in a row" : "{n} wins in a row", { n: streak }), l: t(streak === 1 ? "{n} loss in a row" : "{n} losses in a row", { n: streak }), d: t(streak === 1 ? "{n} draw in a row" : "{n} draws in a row", { n: streak }) }[sr];
-    out.form = { html: `<div class="card"><h2>${t("Recent form")}</h2><div class="form-row">${last.map((g) => `<a class="fsq ${g.res}" ${TARGET} href="${gameUrl(g.k, g.id)}" title="${esc(resWord(g.res) + " · " + t("vs {opp}", { opp: g.opp }) + " (" + (g.oR || "?") + ") · " + new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale()))}">${{ w: t("W"), d: t("D"), l: t("L") }[g.res]}</a>`).join("")}</div>
+    out.form = { html: `<div class="card"><h2>${t("Recent form")}</h2><div class="form-row">${last.map((g) => `<a class="fsq ${g.res}" ${TARGET} href="${glink(g)}" title="${esc(resWord(g.res) + " · " + t("vs {opp}", { opp: g.opp }) + " (" + (g.oR || "?") + ") · " + new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale()))}">${{ w: t("W"), d: t("D"), l: t("L") }[g.res]}</a>`).join("")}</div>
       <div class="form-stats"><div><b class="${sr === "w" ? "up" : sr === "l" ? "down" : ""}">${sw}</b><small>${t("Current streak")}</small></div><div><b>${best}</b><small>${t("Longest winning streak in the period")}</small></div><div><b>${score(last)}%</b><small>${t("Score in the last {n} games", { n: last.length })}</small></div></div></div>` };
     // Opponents by rating difference
     const rated = list.filter((g) => g.me && g.oR);
@@ -562,10 +569,10 @@
     const opp = {};
     list.forEach((g) => { const k = (isLi(g) ? "li:" : "cc:") + lc(g.opp); (opp[k] = opp[k] || []).push(g); });
     const riv = Object.values(opp).filter((L) => L.length >= 2).sort((a, b) => b.length - a.length).slice(0, 6);
-    out.rivals = { html: `<div class="card"><h2>${t("Frequent opponents")}</h2>${riv.length ? `<table><thead><tr><th>${t("Opponent")}</th><th class="n">${t("Games")}</th><th class="n">${t("W / D / L")}</th><th class="n">${t("Score")}</th></tr></thead><tbody>${riv.map((L) => { const r = wdl(L); return `<tr><td><b>${esc(L[0].opp)}</b>${srcTag(L[0])}</td><td class="n">${L.length}</td><td class="n">${r.W} / ${r.D} / ${r.L}</td><td class="n"><b>${score(L)}%</b></td></tr>`; }).join("")}</tbody></table>` : `<p class="muted">${t("You have not met anyone twice in this period.")}</p>`}</div>` };
+    out.rivals = { html: `<div class="card"><h2>${t("Frequent opponents")}</h2>${riv.length ? `<table><thead><tr><th>${t("Opponent")}</th><th class="n">${t("Games")}</th><th class="n">${t("W / D / L")}</th><th class="n">${t("Score")}</th></tr></thead><tbody>${riv.map((L) => { const r = wdl(L); return `<tr><td><b>${plink(L[0])}</b>${srcTag(L[0])}</td><td class="n">${L.length}</td><td class="n">${r.W} / ${r.D} / ${r.L}</td><td class="n"><b>${score(L)}%</b></td></tr>`; }).join("")}</tbody></table>` : `<p class="muted">${t("You have not met anyone twice in this period.")}</p>`}</div>` };
     // Best wins
     const wins = list.filter((g) => g.res === "w" && g.oR).sort((a, b) => b.oR - a.oR).slice(0, 5);
-    out.bestWins = { html: `<div class="card"><h2>${t("Best wins")}</h2>${wins.length ? `<ul class="plain wins">${wins.map((g) => `<li><a ${TARGET} href="${gameUrl(g.k, g.id)}"><b class="or">${g.oR}</b><span><b>${esc(g.opp)}</b>${srcTag(g)}<small class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc} · ${g.c === "w" ? t("White") : t("Black")}${g.me ? " · " + t("you: {r}", { r: g.me }) : ""}</small></span></a></li>`).join("")}</ul>` : `<p class="muted">${t("No wins in this period yet.")}</p>`}</div>` };
+    out.bestWins = { html: `<div class="card"><h2>${t("Best wins")}</h2>${wins.length ? `<ul class="plain wins">${wins.map((g) => `<li><a ${TARGET} href="${glink(g)}"><b class="or">${g.oR}</b><span><b>${esc(g.opp)}</b>${srcTag(g)}<small class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc} · ${g.c === "w" ? t("White") : t("Black")}${g.me ? " · " + t("you: {r}", { r: g.me }) : ""}</small></span></a></li>`).join("")}</ul>` : `<p class="muted">${t("No wins in this period yet.")}</p>`}</div>` };
     // Game length
     const lens = [[t("up to 25 moves"), 0, 25], [t("26–40"), 26, 40], [t("41–60"), 41, 60], [t("over 60"), 61, 1e9]].map(([l, a, b]) => {
       const L = list.filter((g) => g.mv && g.mv >= a && g.mv <= b);
@@ -894,6 +901,106 @@
   const BG_FAILED = new Set(); let bgEngine = null;
   function goTraining(sub) { const h = "#training/" + sub; if (location.hash === h) route(); else location.hash = h; }
 
+  // ---------- Other players: shown in their own view, nothing of it is saved ----------
+  // While it is open the globals (settings, history, profiles) are swapped for the other player's, so every widget and
+  // the games table work unchanged; REAL keeps yours. Leaving the view (any other page) swaps them back.
+  let GUEST = null, REAL = null;
+  const NAME_RE = /^[A-Za-z0-9_-]{2,30}$/;
+  const plink = (g) => (NAME_RE.test(g.opp || "") ? `<a class="plink" href="#player/${isLi(g) ? "li" : "cc"}/${encodeURIComponent(g.opp)}" title="${esc(t("Look at {name}", { name: g.opp }))}">${esc(g.opp)}</a>` : esc(g.opp));
+  const swap = (o) => { const cur = { SET, HIST, PROFILE, LIPROFILE, ACCOUNT, LIACCOUNT }; ({ SET, HIST, PROFILE, LIPROFILE, ACCOUNT, LIACCOUNT } = o); return cur; };
+  function asReal(fn) { if (!REAL) return fn(); const g = swap(REAL); REAL = null; try { return fn(); } finally { REAL = swap(g); } }
+  function enterGuest() {
+    if (REAL || !GUEST) return;
+    const g = GUEST;
+    REAL = swap({ SET: { ...SET, username: g.src === "cc" ? g.name : "", lichess: g.src === "li" ? g.name : "", source: "all", goal: null }, HIST: g.hist, PROFILE: g.profile, LIPROFILE: g.liprofile, ACCOUNT: null, LIACCOUNT: null });
+  }
+  function leaveGuest() {
+    if (!REAL) return;
+    swap(REAL); REAL = null;
+    if (syncLater !== null) { const f = syncLater; syncLater = null; setTimeout(() => sync(f), 0); }
+  }
+  const GUEST_W = ["profile", "rating", "kpis", "form", "trend", "results", "opponents", "colors", "openings", "endings", "rivals", "bestWins", "heat", "length"];
+  const guestView = () => location.hash.startsWith("#player/");
+  function guestFor(src, name) {
+    if (GUEST && GUEST.src === src && lc(GUEST.name) === lc(name)) return;
+    leaveGuest();
+    GUEST = { src, name, hist: {}, profile: null, liprofile: null, arch: [], aidx: 0, until: 0, more: false, loading: false, err: "" };
+    guestLoad(true);
+  }
+  async function guestLoad(first) {
+    const g = GUEST;
+    g.loading = true; g.err = "";
+    if (!first && guestView()) route();
+    try {
+      if (g.src === "cc") {
+        if (first) {
+          const u = enc(g.name);
+          const [player, stats, arc] = await Promise.all([api(`/player/${u}`), api(`/player/${u}/stats`), api(`/player/${u}/games/archives`)]);
+          if (!player) throw new Error(t("Account “{u}” not found", { u: g.name }));
+          g.name = player.username || g.name;
+          g.profile = { username: g.name, player, stats, fetchedAt: Date.now() };
+          g.arch = ((arc && arc.archives) || []).slice().reverse(); g.aidx = 0;
+        }
+        const stop = Math.min(g.arch.length, g.aidx + 3); // three months at a time
+        while (g.aidx < stop) {
+          const data = (await getJson(g.arch[g.aidx++])) || {};
+          (data.games || []).forEach((x) => { if (x.white && x.black) { const c = compact(x, g.name); if (c) g.hist[c.id] = c; } });
+        }
+        g.more = g.aidx < g.arch.length;
+      } else {
+        if (first) {
+          const p = await liJson(`https://lichess.org/api/user/${encodeURIComponent(g.name)}`);
+          if (!p || p.disabled) throw new Error(t("Lichess account “{u}” not found", { u: g.name }));
+          g.name = p.username || g.name;
+          g.liprofile = { username: g.name, perfs: p.perfs || {}, count: p.count || {}, createdAt: p.createdAt, title: p.title || "", flair: p.flair || "", fetchedAt: Date.now() };
+        }
+        const max = 300, r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(g.name)}?max=${max}${g.until ? "&until=" + g.until : ""}&opening=true&accuracy=true&clocks=false&evals=false`, { headers: { Accept: "application/x-ndjson" } });
+        if (!r.ok) throw new Error(t("Lichess answered with error {n}", { n: r.status }));
+        const rows = (await r.text()).split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+        rows.forEach((x) => { const c = compactLi(x, g.name); if (c) g.hist[c.id] = c; });
+        g.more = rows.length === max;
+        if (rows.length) g.until = Math.min(...rows.map((x) => x.createdAt)) - 1;
+      }
+    } catch (e) { g.err = e instanceof TypeError ? t("No connection to {site}.", { site: g.src === "li" ? "Lichess" : "chess.com" }) : e.message; }
+    g.loading = false;
+    if (GUEST !== g) return;
+    if (REAL) { PROFILE = g.profile; LIPROFILE = g.liprofile; } // the swapped-in values were still empty
+    if (guestView()) route();
+  }
+  function viewPlayer() {
+    const g = GUEST, site = g.src === "li" ? "Lichess" : "chess.com";
+    const head = `<div class="card guest-head"><div><small class="muted">${t("You are looking at another player. Nothing of it is saved to your account.")}</small>
+      <h2>${esc(g.name)} <span class="src-tag">${site}</span></h2></div><a class="btn" href="#overview">${t("Back to my overview")}</a></div>`;
+    if (g.err && !g.profile && !g.liprofile) return head + `<div class="card empty"><div class="big">?</div><h2>${esc(g.err)}</h2><p>${t("Check the spelling and the site (chess.com or Lichess).")}</p></div>`;
+    if (!g.profile && !g.liprofile) return head + `<div class="card empty"><div class="big">⟳</div><h2>${t("Loading data for {u} …", { u: esc(g.name) })}</h2></div>`;
+    const W = { profile: { html: profileCard() }, rating: { html: ratingCards() }, ...statsBlock(), ...extraBlock() };
+    const body = GUEST_W.filter((id) => W[id] && W[id].html).map((id) => `<section class="w${WMAP[id].full || (W[id].full) ? " full" : ""}" data-wid="${id}">${W[id].html}</section>`).join("");
+    const n = Object.keys(g.hist).length;
+    const span = g.src === "cc" ? t("Games of the last {n} months are loaded.", { n: g.aidx }) : t("The last {n} games are loaded.", { n });
+    return `${head}${filterBar()}<div class="wgrid">${body}</div>
+      <div class="card" style="margin-top:16px"><div class="custom-head"><div><h2 style="margin:0">${t("Games of {name}", { name: esc(g.name) })}</h2><p style="margin:4px 0 8px">${span} ${t("Click a game to analyse it, or an opponent to look at them.")}</p></div>
+      ${g.more ? `<button class="btn" id="guestMore" ${g.loading ? "disabled" : ""}>${g.loading ? t("Loading …") : t("Load older games")}</button>` : ""}</div>
+      <div class="table-tools"><input type="text" id="q" placeholder="${t("Search opponent, opening …")}" value="${esc(query)}">
+      <select id="sort"><option value="t">${t("Newest first")}</option><option value="acc">${t("Best accuracy")}</option><option value="accAsc">${t("Worst accuracy")}</option><option value="opp">${t("Strongest opponents")}</option></select></div><div id="gamesTable"></div></div>`;
+  }
+  function bindPlayer() {
+    bindOverview();
+    const m = $("#guestMore"); if (m) m.onclick = () => { if (GUEST && !GUEST.loading) guestLoad(false); };
+    if ($("#gamesTable")) bindGames();
+  }
+  // the search field at the top: a name, a profile link of chess.com or Lichess
+  function bindSearch() {
+    const f = $("#pSearch"); if (!f) return;
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const raw = $("#pName").value.trim(), li = /lichess\.org/i.test(raw);
+      const n = raw.replace(/^@/, "").replace(/^.*\/(?:member|@)\/([^/?#]+).*$/i, "$1");
+      if (!NAME_RE.test(n)) { toast(t("Enter a username.")); return; }
+      $("#pName").value = ""; $("#pName").blur();
+      location.hash = `#player/${li ? "li" : $("#pSrc").value}/${encodeURIComponent(n)}`;
+    };
+  }
+
   // ---------- Partien ----------
   let sortKey = "t", query = "", shown = 100;
   function viewGames() {
@@ -913,13 +1020,13 @@
     const rows = L.slice(0, shown).map((g) => {
       const a = GAMES[g.id], an = a && a.cnt && a.cnt[g.c] || {};
       const cc = g.acc && g.acc[0] != null;
-      return `<tr><td><b>${esc(g.opp)}</b> <span class="muted">(${g.oR || "?"})</span><div class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc}${g.r !== "chess" ? " · " + esc(g.r) : ""}${both() && SET.source === "all" ? ` · ${isLi(g) ? "Lichess" : "chess.com"}` : ""} · ${g.c === "w" ? t("White") : t("Black")}</div></td>
+      return `<tr><td><b>${plink(g)}</b> <span class="muted">(${g.oR || "?"})</span><div class="muted">${new Date(g.t * 1000).toLocaleDateString(KB_I18N.locale())} · ${MODES[g.tc] || g.tc}${g.r !== "chess" ? " · " + esc(g.r) : ""}${both() && SET.source === "all" ? ` · ${isLi(g) ? "Lichess" : "chess.com"}` : ""} · ${g.c === "w" ? t("White") : t("Black")}</div></td>
       <td><span class="pill ${g.res}">${{ w: t("Win"), l: t("Loss"), d: t("Draw") }[g.res]}</span><div class="muted">${HOW[g.how] || esc(g.how)}</div></td>
       <td>${g.me || "–"}</td>
       <td><span class="acc-n">${f1(accOf(g))}</span>${cc ? ` <span class="muted">/ ${f1(g.acc[1])}</span>` : ""}<div class="muted">${cc ? (isLi(g) ? "Lichess" : "chess.com") : a ? t("local") : ""}</div></td>
       <td>${a ? `<span style="color:#fa412d">${an.blunder || 0}</span> · <span style="color:#ffa459">${an.mistake || 0}</span> · <span style="color:#ff7769">${an.miss || 0}</span>` : `<span class="muted">–</span>`}</td>
       <td>${a ? spark(a.graph) : ""}</td>
-      <td class="actions"><a class="btn sm" ${TARGET} href="${gameUrl(g.k, g.id)}">${isLi(g) && !window.KB_WEB ? "Lichess ↗" : a ? t("View") : t("Analyse")}</a></td></tr>`;
+      <td class="actions"><a class="btn sm" ${TARGET} href="${glink(g)}">${isLi(g) && !window.KB_WEB ? "Lichess ↗" : a ? t("View") : t("Analyse")}</a></td></tr>`;
     }).join("");
     $("#gamesTable").innerHTML = `<table><thead><tr><th>${t("Opponent")}</th><th>${t("Result")}</th><th>${t("Rating")}</th><th>${t("Accuracy")}</th><th title="${t("Blunders · Mistakes · Misses")}">${t("Errors")}</th><th>${t("Trend")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       ${L.length > shown ? `<div style="text-align:center;margin-top:14px"><button class="btn" id="more">${t("Show more ({n})", { n: L.length - shown })}</button></div>` : ""}`;
@@ -928,7 +1035,7 @@
   function bindGames() {
     $("#q").oninput = (e) => { query = e.target.value; shown = 100; renderGamesTable(); };
     $("#sort").value = sortKey; $("#sort").onchange = (e) => { sortKey = e.target.value; renderGamesTable(); };
-    $("#exportBtn").onclick = () => {
+    if ($("#exportBtn")) $("#exportBtn").onclick = () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify({ history: hist(), analyses: Object.values(GAMES) }, null, 2)], { type: "application/json" }));
       a.download = "kibitz-export.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
@@ -1109,21 +1216,27 @@
   // ---------- Router ----------
   let lastHash = "";
   function render(hash) {
-    const [view, sub] = hash.split("/");
-    const v = TITLES[view] ? view : "overview";
+    const parts = hash.split("/"), [view, sub] = parts;
+    let v = TITLES[view] ? view : "overview";
+    if (v === "player") {
+      let name = parts.slice(2).join("/"); try { name = decodeURIComponent(name); } catch {}
+      if ((sub === "cc" || sub === "li") && NAME_RE.test(name)) { guestFor(sub, name); enterGuest(); } else v = "overview";
+    }
+    if (v !== "player") leaveGuest();
     document.querySelectorAll(".view").forEach((s) => (s.hidden = s.id !== "view-" + v));
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
-    const [ttl, desc] = titleOf(v); $("#pageTitle").textContent = ttl; $("#pageSub").textContent = desc;
+    const [ttl, desc] = titleOf(v); $("#pageTitle").textContent = v === "player" ? GUEST.name : ttl; $("#pageSub").textContent = desc;
     if (v !== "training" && TRAINING.isOpen() && hash !== lastHash) TRAINING.close(true); // browser back while a puzzle is open
     if (v !== "training") TRAINING.stopBackground();
     lastHash = hash;
-    $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, training: () => TRAINING.view(sub), games: viewGames, settings: () => viewSettings(sub) }[v]();
+    $("#view-" + v).innerHTML = { overview: viewOverview, performance: viewPerformance, training: () => TRAINING.view(sub), games: viewGames, settings: () => viewSettings(sub), player: viewPlayer }[v]();
     updateChip();
     if (v === "games") bindGames();
     if (v === "performance") bindPerformance();
     if (v === "training") TRAINING.bind($("#view-training"));
     if (v === "settings") bindSettings();
     if (v === "overview") bindOverview();
+    if (v === "player") bindPlayer();
     bindBatch();
     animate(v);
   }
@@ -1150,6 +1263,7 @@
   document.addEventListener("click", (e) => { if (!e.target.closest("#accWrap")) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
   window.addEventListener("hashchange", route);
+  bindSearch();
   $("#syncBtn").onclick = () => (anyUser() ? sync(false) : toast(t("No account connected")));
 
   function applyPrefs() { $("#kofiBtn").style.display = SET.showKofi === false ? "none" : ""; }
@@ -1162,6 +1276,7 @@
     if (anyUser() && (!SYNC.last || Date.now() - SYNC.last > 15 * 60 * 1000 || (SYNC.user || "") !== user() || (SYNC.li || "") !== liUser())) sync((SYNC.user || "") !== user());
   });
   chrome.storage.onChanged.addListener(async (ch) => {
+    if (REAL) { if (ch.settings && ch.settings.newValue) REAL.SET = { ...DEFAULTS, ...ch.settings.newValue }; if (ch.account || ch.games || ch.liaccount) { leaveGuest(); await load(); route(); } return; }
     if (ch.settings && ch.settings.newValue) SET = { ...DEFAULTS, ...ch.settings.newValue }; // changed in the panel on chess.com
     if (batch && batch.running) return;
     if (ch.account || ch.games || ch.liaccount) { await load(); if (!location.hash.startsWith("#settings") && !location.hash.startsWith("#training")) route(); } // Training redraws itself

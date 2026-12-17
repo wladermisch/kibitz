@@ -29,7 +29,10 @@
 
 <main>
   <div class="top">
-    <h1 id="pageTitle">Overview</h1><p id="pageSub"></p>
+    <div><h1 id="pageTitle">Overview</h1><p id="pageSub"></p></div>
+    <form class="psearch" id="pSearch" role="search" aria-label="Look up a player" data-i18n-label="Look up a player">
+      <select id="pSrc" aria-label="Site" data-i18n-label="Site"><option value="cc">chess.com</option><option value="li">Lichess</option></select><input id="pName" type="search" autocomplete="off" spellcheck="false" placeholder="Look up a player" data-i18n-placeholder="Look up a player">
+    </form>
   </div>
 
   <section id="view-overview" class="view"></section>
@@ -37,6 +40,7 @@
   <section id="view-training" class="view" hidden></section>
   <section id="view-games" class="view" hidden></section>
   <section id="view-settings" class="view" hidden></section>
+  <section id="view-player" class="view" hidden></section>
 </main>
 <footer class="foot"><span data-i18n="Kibitz analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.">Kibitz analyses locally with Stockfish 19 Lite in your browser. Nothing leaves your computer except requests to chess.com.</span>
   <span class="foot-links"><a href="https://github.com/wladermisch/kibitz" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/wladermisch/kibitz/issues/new/choose" target="_blank" rel="noopener" data-i18n="Report an issue">Report an issue</a> · <a href="https://ko-fi.com/wladermisch" target="_blank" rel="noopener">Ko-fi</a></span></footer>

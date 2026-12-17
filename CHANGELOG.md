@@ -1,6 +1,8 @@
 ﻿# Changelog
 
 ## Unreleased
+- New: look up any player. A search field (chess.com or Lichess, a name or a profile link) opens that player's profile, ratings, statistics and games, in the dashboard on its own page and in the phone app from the home screen. Their games can be analysed like yours, and in the dashboard every opponent name is a link to that player. Nothing of it is saved to your account; "Back to my overview" returns to your own data.
+- New: share an analysis as a link. The Share button in the review (phone app and web dashboard) and in the Kibitz panel on chess.com copies a link (or opens the share sheet on phones); whoever opens it sees the whole review in the web app, at the same move and from the same side, without an account. The analysis travels in the link itself (moves and engine lines after the #), so it is never uploaded anywhere; labels, accuracy and key moments are computed again from it. Shared analyses can be saved to your own.
 
 ## 0.9.0
 - New: the overview is made of widgets. "Customise" shows them all with a short description; each has a switch, can be made wide or narrow, and is dragged into place (in the list or directly on the overview, where each widget gets a Hide button). New widgets: rating goal (pick a mode and a target rating, with a progress bar), recent form (your last ten games and your streaks), stronger and weaker opponents, accuracy trend, win rate by time of day, White and Black (results and favourite openings per colour), frequent opponents, best wins and game length. Your latest game is a widget now too. Widgets that are new start where they belong; the less common ones start hidden.

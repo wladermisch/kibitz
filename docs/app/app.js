@@ -84,10 +84,11 @@
   const apiUser = () => encodeURIComponent(USER.toLowerCase());
 
   // ---------- Views ----------
-  let current = "home";
+  let current = "home", backTo = "#/";
   function show(name) {
     current = name;
-    ["onboard", "home", "training", "games", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
+    if (name !== "view") backTo = name === "player" ? location.hash : "#/"; // "Back" in a review returns to the player it was opened from
+    ["onboard", "home", "training", "games", "player", "view", "settings"].forEach((v) => ($("#v-" + v).hidden = v !== name));
     document.body.classList.toggle("onboarding", name === "onboard");
     document.body.classList.toggle("reviewing", name === "view");
     syncDeskClass();
@@ -118,6 +119,10 @@
     if (TRAINING.isOpen()) TRAINING.close(true); // back button while a puzzle is open
     if (!h.startsWith("#/training")) TRAINING.stopBackground();
     // a game opens without an account too (a Lichess game from the computer dashboard, an imported PGN)
+    const sh = /^#\/s\/([A-Za-z0-9_-]+)(?:\.(\d+)(b?))?$/.exec(h);
+    if (sh) { openShared(sh[1], +sh[2] || 0, sh[3] === "b"); return; }
+    const pm = /^#\/player\/(cc|li)\/([^/]+)$/.exec(h);
+    if (pm) { stopRun(); let n; try { n = decodeURIComponent(pm[2]); } catch { n = pm[2]; } show("player"); renderPlayer(pm[1], n); return; }
     const m = /^#\/game\/(.+)$/.exec(h);
     if (m) {
       let id; try { id = decodeURIComponent(m[1]); } catch { id = m[1]; }
@@ -146,9 +151,9 @@
     return accept === "application/x-ndjson" ? r.text() : r.json();
   }
   const LI_SPEED = { ultraBullet: "bullet", bullet: "bullet", blitz: "blitz", rapid: "rapid", classical: "classical", correspondence: "daily" };
-  function liItem(g) {
+  function liItem(g, who) {
     if (!g || g.variant !== "standard" || !g.pgn || ["aborted", "noStart", "created", "started"].includes(g.status)) return null;
-    const P = g.players || {}, isW = isMe(P.white && P.white.user && P.white.user.name);
+    const P = g.players || {}, wn = P.white && P.white.user && P.white.user.name, isW = who ? String(wn || "").toLowerCase() === who.toLowerCase() : isMe(wn);
     const me = isW ? P.white : P.black, opp = isW ? P.black : P.white;
     if (!me || !opp) return null;
     return {
@@ -164,12 +169,12 @@
     const rows = String(txt || "").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
     LIMORE = rows.length === max;
     if (rows.length) LIUNTIL = Math.min(...rows.map((g) => g.createdAt)) - 1;
-    return rows.map(liItem).filter(Boolean);
+    return rows.map((g) => liItem(g)).filter(Boolean);
   }
   const savedIds = async () => new Set((await dbAll()).map((r) => r.id));
-  function toItem(g) {
+  function toItem(g, who = USER) {
     if (!g || !g.white || !g.black || g.rules !== "chess" || !g.pgn) return null;
-    const isW = (g.white.username || "").toLowerCase() === USER.toLowerCase();
+    const isW = (g.white.username || "").toLowerCase() === who.toLowerCase();
     const me = isW ? g.white : g.black, opp = isW ? g.black : g.white;
     if (me.result === "aborted" || opp.result === "aborted") return null;
     const url = String(g.url);
@@ -194,7 +199,7 @@
     while (USER && AIDX < ARCH.length && added < 12 && months < 4) {
       const data = await getJson(ARCH[AIDX++]);
       months++;
-      const items = ((data && data.games) || []).map(toItem).filter(Boolean);
+      const items = ((data && data.games) || []).map((g) => toItem(g)).filter(Boolean);
       fresh.push(...items); added += items.length;
     }
     if (LIU && LIMORE) fresh.push(...(await liGames(20)));
@@ -264,10 +269,10 @@
     return rtf.format(-Math.round(s / 86400), "day");
   };
   const RES = () => ({ w: t("Win"), l: t("Loss"), d: t("Draw") });
-  function itemHtml(g, i, saved) {
+  function itemHtml(g, i, saved, other) {
     const done = saved.has(g.id);
     return `<li><button class="item" data-i="${i}"><span class="res ${g.res}">${RES()[g.res]}</span>
-      <span class="main"><span class="nm"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small></span><small class="sub">${esc(g.tc)} · ${ago(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t(g.src === "li" ? "Lichess accuracy {n}" : "chess.com accuracy {n}", { n: f1(g.acc) }) : ""}${USER && LIU ? ` <span class="src-tag">${g.src === "li" ? "Lichess" : "chess.com"}</span>` : ""}</small></span>
+      <span class="main"><span class="nm"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small></span><small class="sub">${esc(g.tc)} · ${ago(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t(g.src === "li" ? "Lichess accuracy {n}" : "chess.com accuracy {n}", { n: f1(g.acc) }) : ""}${USER && LIU && !other ? ` <span class="src-tag">${g.src === "li" ? "Lichess" : "chess.com"}</span>` : ""}</small></span>
       <span class="go${done ? " done" : ""}">${done ? t("View") : t("Analyse")}</span></button></li>`;
   }
   const bindItems = (root) => root.querySelectorAll(".item[data-i]").forEach((b) => (b.onclick = () => startGame(LIST[+b.dataset.i])));
@@ -275,6 +280,7 @@
   // ---------- Home ----------
   async function renderHome() {
     renderChip();
+    if (!$("#pName").value) $("#pSrc").value = LIU && !USER ? "li" : "cc";
     const saved = await savedIds();
     const P = (USER ? PROFILE : LIP) || {}, name = ME(), bothAcc = !!(USER && LIU);
     $("#profile").innerHTML = `<span class="av big">${USER && P.avatar ? `<img src="${esc(P.avatar)}" alt="">` : esc(name[0].toUpperCase())}</span>
@@ -331,6 +337,133 @@
     $("#statsWrap").hidden = !out.length;
     $("#stats").innerHTML = out.map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${v}</b><small>${s}</small></div>`).join("");
     $("#statsNote").textContent = rows.length ? "" : t("Analyse some of your games to see mistakes and accuracy here.");
+  }
+
+  // ---------- Another player: profile, ratings and games, only kept while the page is open ----------
+  let PL = null; // { src, name, key, profile, items, arch, aidx, until, more, loading, err }
+  const plKey = (src, name) => src + ":" + name.toLowerCase();
+  async function plLoad(first) {
+    const p = PL;
+    p.loading = true; p.err = ""; paintPlayer();
+    try {
+      if (p.src === "cc") {
+        const u = encodeURIComponent(p.name.toLowerCase());
+        if (first) {
+          const [player, stats, a] = await Promise.all([getJson(`https://api.chess.com/pub/player/${u}`), getJson(`https://api.chess.com/pub/player/${u}/stats`), getJson(`https://api.chess.com/pub/player/${u}/games/archives`)]);
+          if (!player) throw new Error(t("Account “{u}” not found", { u: p.name }));
+          const ratings = {};
+          ["rapid", "blitz", "bullet", "daily"].forEach((k) => { const s = stats && stats["chess_" + k]; if (s && s.last) ratings[k] = s.last.rating; });
+          p.profile = { username: player.username || p.name, avatar: player.avatar || "", title: player.title || "", ratings, url: "https://www.chess.com/member/" + (player.username || p.name) };
+          p.name = p.profile.username;
+          p.arch = ((a && a.archives) || []).slice().reverse(); p.aidx = 0;
+        }
+        let added = 0, months = 0;
+        while (p.aidx < p.arch.length && added < 20 && months < 3) {
+          const data = await getJson(p.arch[p.aidx++]); months++;
+          const items = ((data && data.games) || []).map((g) => toItem(g, p.name)).filter(Boolean).sort((x, y) => y.ts - x.ts);
+          p.items.push(...items); added += items.length;
+        }
+        p.more = p.aidx < p.arch.length;
+      } else {
+        if (first) {
+          const pr = await liGet(`https://lichess.org/api/user/${encodeURIComponent(p.name)}`);
+          if (!pr || pr.disabled) throw new Error(t("Lichess account “{u}” not found", { u: p.name }));
+          const ratings = {};
+          Object.entries({ rapid: "rapid", blitz: "blitz", bullet: "bullet", classical: "classical", correspondence: "daily" }).forEach(([pk, k]) => { const f = pr.perfs && pr.perfs[pk]; if (f && f.games && !f.prov) ratings[k] = f.rating; });
+          p.profile = { username: pr.username || p.name, title: pr.title || "", ratings, url: "https://lichess.org/@/" + (pr.username || p.name) };
+          p.name = p.profile.username;
+        }
+        const max = 30;
+        const txt = await liGet(`https://lichess.org/api/games/user/${encodeURIComponent(p.name)}?max=${max}${p.until ? "&until=" + p.until : ""}&pgnInJson=true&accuracy=true&clocks=false&evals=false&opening=true`, "application/x-ndjson");
+        const rows = String(txt || "").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+        p.more = rows.length === max;
+        if (rows.length) p.until = Math.min(...rows.map((g) => g.createdAt)) - 1;
+        p.items.push(...rows.map((g) => liItem(g, p.name)).filter(Boolean));
+      }
+    } catch (e) { p.err = e instanceof TypeError ? t("Could not load games. Check your connection.") : e.message; }
+    p.loading = false;
+    if (PL === p) paintPlayer();
+  }
+  function renderPlayer(src, name) {
+    if (!PL || PL.key !== plKey(src, name)) { PL = { src, name, key: plKey(src, name), profile: null, items: [], arch: [], aidx: 0, until: 0, more: false, loading: false, err: "" }; plLoad(true); }
+    else paintPlayer();
+  }
+  async function paintPlayer() {
+    if (current !== "player" || !PL) return;
+    const p = PL, P = p.profile || {}, name = P.username || p.name, site = p.src === "li" ? "Lichess" : "chess.com";
+    $("#pProfile").innerHTML = `<span class="av big">${P.avatar ? `<img src="${esc(P.avatar)}" alt="">` : esc(name[0].toUpperCase())}</span>
+      <div><h1>${P.title ? `<span class="title-badge">${esc(P.title)}</span> ` : ""}${esc(name)} <span class="src-tag">${site}</span></h1>
+      <p class="muted">${P.url ? `<a href="${esc(P.url)}" target="_blank" rel="noopener">${t("Profile on {site}", { site })} ↗</a>` : ""}</p></div>`;
+    const pi = $("#pProfile img"); if (pi) pi.addEventListener("error", () => pi.remove());
+    const names = { rapid: t("Rapid"), blitz: t("Blitz"), bullet: t("Bullet"), daily: t("Daily"), classical: t("Classical") }, rt = P.ratings || {};
+    $("#pRatings").innerHTML = Object.keys(names).filter((k) => rt[k]).map((k) => `<div class="rate"><small>${names[k]}</small><b>${rt[k]}</b></div>`).join("");
+    const L = p.items, out = [];
+    if (L.length) {
+      const w = L.filter((g) => g.res === "w").length, d = L.filter((g) => g.res === "d").length, acc = L.filter((g) => g.acc != null);
+      out.push([t("Last {n} games", { n: L.length }), `<span class="g">${w}</span> / <span>${d}</span> / <span class="r">${L.length - w - d}</span>`, t("Wins / draws / losses")]);
+      if (acc.length) out.push([t(p.src === "li" ? "Lichess accuracy" : "chess.com accuracy"), f1(acc.reduce((s, g) => s + g.acc, 0) / acc.length), t("Average of {n} games", { n: acc.length })]);
+      const opp = L.filter((g) => g.oR); if (opp.length) out.push([t("Avg. opponent"), Math.round(opp.reduce((s, g) => s + g.oR, 0) / opp.length), t("rating of the opponents")]);
+    }
+    $("#pStats").innerHTML = out.map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${v}</b><small>${s}</small></div>`).join("");
+    $("#pStatus").textContent = p.err || (p.loading ? t("Loading games of {u} …", { u: name }) : !L.length ? t("No games found.") : "");
+    const saved = await savedIds();
+    if (PL !== p) return;
+    $("#pGames").innerHTML = L.map((g, i) => itemHtml(g, i, saved, true)).join("");
+    $("#pGames").querySelectorAll(".item[data-i]").forEach((b) => (b.onclick = () => startGame(p.items[+b.dataset.i])));
+    $("#pMore").hidden = !p.more || p.loading || !!p.err;
+  }
+
+  // ---------- Shared analyses (a link with the whole review after the #) ----------
+  let SHARED = null; // the code of the shared analysis that is open
+  async function openShared(code, ply, black) {
+    stopRun();
+    show("view");
+    $("#review").hidden = true; $("#viewErr").textContent = "";
+    $("#vTitle").textContent = t("Shared analysis"); $("#vSub").textContent = "";
+    try {
+      const r = await FGRCore.unpackShare(code);
+      if (!location.hash.includes(code)) return;
+      const id = "s-" + hash(code), have = await dbGet(id);
+      SHARED = { code, id, saved: !!have };
+      startPly = Math.min(ply, r.moves.length);
+      openRecord({ id, kind: "shared", ts: Date.now(), depth: (r.extra && r.extra.d) || null, shared: true, ...r, flip: black });
+    } catch (e) {
+      SHARED = null;
+      $("#vTitle").textContent = t("Shared analysis");
+      $("#viewErr").textContent = /this browser/.test(e && e.message) ? t("This browser cannot open shared analyses. Try a current Chrome, Edge, Firefox or Safari.") : t("This link is incomplete or broken. Ask for the link again.");
+    }
+  }
+  // the link is made when a review opens: sharing on iPhone only works right after the tap
+  async function prepareShare() {
+    const rec = V && V.rec;
+    $("#shareBtn").hidden = !rec;
+    if (!rec || rec._share) return;
+    try { rec._share = await FGRCore.packShare(rec, { d: rec.depth || undefined }); } catch { rec._share = null; }
+  }
+  const SHARE_BASE = location.hostname === "wladermisch.github.io" ? "https://wladermisch.github.io/kibitz/app/" : location.origin + location.pathname.replace(/[^/]*$/, "");
+  async function shareNow() {
+    const rec = V && V.rec;
+    if (!rec) return;
+    if (!rec._share) await prepareShare();
+    if (!rec._share) { toast(t("The link could not be made.")); return; }
+    const ply = V.vr ? V.vr.base : V.ply, url = `${SHARE_BASE}#/s/${rec._share}${ply || V.flipped ? "." + ply + (V.flipped ? "b" : "") : ""}`;
+    const H = rec.headers || {}, title = `${H.White || "?"} – ${H.Black || "?"} · Kibitz`;
+    if (navigator.share && !isDesktop()) { try { await navigator.share({ title, url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(url); toast(t("Link copied. Anyone with it sees this analysis, no account needed.")); }
+    catch { prompt(t("Copy the link:"), url); }
+  }
+  async function saveShared() {
+    const rec = V && V.rec;
+    if (!rec || !rec.shared || !SHARED) return;
+    const { shared, flip, extra, _share, _run, _op, ...keep } = rec;
+    await dbPut({ ...keep, kind: "shared", ts: Date.now() });
+    SHARED.saved = true; paintShared();
+    toast(t("Saved to your analyses"));
+  }
+  function paintShared() {
+    const b = $("#saveShared"), on = !!(V && V.rec && V.rec.shared && SHARED);
+    b.hidden = !on || !ME();
+    if (on) { b.disabled = SHARED.saved; b.textContent = SHARED.saved ? t("Saved") : t("Save"); }
   }
 
   // ---------- Training (training.js, shared with the dashboard) ----------
@@ -458,18 +591,23 @@
   function validPgn(pgn) {
     try { const c = new Chess(); c.loadPgn(pgn); return c.history().length > 0; } catch { return false; }
   }
-  async function findById(id) {
-    if (!USER) throw new Error(t("Sign in first."));
-    if (!ARCH.length) {
-      const a = await getJson(`https://api.chess.com/pub/player/${apiUser()}/games/archives`);
-      if (!a) throw new Error(t("Account “{u}” not found", { u: USER }));
-      ARCH = (a.archives || []).slice().reverse();
+  // who: the player whose archive holds the game (another player's game from the dashboard), ts: when it ended (its month)
+  async function findById(id, who, ts) {
+    who = who || USER;
+    if (!who) throw new Error(t("Sign in first."));
+    let arch = ARCH;
+    if (who !== USER || !arch.length) {
+      const a = await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(who.toLowerCase())}/games/archives`);
+      if (!a) throw new Error(t("Account “{u}” not found", { u: who }));
+      arch = (a.archives || []).slice().reverse();
+      if (who === USER) ARCH = arch;
     }
-    for (let i = 0; i < Math.min(ARCH.length, 36); i++) {
-      $("#importErr").textContent = t("Searching your archive … {n}", { n: ARCH[i].split("/").slice(-2).join("/") });
-      const data = await getJson(ARCH[i]);
+    if (ts) { const d = new Date(ts * 1000), k = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`; arch = [...arch.filter((u) => u.endsWith(k)), ...arch.filter((u) => !u.endsWith(k))]; }
+    for (let i = 0; i < Math.min(arch.length, 36); i++) {
+      $("#importErr").textContent = t("Searching the archive … {n}", { n: arch[i].split("/").slice(-2).join("/") });
+      const data = await getJson(arch[i]);
       const g = ((data && data.games) || []).find((x) => String(x.url).endsWith("/" + id));
-      if (g) { $("#importErr").textContent = ""; return toItem(g) || { id, kind: String(g.url).includes("/daily/") ? "daily" : "live", pgn: g.pgn, ts: g.end_time * 1000 }; }
+      if (g) { $("#importErr").textContent = ""; return toItem(g, who) || { id, kind: String(g.url).includes("/daily/") ? "daily" : "live", pgn: g.pgn, ts: g.end_time * 1000 }; }
     }
     throw new Error(t("Game not found in your last 36 months. Check the username."));
   }
@@ -498,7 +636,7 @@
       const m = /chess\.com\/.*?(?:game\/)?(?:live|daily)\/(\d+)/i.exec(text) || /(\d{7,})/.exec(text);
       if (!m) throw new Error(t("This is neither a PGN nor a chess.com or Lichess game link."));
       const known = await dbGet(m[1]);
-      startGame(known ? { id: m[1] } : await findById(m[1]));
+      startGame(known ? { id: m[1] } : await findById(m[1], LAUNCH.u, LAUNCH.t));
     } catch (e) { err.textContent = e.message; }
   }
 
@@ -600,8 +738,13 @@
     show("view");
     $("#progress").hidden = true; $("#viewErr").textContent = "";
     const H = rec.headers || {};
-    V = { rec, ply: 0, vr: null, flipped: isMe(H.Black), best: V ? V.best : true };
+    // a game of another player (from the player view or the dashboard) is shown from that player's side
+    const other = (PL && PL.name) || LAUNCH.u || "", plBlack = !!other && String(H.Black || "").toLowerCase() === other.toLowerCase() && !isMe(H.White);
+    V = { rec, ply: 0, vr: null, flipped: rec.flip != null ? !!rec.flip : isMe(H.Black) || plBlack, best: V ? V.best : true };
+    if (!rec.shared) SHARED = null;
+    $("#backBtn").setAttribute("href", backTo);
     applyBest();
+    paintShared(); prepareShare();
     renderReview();
     go(startPly); startPly = 0;
     requestAnimationFrame(fitDesk);
@@ -646,7 +789,7 @@
     $("#review").hidden = false;
     $("#vTitle").textContent = `${H.White || "?"} – ${H.Black || "?"}`;
     rec._op = rec._op === undefined ? (window.KBOpenings && KBOpenings.find(rec.fens)) || null : rec._op;
-    $("#vSub").textContent = [H.Date ? H.Date.replace(/\./g, "-") : fmtDate(rec.ts), H.Result, rec._op && rec._op.name, t("Depth {n}", { n: rec.depth })].filter(Boolean).join(" · ");
+    $("#vSub").textContent = [H.Date ? H.Date.replace(/\./g, "-") : fmtDate(rec.ts), H.Result, rec._op && rec._op.name, rec.depth && t("Depth {n}", { n: rec.depth }), rec.shared && t("Shared analysis")].filter(Boolean).join(" · ");
     $("#vSub").title = rec._op ? `${rec._op.eco} · ${rec._op.name}` : "";
     renderBars();
     // graph
@@ -1095,6 +1238,16 @@
     });
     acctField("#sChess", "cc"); acctField("#sLichess", "li");
     $("#refreshBtn").onclick = () => refresh(true);
+    $("#pSearch").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const n = $("#pName").value.trim().replace(/^@/, "").replace(/^.*\/(?:member|@)\/([^/?#]+).*$/i, "$1"); // a profile link works too
+      if (!/^[A-Za-z0-9_-]{2,30}$/.test(n)) { toast(t("Enter a username.")); return; }
+      $("#pName").value = ""; $("#pName").blur();
+      location.hash = `#/player/${$("#pSrc").value}/${encodeURIComponent(n)}`;
+    });
+    $("#pMore").onclick = () => { if (PL && !PL.loading) plLoad(false); };
+    $("#shareBtn").onclick = shareNow;
+    $("#saveShared").onclick = saveShared;
     $("#refreshTxt").onclick = () => refresh(true);
     $("#signOut").onclick = () => {
       if (!confirm(t("Switch account? Saved analyses stay on this device."))) return;
@@ -1198,15 +1351,17 @@
   }
 
   // Share target / pasted link when opened from another app
+  const LAUNCH = {};
   function handleLaunch() {
     const q = new URLSearchParams(location.search);
+    LAUNCH.u = q.get("u") || ""; LAUNCH.t = +q.get("t") || 0; // a game of another player, opened from the dashboard
     const text = ["text", "url", "title"].map((k) => q.get(k)).filter(Boolean).join("\n").trim();
     if (!text) return;
     startPly = Math.max(0, parseInt(q.get("ply"), 10) || 0); // opened at a move (key moments in the dashboard)
     history.replaceState(null, "", location.pathname + location.hash);
     if (ME() && !wantDash()) { history.replaceState(null, "", "#/games"); route(); }
     $("#importText").value = text; $("#importer").open = true;
-    if (/\[|1\./.test(text) || USER || /lichess\.org\//i.test(text)) runImport();
+    if (/\[|1\./.test(text) || USER || LAUNCH.u || /lichess\.org\//i.test(text)) runImport();
   }
 
   KB_I18N.ready.then(() => {

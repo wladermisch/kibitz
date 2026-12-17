@@ -167,6 +167,10 @@
       onProgress && onProgress(done / pos.length);
     }));
     if (isCancelled && isCancelled()) throw new Error("cancelled");
+    return finish(headers, moves, fens, pos);
+  }
+  // labels, accuracy, key moments and graph from the engine lines of every position
+  function finish(headers, moves, fens, pos) {
     const { cls, acc } = classify(moves, pos);
     return {
       headers, plies: moves.length, acc, cnt: counts(moves, cls), moments: moments(moves, pos, cls), phase: phases(moves, fens),
@@ -174,8 +178,53 @@
       // Für die Web-App: komplette Daten zum erneuten Öffnen ohne Neuberechnung
       cls, fens,
       moves: moves.map((m) => ({ san: m.san, from: m.from, to: m.to, promotion: m.promotion || "", color: m.color })),
-      pos: pos.map((p) => ({ terminal: p.terminal, mate: p.mate, lines: p.lines.map((l) => ({ uci: l.uci, cp: l.cp, mate: l.mate })) })),
+      pos: pos.map((p) => ({ terminal: p.terminal, mate: p.mate, lines: (p.lines || []).map((l) => ({ uci: l.uci, cp: l.cp, mate: l.mate })) })),
     };
+  }
+
+  // ---------- Shared analyses: a whole review in one link ----------
+  // Only the moves and the two best engine lines of each position go into the link; labels, accuracy, key moments
+  // and the graph are computed again when it is opened. The data sits after the # and never reaches a server.
+  const SHARE_H = ["Event", "Site", "Date", "White", "Black", "Result", "WhiteElo", "BlackElo", "TimeControl", "Termination", "ECO", "SetUp", "FEN", "Link"];
+  const b64u = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  const unb64u = (str) => Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const zipOk = typeof CompressionStream === "function" && typeof DecompressionStream === "function";
+  const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  const lineStr = (l) => l.uci + (l.mate != null ? "#" + l.mate : l.cp != null ? (l.cp >= 0 ? "+" : "") + l.cp : "");
+  function lineOf(s) {
+    const m = /^([a-h][1-8][a-h][1-8][qrbn]?)(?:(#)(-?\d+)|([+-]\d+))?$/.exec(s);
+    if (!m) return null;
+    const l = { uci: m[1] }; // like the engine's lines: no "mate" key unless it is a mate (effCp tests for undefined)
+    if (m[2]) l.mate = +m[3]; else if (m[4] != null) l.cp = +m[4];
+    return l;
+  }
+  // rec: { headers, moves: [{ san }], pos: [{ lines }] }, as the analysis returns it. -> the text after "#/s/"
+  async function packShare(rec, extra) {
+    const h = {};
+    SHARE_H.forEach((k) => { const v = rec.headers && rec.headers[k]; if (v != null && v !== "" && v !== "?" && v !== "????.??.??") h[k] = String(v); });
+    const data = { v: 1, h, m: rec.moves.map((m) => m.san).join(" "), p: rec.pos.map((p) => (p.lines || []).slice(0, 2).map(lineStr).join(",")).join(";"), ...(extra || {}) };
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    return zipOk ? "z" + b64u(await through(bytes, new CompressionStream("deflate-raw"))) : "j" + b64u(bytes);
+  }
+  async function unpackShare(code) {
+    code = String(code || "").trim();
+    const kind = code[0], raw = unb64u(code.slice(1));
+    if (kind !== "z" && kind !== "j") throw new Error("share: unknown format");
+    if (kind === "z" && !zipOk) throw new Error("share: this browser cannot open the link");
+    const data = JSON.parse(new TextDecoder().decode(kind === "z" ? await through(raw, new DecompressionStream("deflate-raw")) : raw));
+    if (!data || data.v !== 1 || typeof data.m !== "string") throw new Error("share: unknown format");
+    const h = data.h || {}, c = h.FEN ? new Chess(h.FEN) : new Chess();
+    data.m.split(" ").filter(Boolean).forEach((san) => c.move(san));
+    const moves = c.history({ verbose: true });
+    if (!moves.length) throw new Error("share: no moves");
+    const fens = [moves[0].before, ...moves.map((m) => m.after)];
+    const P = String(data.p || "").split(";");
+    const pos = fens.map((fen, i) => {
+      const g = new Chess(fen);
+      return { fen, terminal: g.isGameOver(), mate: g.isCheckmate(), lines: String(P[i] || "").split(",").map(lineOf).filter(Boolean) };
+    });
+    if (pos.some((p) => !p.terminal && !p.lines.length)) throw new Error("share: engine lines missing");
+    return { ...finish(h, moves, fens, pos), extra: data };
   }
 
   // Compact copy of everything needed to re-open a review (used by the web app sync)
@@ -225,5 +274,5 @@
     return { arrows: arrows.slice(0, 4), note: notes[0] || null };
   }
 
-  window.FGRCore = { ideas, classify, packReview, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
+  window.FGRCore = { ideas, classify, packReview, packShare, unpackShare, counts, moments, phases, wp, effCp, wpStm, wpWhite, openEngine, analyseGame, fenKey, needDepth, cacheGet, cachePut, cacheTrim };
 })();
