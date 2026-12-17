@@ -161,6 +161,12 @@ body.onboarding .bar-end, body.onboarding .tabs { display: none; }
 .onboard .user-form, .onboard .install { width: 100%; display: grid; gap: 10px; }
 .onboard .install { grid-template-columns: 1fr; }
 .user-form input { margin-bottom: 2px; }
+/* where you play: chess.com or Lichess */
+.src-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; background: var(--ink); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 6px; }
+.src-seg button { min-height: 42px; border: 0; border-radius: 10px; background: transparent; font-weight: 650; cursor: pointer; color: var(--mute); }
+.src-seg button.on { background: var(--surface); color: var(--ivory); box-shadow: inset 0 0 0 1px var(--indigo); }
+.form input[type=text] { margin-bottom: 10px; }
+.src-tag { font-size: 11px; font-weight: 600; color: var(--mute); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; margin-left: 4px; vertical-align: 1px; }
 .btn.big { min-height: 54px; font-size: 17px; width: 100%; }
 .profile { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .profile h1 { font-size: clamp(24px, 6vw, 34px); max-width: none; }

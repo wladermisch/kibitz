@@ -25,7 +25,10 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
   };
   let SET = { depth: 12, speed: "balanced", ...LS.get("kb-settings", {}) };
-  let USER = LS.get("kb-user", "");
+  let USER = LS.get("kb-user", ""); // chess.com name
+  let LIU = LS.get("kb-lichess", ""); // Lichess name: either account alone, or both together
+  const ME = () => USER || LIU;
+  const isMe = (n) => { const x = String(n || "").toLowerCase(); return !!x && (x === USER.toLowerCase() || x === LIU.toLowerCase()); };
   const saveSet = () => LS.set("kb-settings", SET);
   if (SET.sound === false) { KBBoard.setSound(false); delete SET.sound; saveSet(); } // the switch moved to "Board & sound"
 
@@ -122,7 +125,7 @@
       dbGet(id).then((rec) => { if (location.hash !== h) return; if (rec) openRecord(rec); else { history.replaceState(null, "", "#/"); route(); } });
       return;
     }
-    if (!USER) { stopRun(); show("onboard"); return; }
+    if (!ME()) { stopRun(); show("onboard"); return; }
     stopRun();
     // back to the dashboard page the review was opened from (desk-boot.js remembers it)
     if (wantDash() && !/[?&](url|text|title)=/.test(location.search)) { location.replace(/^dash\.html(#[\w/-]*)?$/.test(sessionStorage.getItem("kb-ret") || "") ? sessionStorage.getItem("kb-ret") : "dash.html"); return; }
@@ -135,11 +138,38 @@
   // ---------- Account data (cached, refreshed every time the app opens) ----------
   let PROFILE = LS.get("kb-profile", null), LIST = LS.get("kb-games", []);
   let ARCH = [], AIDX = 0, shown = 30, refreshing = false, lastRefresh = 0, refreshErr = "";
+  let LIP = LS.get("kb-liprofile", null), LIUNTIL = 0, LIMORE = false; // Lichess profile; paging through its games
+  async function liGet(url, accept) {
+    const r = await fetch(url, { headers: { Accept: accept || "application/json" } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("Lichess: HTTP " + r.status);
+    return accept === "application/x-ndjson" ? r.text() : r.json();
+  }
+  const LI_SPEED = { ultraBullet: "bullet", bullet: "bullet", blitz: "blitz", rapid: "rapid", classical: "classical", correspondence: "daily" };
+  function liItem(g) {
+    if (!g || g.variant !== "standard" || !g.pgn || ["aborted", "noStart", "created", "started"].includes(g.status)) return null;
+    const P = g.players || {}, isW = isMe(P.white && P.white.user && P.white.user.name);
+    const me = isW ? P.white : P.black, opp = isW ? P.black : P.white;
+    if (!me || !opp) return null;
+    return {
+      id: g.id, kind: "lichess", src: "li", pgn: g.pgn, ts: g.lastMoveAt || g.createdAt, tc: LI_SPEED[g.speed] || g.speed,
+      color: isW ? "w" : "b", opp: opp.user ? opp.user.name : opp.aiLevel ? t("Stockfish level {n}", { n: opp.aiLevel }) : t("Anonymous"), oR: opp.rating, me: me.rating,
+      res: !g.winner ? "d" : g.winner === (isW ? "white" : "black") ? "w" : "l",
+      acc: me.analysis && me.analysis.accuracy != null ? me.analysis.accuracy : null,
+    };
+  }
+  // the next page of Lichess games, newest first (one JSON line per game)
+  async function liGames(max) {
+    const txt = await liGet(`https://lichess.org/api/games/user/${encodeURIComponent(LIU)}?max=${max}${LIUNTIL ? "&until=" + LIUNTIL : ""}&pgnInJson=true&accuracy=true&clocks=false&evals=false&opening=true`, "application/x-ndjson");
+    const rows = String(txt || "").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+    LIMORE = rows.length === max;
+    if (rows.length) LIUNTIL = Math.min(...rows.map((g) => g.createdAt)) - 1;
+    return rows.map(liItem).filter(Boolean);
+  }
   const savedIds = async () => new Set((await dbAll()).map((r) => r.id));
   function toItem(g) {
     if (!g || !g.white || !g.black || g.rules !== "chess" || !g.pgn) return null;
-    const u = USER.toLowerCase();
-    const isW = (g.white.username || "").toLowerCase() === u;
+    const isW = (g.white.username || "").toLowerCase() === USER.toLowerCase();
     const me = isW ? g.white : g.black, opp = isW ? g.black : g.white;
     if (me.result === "aborted" || opp.result === "aborted") return null;
     const url = String(g.url);
@@ -152,32 +182,49 @@
   }
   async function loadGames(reset) {
     if (reset) {
-      const a = await getJson(`https://api.chess.com/pub/player/${apiUser()}/games/archives`);
-      if (!a) throw new Error(t("Account “{u}” not found", { u: USER }));
-      ARCH = (a.archives || []).slice().reverse(); AIDX = 0; shown = 30;
+      ARCH = []; AIDX = 0; shown = 30; LIUNTIL = 0; LIMORE = !!LIU;
+      if (USER) {
+        const a = await getJson(`https://api.chess.com/pub/player/${apiUser()}/games/archives`);
+        if (!a) throw new Error(t("Account “{u}” not found", { u: USER }));
+        ARCH = (a.archives || []).slice().reverse();
+      }
     }
     const fresh = [];
     let added = 0, months = 0;
-    while (AIDX < ARCH.length && added < 12 && months < 4) {
+    while (USER && AIDX < ARCH.length && added < 12 && months < 4) {
       const data = await getJson(ARCH[AIDX++]);
       months++;
-      const items = ((data && data.games) || []).map(toItem).filter(Boolean).sort((x, y) => y.ts - x.ts);
+      const items = ((data && data.games) || []).map(toItem).filter(Boolean);
       fresh.push(...items); added += items.length;
     }
-    if (reset) { LIST = fresh; LS.set("kb-games", LIST.slice(0, 30)); } else LIST.push(...fresh);
+    if (LIU && LIMORE) fresh.push(...(await liGames(20)));
+    // both accounts: one list, newest first
+    if (reset) LIST = fresh; else LIST.push(...fresh);
+    LIST.sort((x, y) => y.ts - x.ts);
+    if (reset) LS.set("kb-games", LIST.slice(0, 30));
   }
   async function refresh(manual) {
-    if (!USER || refreshing) return;
+    if (!ME() || refreshing) return;
     refreshing = true; refreshErr = "";
     document.body.classList.add("refreshing");
     try {
-      const u = apiUser();
-      const [player, stats] = await Promise.all([getJson(`https://api.chess.com/pub/player/${u}`), getJson(`https://api.chess.com/pub/player/${u}/stats`)]);
-      if (!player) throw new Error(t("Account “{u}” not found", { u: USER }));
-      const ratings = {};
-      ["rapid", "blitz", "bullet", "daily"].forEach((k) => { const s = stats && stats["chess_" + k]; if (s && s.last) ratings[k] = s.last.rating; });
-      PROFILE = { username: player.username || USER, avatar: player.avatar || "", title: player.title || "", ratings };
-      LS.set("kb-profile", PROFILE);
+      if (USER) {
+        const u = apiUser();
+        const [player, stats] = await Promise.all([getJson(`https://api.chess.com/pub/player/${u}`), getJson(`https://api.chess.com/pub/player/${u}/stats`)]);
+        if (!player) throw new Error(t("Account “{u}” not found", { u: USER }));
+        const ratings = {};
+        ["rapid", "blitz", "bullet", "daily"].forEach((k) => { const s = stats && stats["chess_" + k]; if (s && s.last) ratings[k] = s.last.rating; });
+        PROFILE = { username: player.username || USER, avatar: player.avatar || "", title: player.title || "", ratings };
+        LS.set("kb-profile", PROFILE);
+      }
+      if (LIU) {
+        const p = await liGet(`https://lichess.org/api/user/${encodeURIComponent(LIU)}`);
+        if (!p || p.disabled) throw new Error(t("Lichess account “{u}” not found", { u: LIU }));
+        const ratings = {};
+        Object.entries({ rapid: "rapid", blitz: "blitz", bullet: "bullet", classical: "classical", correspondence: "daily" }).forEach(([pk, k]) => { const f = p.perfs && p.perfs[pk]; if (f && f.games && !f.prov) ratings[k] = f.rating; });
+        LIP = { username: p.username || LIU, title: p.title || "", ratings };
+        LS.set("kb-liprofile", LIP);
+      }
       await loadGames(true);
       lastRefresh = Date.now();
       countMe();
@@ -196,18 +243,19 @@
   // Anonymous user counter: once a day, a one-way hash of the name is stored (see Privacy in the docs)
   function countMe() {
     const day = new Date().toISOString().slice(0, 10), key = "kb-count";
-    if (LS.get(key, "") === USER.toLowerCase() + "|" + day || location.hostname !== "wladermisch.github.io") return;
-    fetch("https://kibitz-users.ermisch-wlad.workers.dev/hello", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ u: USER.toLowerCase() }) })
-      .then((r) => r.ok && LS.set(key, USER.toLowerCase() + "|" + day)).catch(() => {});
+    const who = ME().toLowerCase();
+    if (LS.get(key, "") === who + "|" + day || location.hostname !== "wladermisch.github.io") return;
+    fetch("https://kibitz-users.ermisch-wlad.workers.dev/hello", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ u: who }) })
+      .then((r) => r.ok && LS.set(key, who + "|" + day)).catch(() => {});
   }
   function renderChip() {
-    const c = $("#chip"); c.hidden = !USER;
-    if (!USER) return;
-    const av = PROFILE && PROFILE.avatar;
-    $("#chipAv").innerHTML = av ? `<img src="${esc(av)}" alt="">` : esc(USER[0].toUpperCase());
-    const img = $("#chipAv img"); if (img) img.addEventListener("error", () => ($("#chipAv").textContent = USER[0].toUpperCase()));
-    $("#chipName").textContent = USER;
-    $("#dName").textContent = USER; $("#dAv").innerHTML = $("#chipAv").innerHTML;
+    const c = $("#chip"), name = ME(); c.hidden = !name;
+    if (!name) return;
+    const av = USER && PROFILE && PROFILE.avatar;
+    $("#chipAv").innerHTML = av ? `<img src="${esc(av)}" alt="">` : esc(name[0].toUpperCase());
+    const img = $("#chipAv img"); if (img) img.addEventListener("error", () => ($("#chipAv").textContent = name[0].toUpperCase()));
+    $("#chipName").textContent = name;
+    $("#dName").textContent = name; $("#dAv").innerHTML = $("#chipAv").innerHTML;
   }
   const ago = (ts) => {
     const s = Math.max(0, (Date.now() - ts) / 1000), rtf = new Intl.RelativeTimeFormat(KB_I18N.locale(), { numeric: "auto" });
@@ -219,7 +267,7 @@
   function itemHtml(g, i, saved) {
     const done = saved.has(g.id);
     return `<li><button class="item" data-i="${i}"><span class="res ${g.res}">${RES()[g.res]}</span>
-      <span class="main"><span class="nm"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small></span><small class="sub">${esc(g.tc)} · ${ago(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t("chess.com accuracy {n}", { n: f1(g.acc) }) : ""}</small></span>
+      <span class="main"><span class="nm"><b>${esc(g.opp)}</b> <small>(${g.oR || "?"})</small></span><small class="sub">${esc(g.tc)} · ${ago(g.ts)} · ${g.color === "w" ? t("White") : t("Black")}${g.acc != null ? " · " + t(g.src === "li" ? "Lichess accuracy {n}" : "chess.com accuracy {n}", { n: f1(g.acc) }) : ""}${USER && LIU ? ` <span class="src-tag">${g.src === "li" ? "Lichess" : "chess.com"}</span>` : ""}</small></span>
       <span class="go${done ? " done" : ""}">${done ? t("View") : t("Analyse")}</span></button></li>`;
   }
   const bindItems = (root) => root.querySelectorAll(".item[data-i]").forEach((b) => (b.onclick = () => startGame(LIST[+b.dataset.i])));
@@ -228,14 +276,17 @@
   async function renderHome() {
     renderChip();
     const saved = await savedIds();
-    const P = PROFILE || {};
-    $("#profile").innerHTML = `<span class="av big">${P.avatar ? `<img src="${esc(P.avatar)}" alt="">` : esc(USER[0].toUpperCase())}</span>
-      <div><h1>${P.title ? `<span class="title-badge">${esc(P.title)}</span> ` : ""}${esc(P.username || USER)}</h1>
-      <p class="muted">${refreshing ? t("Updating …") : refreshErr ? esc(refreshErr) : lastRefresh ? t("Up to date") : ""}</p></div>`;
+    const P = (USER ? PROFILE : LIP) || {}, name = ME(), bothAcc = !!(USER && LIU);
+    $("#profile").innerHTML = `<span class="av big">${USER && P.avatar ? `<img src="${esc(P.avatar)}" alt="">` : esc(name[0].toUpperCase())}</span>
+      <div><h1>${P.title ? `<span class="title-badge">${esc(P.title)}</span> ` : ""}${esc(P.username || name)}${!USER ? ` <span class="src-tag">Lichess</span>` : ""}</h1>
+      <p class="muted">${bothAcc ? esc(t("Lichess: {name}", { name: (LIP && LIP.username) || LIU })) + " · " : ""}${refreshing ? t("Updating …") : refreshErr ? esc(refreshErr) : lastRefresh ? t("Up to date") : ""}</p></div>`;
     const pi = $("#profile img"); if (pi) pi.addEventListener("error", () => pi.remove());
-    const names = { rapid: t("Rapid"), blitz: t("Blitz"), bullet: t("Bullet"), daily: t("Daily") };
-    const rt = P.ratings || {};
-    $("#ratings").innerHTML = Object.keys(names).filter((k) => rt[k]).map((k) => `<div class="rate"><small>${names[k]}</small><b>${rt[k]}</b></div>`).join("");
+    const names = { rapid: t("Rapid"), blitz: t("Blitz"), bullet: t("Bullet"), daily: t("Daily"), classical: t("Classical") };
+    // ratings of both sites stay apart: Lichess numbers run higher
+    const rows = [];
+    if (USER) { const rt = (PROFILE && PROFILE.ratings) || {}; Object.keys(names).forEach((k) => rt[k] && rows.push([names[k], rt[k], bothAcc ? "chess.com" : ""])); }
+    if (LIU) { const rt = (LIP && LIP.ratings) || {}; Object.keys(names).forEach((k) => rt[k] && rows.push([names[k], rt[k], bothAcc ? "Lichess" : ""])); }
+    $("#ratings").innerHTML = rows.map(([n, r, src]) => `<div class="rate"><small>${n}${src ? ` <span class="src-tag">${src}</span>` : ""}</small><b>${r}</b></div>`).join("");
     // latest game: the thing you most likely opened the app for
     const g = LIST[0], box = $("#latest");
     if (!g) { box.innerHTML = refreshing ? `<p class="muted">${t("Loading your games …")}</p>` : ""; }
@@ -254,19 +305,20 @@
   }
 
   async function renderStats() {
-    const me = USER.toLowerCase(), games = LIST.slice(0, 30);
-    const rows = (await dbAll()).filter((r) => r.cnt && r.headers && [r.headers.White, r.headers.Black].some((n) => (n || "").toLowerCase() === me));
+    const games = LIST.slice(0, 30);
+    const rows = (await dbAll()).filter((r) => r.cnt && r.headers && [r.headers.White, r.headers.Black].some(isMe));
     const out = [];
     if (games.length) {
       const w = games.filter((g) => g.res === "w").length, d = games.filter((g) => g.res === "d").length, l = games.length - w - d;
       out.push([t("Last {n} games", { n: games.length }), `<span class="g">${w}</span> / <span>${d}</span> / <span class="r">${l}</span>`, t("Wins / draws / losses")]);
       const acc = games.filter((g) => g.acc != null);
-      if (acc.length) out.push([t("chess.com accuracy"), f1(acc.reduce((s, g) => s + g.acc, 0) / acc.length), t("Average of {n} games", { n: acc.length })]);
+      const site = acc.every((g) => g.src === "li") ? t("Lichess accuracy") : acc.some((g) => g.src === "li") ? t("Site accuracy") : t("chess.com accuracy");
+      if (acc.length) out.push([site, f1(acc.reduce((s, g) => s + g.acc, 0) / acc.length), t("Average of {n} games", { n: acc.length })]);
     }
     if (rows.length) {
       let acc = 0, bl = 0, mi = 0, ina = 0, best = 0, mv = 0;
       rows.forEach((r) => {
-        const side = (r.headers.White || "").toLowerCase() === me ? "w" : "b", c = (r.cnt && r.cnt[side]) || {};
+        const side = isMe(r.headers.White) ? "w" : "b", c = (r.cnt && r.cnt[side]) || {};
         acc += r.acc[side]; bl += c.blunder || 0; mi += (c.mistake || 0) + (c.miss || 0); ina += c.inaccuracy || 0; best += (c.best || 0) + (c.brilliant || 0) + (c.great || 0);
         mv += Object.values(c).reduce((s, n) => s + n, 0);
       });
@@ -304,9 +356,9 @@
     stop: () => { if (bgEngine) bgEngine.close(); bgEngine = null; },
   };
   const TRAINING = KBTraining.create({
-    cls: CLS, user: () => USER, toast, moments: () => MINE,
+    cls: CLS, user: ME, toast, moments: () => MINE,
     engine: () => ({ model: "lite", depth: 12 }), open: (cfg) => openWebEngine(cfg),
-    rating: () => { const r = (PROFILE && PROFILE.ratings) || {}; return r.rapid || r.blitz || r.daily || r.bullet || 0; },
+    rating: () => { const r = (USER ? PROFILE && PROFILE.ratings : LIP && LIP.ratings) || {}; return r.rapid || r.blitz || r.daily || r.bullet || r.classical || 0; },
     maia: () => localStorage.getItem("kb-maia") !== "0",
     storage: {
       get: async () => { const db = await DESK; return db ? dreq(db.transaction("kv").objectStore("kv").get("train")) : LS.get("kb-train", null); },
@@ -318,10 +370,10 @@
   });
   function goTraining(sub) { const h = "#/training/" + sub; if (location.hash === h) renderTraining(sub); else location.hash = h; }
   async function loadMine() {
-    const me = USER.toLowerCase(), all = await dbAll();
+    const all = await dbAll();
     all.forEach((r) => SAVED.add(r.id));
     MINE = all.flatMap((r) => {
-      const H = r.headers || {}, c = (H.White || "").toLowerCase() === me ? "w" : (H.Black || "").toLowerCase() === me ? "b" : null;
+      const H = r.headers || {}, c = isMe(H.White) ? "w" : isMe(H.Black) ? "b" : null;
       if (!c) return [];
       const d = H.Date ? Date.parse(H.Date.replace(/\./g, "-")) : NaN;
       return (r.moments || []).filter((m) => m.c === c).map((m) => ({ ...m, id: r.id, color: c, opp: c === "w" ? H.Black : H.White, ts: (d || r.ts) / 1000 }));
@@ -341,7 +393,7 @@
   function renderBulk() {
     if (!$("#bulk")) return;
     const todo = bgTodo().length;
-    $("#bulk").hidden = !USER || (!todo && !bulk);
+    $("#bulk").hidden = !ME() || (!todo && !bulk);
     $("#bulkForm").hidden = !!bulk; $("#bulkRun").hidden = !bulk;
     $("#bulkInfo").textContent = bulk ? "" : t("{n} games not analysed yet.", { n: todo });
     if (!bulk) {
@@ -385,7 +437,7 @@
     $("#gamesStatus").textContent = refreshErr || (LIST.length || refreshing ? (refreshing && !LIST.length ? t("Loading games …") : "") : t("No games found for this account."));
     $("#games").innerHTML = LIST.slice(0, shown).map((g, i) => itemHtml(g, i, saved)).join("");
     bindItems($("#games"));
-    $("#moreBtn").hidden = !LIST.length || (shown >= LIST.length && AIDX >= ARCH.length);
+    $("#moreBtn").hidden = !LIST.length || (shown >= LIST.length && AIDX >= ARCH.length && !LIMORE);
     renderSaved();
   }
   async function renderSaved() {
@@ -548,8 +600,7 @@
     show("view");
     $("#progress").hidden = true; $("#viewErr").textContent = "";
     const H = rec.headers || {};
-    const u = USER.toLowerCase();
-    V = { rec, ply: 0, vr: null, flipped: !!u && (H.Black || "").toLowerCase() === u, best: V ? V.best : true };
+    V = { rec, ply: 0, vr: null, flipped: isMe(H.Black), best: V ? V.best : true };
     applyBest();
     renderReview();
     go(startPly); startPly = 0;
@@ -898,7 +949,9 @@
     $("#sSpeed").value = SET.speed;
     renderExtNote();
     $("#deskRow").hidden = !isDesktop();
-    $("#acctName").textContent = USER; $("#sAuto").checked = !!SET.auto;
+    $("#acctName").textContent = [USER && "chess.com: " + USER, LIU && "Lichess: " + LIU].filter(Boolean).join(" · ");
+    $("#sChess").value = USER; $("#sLichess").value = LIU; $("#acctErr").textContent = "";
+    $("#sAuto").checked = !!SET.auto;
     KBBoard.settings($("#boardPrefs"), toast);
     const n = (await dbAll()).length;
     KBEngines.box("maia", $("#sMaia"), { t, toast: (m) => toast(m) });
@@ -999,27 +1052,54 @@
     renderExtNote();
   }
 
+  // checks a name on chess.com or Lichess and keeps it (empty: that account is removed)
+  async function setAccount(src, v) {
+    if (src === "li") {
+      let name = "";
+      if (v) { const p = await liGet(`https://lichess.org/api/user/${encodeURIComponent(v)}`); if (!p || p.disabled) throw new Error(t("Lichess account “{u}” not found", { u: v })); name = p.username || v; }
+      LIU = name; LIP = null; LS.set("kb-lichess", LIU); localStorage.removeItem("kb-liprofile");
+    } else {
+      let name = "";
+      if (v) { const p = await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(v.toLowerCase())}`); if (!p) throw new Error(t("Account “{u}” not found", { u: v })); name = p.username || v; }
+      USER = name; PROFILE = null; LS.set("kb-user", USER); localStorage.removeItem("kb-profile");
+    }
+    LIST = []; ARCH = []; localStorage.removeItem("kb-games"); renderChip();
+  }
+
   // ---------- Wiring ----------
   function bind() {
     $("#userForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const v = $("#user").value.trim(), err = $("#userErr"), btn = $("#userForm button");
+      const v = $("#user").value.trim(), err = $("#userErr"), btn = $("#userForm button.primary"), li = $("#srcSeg .on").dataset.src === "li";
       if (!v) return;
       err.textContent = ""; btn.disabled = true;
       try {
-        const p = await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(v.toLowerCase())}`);
-        if (!p) throw new Error(t("Account “{u}” not found", { u: v }));
-        USER = p.username || v; LS.set("kb-user", USER);
-        PROFILE = null; LIST = []; ARCH = []; history.replaceState(null, "", "#/"); route(); refresh();
+        await setAccount(li ? "li" : "cc", v);
+        history.replaceState(null, "", "#/"); route(); refresh();
       } catch (ex) { err.textContent = ex instanceof TypeError ? t("Could not load games. Check your connection.") : ex.message; }
       btn.disabled = false;
     });
+    $("#srcSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+      $("#srcSeg").querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); });
+      $("#userLbl").textContent = b.dataset.src === "li" ? t("Lichess username") : t("chess.com username");
+      $("#user").placeholder = b.dataset.src === "li" ? t("e.g. {name}", { name: "DrNykterstein" }) : t("e.g. hikaru");
+      $("#userErr").textContent = "";
+    }));
+    // the settings: change, add or remove one of the two accounts (one is needed)
+    const acctField = (sel, src) => ($(sel).onchange = async (e) => {
+      const v = e.target.value.trim(), err = $("#acctErr");
+      err.textContent = "";
+      if (!v && !(src === "li" ? USER : LIU)) { e.target.value = src === "li" ? LIU : USER; err.textContent = t("One account is needed."); return; }
+      try { await setAccount(src, v); toast(t("Account saved")); renderSettings(); refresh(); }
+      catch (ex) { err.textContent = ex instanceof TypeError ? t("Could not load games. Check your connection.") : ex.message; e.target.value = src === "li" ? LIU : USER; }
+    });
+    acctField("#sChess", "cc"); acctField("#sLichess", "li");
     $("#refreshBtn").onclick = () => refresh(true);
     $("#refreshTxt").onclick = () => refresh(true);
     $("#signOut").onclick = () => {
       if (!confirm(t("Switch account? Saved analyses stay on this device."))) return;
-      USER = ""; PROFILE = null; LIST = []; ARCH = [];
-      localStorage.removeItem("kb-user"); localStorage.removeItem("kb-profile"); localStorage.removeItem("kb-games");
+      USER = ""; LIU = ""; PROFILE = null; LIP = null; LIST = []; ARCH = [];
+      ["kb-user", "kb-lichess", "kb-profile", "kb-liprofile", "kb-games"].forEach((k) => localStorage.removeItem(k));
       renderChip(); history.replaceState(null, "", "#/"); route();
     };
     $("#sAuto").onchange = (e) => { SET.auto = e.target.checked; saveSet(); toast(t("Saved")); };
@@ -1124,7 +1204,7 @@
     if (!text) return;
     startPly = Math.max(0, parseInt(q.get("ply"), 10) || 0); // opened at a move (key moments in the dashboard)
     history.replaceState(null, "", location.pathname + location.hash);
-    if (USER && !wantDash()) { history.replaceState(null, "", "#/games"); route(); }
+    if (ME() && !wantDash()) { history.replaceState(null, "", "#/games"); route(); }
     $("#importText").value = text; $("#importer").open = true;
     if (/\[|1\./.test(text) || USER || /lichess\.org\//i.test(text)) runImport();
   }
@@ -1137,12 +1217,12 @@
     renderChip();
     deskPull().catch(() => {}).then(() => syncExt()).finally(() => {
       route(); handleLaunch();
-      if (USER) refresh();
+      if (ME()) refresh();
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) return;
       syncExt();
-      if (USER && Date.now() - lastRefresh > 30000) refresh();
+      if (ME() && Date.now() - lastRefresh > 30000) refresh();
     });
   });
 
