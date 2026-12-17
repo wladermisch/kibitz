@@ -5,10 +5,10 @@
 <p align="center">
 Partieanalyse für chess.com, die auf deinem eigenen Rechner läuft, plus Dashboard für dein Konto.<br>
 <img alt="Web-App-Nutzer" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fkibitz-users.ermisch-wlad.workers.dev%2Fstats&query=%24.users&label=Web-App-Nutzer&color=7a88ff"><br>
-<a href="https://wladermisch.github.io/kibitz/">Webseite</a> · <a href="https://wladermisch.github.io/kibitz/app/">Web-App</a> · <a href="README.md">English version</a>
+<a href="https://wladermisch.github.io/outpost/">Webseite</a> · <a href="https://wladermisch.github.io/outpost/app/">Web-App</a> · <a href="README.md">English version</a>
 </p>
 
-<p align="center"><a href="https://github.com/wladermisch/kibitz/releases/tag/v1.0.0"><img src="docs/banner-1.0-de.svg" width="900" alt="Outpost 1.0 ist da: Spieler ansehen, Analysen als Link teilen, PGN mit Bewertungen, geführte Tour"></a></p>
+<p align="center"><a href="https://github.com/wladermisch/outpost/releases/tag/v1.0.0"><img src="docs/banner-1.0-de.svg" width="900" alt="Outpost 1.0 ist da: Spieler ansehen, Analysen als Link teilen, PGN mit Bewertungen, geführte Tour"></a></p>
 
 <p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Unterstütze mich auf Ko-fi"></a></p>
 
@@ -49,13 +49,13 @@ Outpost ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie erset
 
 ## Web-App
 
-Auf Handy und Tablet brauchst du keine Erweiterung: **[wladermisch.github.io/kibitz/app](https://wladermisch.github.io/kibitz/app/)**. Chess.com-Namen eingeben, Partie wählen (oder PGN bzw. Partie-Link einfügen), und Stockfish rechnet auf deinem Gerät. Sie lässt sich zum Startbildschirm hinzufügen, läuft offline und erscheint auf Android im Teilen-Menü. Der Quellcode liegt in [`docs/app`](docs/app); gemeinsamer Code mit der Erweiterung (`core.js`, `i18n.js`, die Übersetzungen und Stockfish) wird mit `node scripts/sync-app.mjs` aus `extension/` kopiert. Führe das nach Änderungen an diesen Dateien aus.
+Auf Handy und Tablet brauchst du keine Erweiterung: **[wladermisch.github.io/outpost/app](https://wladermisch.github.io/outpost/app/)**. Chess.com-Namen eingeben, Partie wählen (oder PGN bzw. Partie-Link einfügen), und Stockfish rechnet auf deinem Gerät. Sie lässt sich zum Startbildschirm hinzufügen, läuft offline und erscheint auf Android im Teilen-Menü. Der Quellcode liegt in [`docs/app`](docs/app); gemeinsamer Code mit der Erweiterung (`core.js`, `i18n.js`, die Übersetzungen und Stockfish) wird mit `node scripts/sync-app.mjs` aus `extension/` kopiert. Führe das nach Änderungen an diesen Dateien aus.
 
 ## Installation
 
 Es gibt noch keinen Store-Eintrag, die Erweiterung wird entpackt geladen.
 
-1. [`kibitz-extension.zip`](https://github.com/wladermisch/kibitz/releases/latest/download/kibitz-extension.zip) aus dem [neuesten Release](https://github.com/wladermisch/kibitz/releases/latest) herunterladen und in einen eigenen Ordner entpacken.
+1. [`kibitz-extension.zip`](https://github.com/wladermisch/outpost/releases/latest/download/kibitz-extension.zip) aus dem [neuesten Release](https://github.com/wladermisch/outpost/releases/latest) herunterladen und in einen eigenen Ordner entpacken.
 2. `chrome://extensions` (oder `edge://extensions`) öffnen und den **Entwicklermodus** einschalten.
 3. **Entpackte Erweiterung laden** wählen und den entpackten Ordner auswählen (darin liegt `manifest.json`).
 4. chess.com öffnen und anmelden. Outpost erkennt deinen Benutzernamen automatisch.

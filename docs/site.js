@@ -3,7 +3,7 @@
   const MOVED = false;
   if (MOVED && location.hostname === "wladermisch.github.io") {
     const NEW = "https://outpostchess.pages.dev/";
-    fetch(NEW, { mode: "no-cors", cache: "no-store" }).then(() => location.replace(NEW + location.pathname.replace(/^\/kibitz\//, "") + location.search + location.hash), () => {});
+    fetch(NEW, { mode: "no-cors", cache: "no-store" }).then(() => location.replace(NEW + location.pathname.replace(/^\/outpost\//, "") + location.search + location.hash), () => {});
   }
   // ---------- language ----------
   const nodes = [...document.querySelectorAll("[data-de]")];
