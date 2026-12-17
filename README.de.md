@@ -8,6 +8,8 @@ Partieanalyse für chess.com, die auf deinem eigenen Rechner läuft, plus Dashbo
 <a href="https://wladermisch.github.io/kibitz/">Webseite</a> · <a href="https://wladermisch.github.io/kibitz/app/">Web-App</a> · <a href="README.md">English version</a>
 </p>
 
+<p align="center"><a href="https://github.com/wladermisch/kibitz/releases/tag/v1.0.0"><img src="docs/banner-1.0-de.svg" width="900" alt="Kibitz 1.0 ist da: Spieler ansehen, Analysen als Link teilen, PGN mit Bewertungen, geführte Tour"></a></p>
+
 <p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Unterstütze mich auf Ko-fi"></a></p>
 
 Kibitz ist eine Chrome-/Edge-Erweiterung (Manifest V3). Nach einer Partie ersetzt sie den Button *Partieanalyse* auf chess.com durch einen eigenen, analysiert die Partie lokal mit Stockfish und zeigt das Ergebnis direkt auf der normalen chess.com-Seite: Bewertungssymbole auf dem Brett, Pfeil für den besten Zug, Verlauf, Genauigkeit und Zugkategorien. Ein eigenes Dashboard zeigt Statistiken zu deinem Konto.

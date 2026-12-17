@@ -9,6 +9,8 @@ Post-game analysis for chess.com that runs on your own machine, plus a dashboard
 <a href="https://wladermisch.github.io/kibitz/">Website</a> · <a href="https://wladermisch.github.io/kibitz/app/">Web app</a> · <a href="README.de.md">Deutsche Version</a>
 </p>
 
+<p align="center"><a href="https://github.com/wladermisch/kibitz/releases/tag/v1.0.0"><img src="docs/banner-1.0.svg" width="900" alt="Kibitz 1.0 is out: look up any player, share analyses as a link, PGN with evaluations, guided tour"></a></p>
+
 <p align="center"><a href="https://ko-fi.com/wladermisch"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a></p>
 
 Kibitz is a Chrome/Edge extension (Manifest V3). After a game it replaces the *Game Review* button on chess.com with its own, analyses the game locally with Stockfish and shows the result inside the normal chess.com page: classification badges on the board, best-move arrow, evaluation graph, accuracy and move categories. A separate dashboard shows statistics for your account.
